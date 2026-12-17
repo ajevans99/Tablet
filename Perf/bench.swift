@@ -1,15 +1,24 @@
-#!/usr/bin/env swift  // Tablet performance harness. Launches the app against a fixture, reads the `TABLET_*` lines it
-// logs, and summarizes them against the budgets. No dependencies beyond Xcode's Swift.
-//
-//   swift Perf/bench.swift open   <Tablet.app> <db> [--runs N] [--cold] [--table T]
-//   swift Perf/bench.swift scroll <Tablet.app> <db> [--table T] [--speeds 6000,20000] [--seconds 6] [--jump S]
-//   swift Perf/bench.swift evict  <file>...    drop a file's pages from the unified buffer cache
-//   swift Perf/bench.swift resident <file>...  report how much of a file is in the page cache
-
+#!/usr/bin/env swift
 import Darwin
 import Foundation
 
+// Tablet performance harness. Launches the app against a fixture, reads the `TABLET_*` lines it
+// logs, and checks them against the budgets. Exits with status 1 when a budget is missed.
+// No dependencies beyond Xcode's Swift. `Perf/check.sh` runs the whole regression check.
+//
+//   swift Perf/bench.swift open   <Tablet.app> <db> [--runs N] [--cold] [--table T]
+//   swift Perf/bench.swift scroll <Tablet.app> <db> [--table T] [--speeds 6000,20000] [--seconds 6] [--jump S] [--repeat N]
+//   swift Perf/bench.swift evict  <file>...    drop a file's pages from the unified buffer cache
+//   swift Perf/bench.swift resident <file>...  report how much of a file is in the page cache
+//
+// (Keep the imports directly under the shebang: swift-format joins a shebang with a comment on
+// the next line.)
+
+/// Budget 1: launch to first rows on screen, every run.
 let budgetOpenMs = 1_000.0
+/// Budget 2, "no scroll hitches": hitch time per second of scrolling must stay in the range Apple
+/// calls good. A single dropped frame from system noise doesn't fail the check; sustained jank does.
+let budgetHitchMsPerSecond = 5.0
 let subsystem = "io.github.ajevans99.Tablet"
 
 // MARK: - Page cache
@@ -58,6 +67,7 @@ struct Options {
     var speeds: [Double] = [6_000, 20_000, 60_000]
     var seconds = 6.0
     var jump: Double?
+    var repeats = 1
 
     init(_ arguments: ArraySlice<String>) {
         var iterator = arguments.makeIterator()
@@ -69,6 +79,7 @@ struct Options {
             case "--speeds": speeds = (iterator.next() ?? "").split(separator: ",").compactMap { Double($0) }
             case "--seconds": seconds = Double(iterator.next() ?? "") ?? seconds
             case "--jump": jump = Double(iterator.next() ?? "")
+            case "--repeat": repeats = max(1, Int(iterator.next() ?? "") ?? repeats)
             default: positional.append(argument)
             }
         }
@@ -101,14 +112,19 @@ func run(_ executable: String, _ arguments: [String], timeout: TimeInterval = 12
 /// `TABLET_*` reports it logged, keyed by name.
 func launch(app: String, database: String, arguments: [String]) -> [String: [[String: Any]]] {
     let start = Date.now.addingTimeInterval(-1)
-    run(
+    // `open -a` doesn't resolve relative paths such as `.build/…/Tablet.app`.
+    let appPath = URL(filePath: app).standardizedFileURL.path(percentEncoded: false)
+    let opened = run(
         "/usr/bin/open",
         [
-            "-n", "-W", "-a", app, database, "--args",
+            "-n", "-W", "-a", appPath, database, "--args",
             "-TabletQuitWhenDone", "YES",
             "-NSQuitAlwaysKeepsWindows", "NO",
             "-ApplePersistenceIgnoreState", "YES",
         ] + arguments)
+    if opened.status != 0 {
+        print("  open -a \(appPath) failed with status \(opened.status)")
+    }
     usleep(500_000)
     let formatter = DateFormatter()
     formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
@@ -151,7 +167,8 @@ func sidecars(of path: String) -> [String] {
 
 // MARK: - Commands
 
-func openBenchmark(_ options: Options) {
+/// Returns whether every run met the open budget.
+func openBenchmark(_ options: Options) -> Bool {
     guard options.positional.count == 2 else { usage() }
     let (app, database) = (options.positional[0], options.positional[1])
     let size = (try? FileManager.default.attributesOfItem(atPath: database)[.size] as? Int) ?? 0
@@ -161,6 +178,7 @@ func openBenchmark(_ options: Options) {
     var launchToRows: [Double] = []
     var documentToRows: [Double] = []
     var readerTotals: [Double] = []
+    var failedRuns = 0
     for index in 1...options.runs {
         var residency = ""
         if options.cold {
@@ -172,6 +190,7 @@ func openBenchmark(_ options: Options) {
         let reports = launch(app: app, database: database, arguments: arguments)
         guard let first = reports["FIRST_ROWS"]?.last else {
             print("  run \(index): no TABLET_FIRST_ROWS (failed: \(reports["OPEN_FAILED"]?.last ?? [:]))")
+            failedRuns += 1
             continue
         }
         let steps = first["openStepsMs"] as? [String: Any] ?? [:]
@@ -186,13 +205,20 @@ func openBenchmark(_ options: Options) {
     }
     let worst = launchToRows.max() ?? .nan
     print("  median: launch→rows \(ms(median(launchToRows)))  document→rows \(ms(median(documentToRows)))  reader \(ms(median(readerTotals)))")
-    print("  budget \(ms(budgetOpenMs)) launch→rows: \(worst <= budgetOpenMs ? "PASS" : "FAIL") (worst \(ms(worst)))")
+    let passed = failedRuns == 0 && worst <= budgetOpenMs
+    let failures = failedRuns == 0 ? "" : ", \(failedRuns) run(s) reported no rows"
+    print("  budget \(ms(budgetOpenMs)) launch→rows: \(passed ? "PASS" : "FAIL") (worst \(ms(worst))\(failures))")
+    return passed
 }
 
-func scrollBenchmark(_ options: Options) {
+/// Returns whether every speed met the hitch budget. With `--repeat N`, each speed runs N times
+/// and the budget applies to the median, so one noisy run (an isolated dropped frame from the
+/// rest of the system) doesn't fail the check, but a regression that hitches every run does.
+func scrollBenchmark(_ options: Options) -> Bool {
     guard options.positional.count == 2 else { usage() }
     let (app, database) = (options.positional[0], options.positional[1])
-    print("Scrolling \((database as NSString).lastPathComponent) for \(options.seconds) s per speed")
+    print("Scrolling \((database as NSString).lastPathComponent) for \(options.seconds) s per run, \(options.repeats) run(s) per speed")
+    var passed = true
     for speed in options.speeds {
         var arguments = [
             "-TabletScrollBenchmark", String(options.seconds),
@@ -200,22 +226,36 @@ func scrollBenchmark(_ options: Options) {
         ]
         if let table = options.table { arguments += ["-TabletSelectTable", table] }
         if let jump = options.jump { arguments += ["-TabletScrollJumpInterval", String(jump)] }
-        let reports = launch(app: app, database: database, arguments: arguments)
-        guard let scroll = reports["SCROLL"]?.last else {
-            print("  \(Int(speed)) pt/s: no TABLET_SCROLL report")
-            continue
+        var ratios: [Double] = []
+        for _ in 1...options.repeats {
+            let reports = launch(app: app, database: database, arguments: arguments)
+            guard let scroll = reports["SCROLL"]?.last else {
+                print("  \(Int(speed)) pt/s: no TABLET_SCROLL report")
+                passed = false
+                continue
+            }
+            ratios.append(number(scroll["hitchTimeRatioMsPerS"]))
+            print(
+                String(
+                    format:
+                        "  %6d pt/s @ %.0f Hz: hitches %d, hitch time %.2f ms/s, frames p50 %.2f / p99 %.2f / max %.2f ms, pages %d (latency p50 %.1f / p95 %.1f / max %.1f ms), placeholders %d, jumps %d",
+                    Int(speed), number(scroll["refreshHz"]), Int(number(scroll["hitches"])), number(scroll["hitchTimeRatioMsPerS"]),
+                    number(scroll["frameP50Ms"]), number(scroll["frameP99Ms"]), number(scroll["frameMaxMs"]),
+                    Int(number(scroll["pagesLoaded"])), number(scroll["pageLatencyP50Ms"]), number(scroll["pageLatencyP95Ms"]),
+                    number(scroll["pageLatencyMaxMs"]), Int(number(scroll["placeholderCellsShown"])), Int(number(scroll["jumps"]))
+                ))
         }
-        print(
-            String(
-                format:
-                    "  %6d pt/s @ %.0f Hz: hitches %d, hitch time %.2f ms/s, frames p50 %.2f / p99 %.2f / max %.2f ms, pages %d (latency p50 %.1f / p95 %.1f / max %.1f ms), placeholders %d, jumps %d",
-                Int(speed), number(scroll["refreshHz"]), Int(number(scroll["hitches"])), number(scroll["hitchTimeRatioMsPerS"]),
-                number(scroll["frameP50Ms"]), number(scroll["frameP99Ms"]), number(scroll["frameMaxMs"]),
-                Int(number(scroll["pagesLoaded"])), number(scroll["pageLatencyP50Ms"]), number(scroll["pageLatencyP95Ms"]),
-                number(scroll["pageLatencyMaxMs"]), Int(number(scroll["placeholderCellsShown"])), Int(number(scroll["jumps"]))
-            ))
+        let typical = median(ratios)
+        if !(typical < budgetHitchMsPerSecond) {
+            passed = false
+        }
+        if options.repeats > 1 {
+            print(String(format: "  %6d pt/s median hitch time %.2f ms/s", Int(speed), typical))
+        }
     }
     print("  Apple's guidance: < 5 ms/s is good, 5–10 ms/s is noticeable, > 10 ms/s is critical.")
+    print("  budget < \(budgetHitchMsPerSecond) ms/s median hitch time at every speed: \(passed ? "PASS" : "FAIL")")
+    return passed
 }
 
 func usage() -> Never {
@@ -223,7 +263,7 @@ func usage() -> Never {
         """
         usage:
           swift Perf/bench.swift open   <Tablet.app> <db> [--runs N] [--cold] [--table T]
-          swift Perf/bench.swift scroll <Tablet.app> <db> [--table T] [--speeds 6000,20000,60000] [--seconds 6] [--jump S]
+          swift Perf/bench.swift scroll <Tablet.app> <db> [--table T] [--speeds 6000,20000,60000] [--seconds 6] [--jump S] [--repeat N]
           swift Perf/bench.swift evict  <file>...
           swift Perf/bench.swift resident <file>...
         """)
@@ -234,8 +274,8 @@ let arguments = CommandLine.arguments.dropFirst()
 guard let command = arguments.first else { usage() }
 let options = Options(arguments.dropFirst())
 switch command {
-case "open": openBenchmark(options)
-case "scroll": scrollBenchmark(options)
+case "open": exit(openBenchmark(options) ? 0 : 1)
+case "scroll": exit(scrollBenchmark(options) ? 0 : 1)
 case "evict":
     for file in options.positional {
         let ok = evict(file)
