@@ -1,6 +1,7 @@
 import Foundation
 import GRDB
 import Testing
+
 @testable import SQLiteCore
 
 /// The odd-case databases written by `Scripts/generate-corpus.sh`, generated once per test run
@@ -8,10 +9,10 @@ import Testing
 /// copy to tests that check what browsing does to the files.
 enum Corpus {
     static let script = URL(filePath: #filePath)
-        .deletingLastPathComponent() // SQLiteCoreTests
-        .deletingLastPathComponent() // Tests
-        .deletingLastPathComponent() // SQLiteCore
-        .deletingLastPathComponent() // repository root
+        .deletingLastPathComponent()  // SQLiteCoreTests
+        .deletingLastPathComponent()  // Tests
+        .deletingLastPathComponent()  // SQLiteCore
+        .deletingLastPathComponent()  // repository root
         .appending(path: "Scripts/generate-corpus.sh")
 
     struct GenerationFailed: Error, CustomStringConvertible {

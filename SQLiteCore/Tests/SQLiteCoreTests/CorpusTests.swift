@@ -2,6 +2,7 @@ import CryptoKit
 import Foundation
 import GRDB
 import Testing
+
 @testable import SQLiteCore
 
 /// Behavior on the odd-case databases from `Scripts/generate-corpus.sh`. What the hand-built
@@ -51,11 +52,12 @@ import Testing
         // and it's far more often a failed copy, so the header check rejects it.
         #expect(openFailures == ["zero-bytes.sqlite": .notADatabase])
         #expect(openedImmutable == ["wal-checkpointed.sqlite"])
-        #expect(relationFailures.keys.sorted() == [
-            "corrupt.sqlite/damaged",
-            "views.sqlite/broken",
-            "virtual-tables.sqlite/embeddings",
-        ])
+        #expect(
+            relationFailures.keys.sorted() == [
+                "corrupt.sqlite/damaged",
+                "views.sqlite/broken",
+                "virtual-tables.sqlite/embeddings",
+            ])
         #expect(try snapshot(directory) == before)
     }
 
@@ -159,10 +161,11 @@ import Testing
         #expect(schema.tables.map(\.name) == ["docs", "embeddings", "places"])
         #expect(schema.tables.allSatisfy { $0.kind == .virtual })
         let shadowTables = schema.system.filter { $0.kind == .shadow }.map(\.name)
-        #expect(shadowTables.sorted() == [
-            "docs_config", "docs_content", "docs_data", "docs_docsize", "docs_idx",
-            "places_node", "places_parent", "places_rowid",
-        ])
+        #expect(
+            shadowTables.sorted() == [
+                "docs_config", "docs_content", "docs_data", "docs_docsize", "docs_idx",
+                "places_node", "places_parent", "places_rowid",
+            ])
 
         let docs = try await database.table("docs")
         #expect(docs.columns.filter { $0.hidden == 1 }.map(\.name) == ["docs", "rank"])
@@ -204,11 +207,12 @@ import Testing
                 key.onDelete,
             ]
         }
-        #expect(keys == [
-            ["editions", "isbn,printing", "isbn,printing", "NO ACTION", "NO ACTION"],
-            ["books", "sequel_of", "id", "CASCADE", "SET NULL"],
-            ["authors", "author_id", "<primary key>", "NO ACTION", "CASCADE"],
-        ])
+        #expect(
+            keys == [
+                ["editions", "isbn,printing", "isbn,printing", "NO ACTION", "NO ACTION"],
+                ["books", "sequel_of", "id", "CASCADE", "SET NULL"],
+                ["authors", "author_id", "<primary key>", "NO ACTION", "CASCADE"],
+            ])
     }
 
     // MARK: Values
@@ -255,9 +259,10 @@ import Testing
     @Test func coreDataStoresBrowseLikeAnyOtherSchema() async throws {
         let database = try Corpus.open("core-data.sqlite")
         let schema = try await database.schema()
-        #expect(schema.tables.map(\.name) == [
-            "Z_2TAGS", "Z_METADATA", "Z_MODELCACHE", "Z_PRIMARYKEY", "ZCOMPANY", "ZPERSON", "ZTAG",
-        ])
+        #expect(
+            schema.tables.map(\.name) == [
+                "Z_2TAGS", "Z_METADATA", "Z_MODELCACHE", "Z_PRIMARYKEY", "ZCOMPANY", "ZPERSON", "ZTAG",
+            ])
 
         let person = try await database.table("ZPERSON")
         #expect(person.rowKey == .rowid("rowid"))

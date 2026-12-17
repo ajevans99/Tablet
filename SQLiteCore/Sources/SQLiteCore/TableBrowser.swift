@@ -1,5 +1,5 @@
-import GRDB
 import Foundation
+import GRDB
 
 /// Random access to the rows of one table or view, one fixed-size page at a time.
 ///

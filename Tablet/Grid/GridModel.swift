@@ -217,7 +217,7 @@ final class GridModel {
             view?.gridModelDidChangeRowCount(self)
             if rowCount.isExact { session?.noteRowCount(rowCount, for: description.summary.id) }
         }
-        view?.gridModel(self, didLoadRows: index * pageSize ..< index * pageSize + max(contents.count, 1))
+        view?.gridModel(self, didLoadRows: index * pageSize..<index * pageSize + max(contents.count, 1))
     }
 
     private func evictDistantPages() {
@@ -276,12 +276,14 @@ final class GridModel {
                         let elapsed = ContinuousClock.now - started
                         self.indexing = .done(elapsed)
                         self.finishScan(count: count, generation: generation)
-                        Telemetry.report("INDEX", [
-                            "table": table,
-                            "rows": batch.rowsScanned,
-                            "ms": Telemetry.milliseconds(elapsed),
-                            "sorted": query.sort != nil,
-                        ])
+                        Telemetry.report(
+                            "INDEX",
+                            [
+                                "table": table,
+                                "rows": batch.rowsScanned,
+                                "ms": Telemetry.milliseconds(elapsed),
+                                "sorted": query.sort != nil,
+                            ])
                     } else {
                         self.indexing = .running(scanned: batch.rowsScanned, estimate: estimate)
                     }

@@ -227,10 +227,12 @@ enum SchemaIntrospection {
                 arguments: [ref.name, ref.schema]
             ) {
                 let id: Int = row["id"]
-                var fk = foreignKeys[id] ?? ForeignKeyInfo(
-                    id: id, destinationTable: row["table"], originColumns: [], destinationColumns: [],
-                    onUpdate: row["on_update"], onDelete: row["on_delete"]
-                )
+                var fk =
+                    foreignKeys[id]
+                    ?? ForeignKeyInfo(
+                        id: id, destinationTable: row["table"], originColumns: [], destinationColumns: [],
+                        onUpdate: row["on_update"], onDelete: row["on_delete"]
+                    )
                 fk.originColumns.append(row["from"])
                 fk.destinationColumns.append(row["to"])
                 foreignKeys[id] = fk
@@ -250,10 +252,11 @@ enum SchemaIntrospection {
                     sql: "SELECT name FROM pragma_index_info(?, ?) ORDER BY seqno",
                     arguments: [name, ref.schema]
                 ).map { $0 ?? "<expression>" }
-                indexes.append(IndexInfo(
-                    name: name, columns: indexColumns, isUnique: row["unique"],
-                    origin: row["origin"], isPartial: row["partial"]
-                ))
+                indexes.append(
+                    IndexInfo(
+                        name: name, columns: indexColumns, isUnique: row["unique"],
+                        origin: row["origin"], isPartial: row["partial"]
+                    ))
             }
             indexes.sort { $0.name < $1.name }
         }

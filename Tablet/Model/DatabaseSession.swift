@@ -108,7 +108,8 @@ final class DatabaseSession {
             for summary in tables {
                 guard !Task.isCancelled else { return }
                 guard let description = try? await database.describe(summary),
-                      let count = try? await database.estimatedRowCount(description) else { continue }
+                    let count = try? await database.estimatedRowCount(description)
+                else { continue }
                 if rowCountBadges[summary.id]?.isExact != true {
                     rowCountBadges[summary.id] = count
                 }
@@ -124,14 +125,16 @@ final class DatabaseSession {
     }
 
     private func reportFirstRows(table: String, stages: [String: Double]) {
-        Telemetry.report("FIRST_ROWS", [
-            "file": database.url.lastPathComponent,
-            "table": table,
-            "gridStagesMs": stages,
-            "sinceDocumentCreatedMs": Telemetry.milliseconds(ContinuousClock.now - documentCreatedAt),
-            "sinceProcessStartMs": (Date.now.timeIntervalSince(Telemetry.processStart) * 1_000).rounded(toPlaces: 1),
-            "openStepsMs": Dictionary(uniqueKeysWithValues: opened.steps.map { ($0.name, $0.milliseconds) }),
-        ])
+        Telemetry.report(
+            "FIRST_ROWS",
+            [
+                "file": database.url.lastPathComponent,
+                "table": table,
+                "gridStagesMs": stages,
+                "sinceDocumentCreatedMs": Telemetry.milliseconds(ContinuousClock.now - documentCreatedAt),
+                "sinceProcessStartMs": (Date.now.timeIntervalSince(Telemetry.processStart) * 1_000).rounded(toPlaces: 1),
+                "openStepsMs": Dictionary(uniqueKeysWithValues: opened.steps.map { ($0.name, $0.milliseconds) }),
+            ])
         if LaunchOptions.quitsWhenDone, LaunchOptions.scrollBenchmarkSeconds == nil {
             Task {
                 try? await Task.sleep(for: .milliseconds(200))

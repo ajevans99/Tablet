@@ -1,6 +1,7 @@
 import Foundation
 import GRDB
 import Testing
+
 @testable import SQLiteCore
 
 @Suite struct PagingTests {
@@ -35,7 +36,7 @@ import Testing
         let table = try await database.table("t")
         let query = BrowseQuery(table)
         let estimate = try await database.estimatedRowCount(table)
-        #expect(estimate == .estimated(1_498)) // max - min + 1 overestimates sparse rowids
+        #expect(estimate == .estimated(1_498))  // max - min + 1 overestimates sparse rowids
 
         let browser = TableBrowser(database: database, query: query, pageSize: 50, rowCount: estimate)
         await browser.setRowidRange(try await database.rowidRange(table))
@@ -144,10 +145,11 @@ import Testing
         let tableName = #"we"ird; DROP TABLE x; --"#
         let fixture = try Fixture { db in
             try db.execute(sql: "CREATE TABLE x(v)")
-            try db.execute(sql: """
-                CREATE TABLE \(tableName.sqlIdentifier)(
-                    "rowid" TEXT, "sel""ect" INTEGER, "order" TEXT)
-                """)
+            try db.execute(
+                sql: """
+                    CREATE TABLE \(tableName.sqlIdentifier)(
+                        "rowid" TEXT, "sel""ect" INTEGER, "order" TEXT)
+                    """)
             for i in 0..<30 {
                 try db.execute(
                     sql: "INSERT INTO \(tableName.sqlIdentifier) VALUES (?, ?, ?)",

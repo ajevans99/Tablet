@@ -1,5 +1,4 @@
-#!/usr/bin/env swift
-// Tablet performance harness. Launches the app against a fixture, reads the `TABLET_*` lines it
+#!/usr/bin/env swift  // Tablet performance harness. Launches the app against a fixture, reads the `TABLET_*` lines it
 // logs, and summarizes them against the budgets. No dependencies beyond Xcode's Swift.
 //
 //   swift Perf/bench.swift open   <Tablet.app> <db> [--runs N] [--cold] [--table T]
@@ -102,26 +101,31 @@ func run(_ executable: String, _ arguments: [String], timeout: TimeInterval = 12
 /// `TABLET_*` reports it logged, keyed by name.
 func launch(app: String, database: String, arguments: [String]) -> [String: [[String: Any]]] {
     let start = Date.now.addingTimeInterval(-1)
-    run("/usr/bin/open", [
-        "-n", "-W", "-a", app, database, "--args",
-        "-TabletQuitWhenDone", "YES",
-        "-NSQuitAlwaysKeepsWindows", "NO",
-        "-ApplePersistenceIgnoreState", "YES",
-    ] + arguments)
+    run(
+        "/usr/bin/open",
+        [
+            "-n", "-W", "-a", app, database, "--args",
+            "-TabletQuitWhenDone", "YES",
+            "-NSQuitAlwaysKeepsWindows", "NO",
+            "-ApplePersistenceIgnoreState", "YES",
+        ] + arguments)
     usleep(500_000)
     let formatter = DateFormatter()
     formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
-    let output = run("/usr/bin/log", [
-        "show", "--style", "ndjson", "--start", formatter.string(from: start),
-        "--predicate", "subsystem == \"\(subsystem)\"",
-    ]).output
+    let output = run(
+        "/usr/bin/log",
+        [
+            "show", "--style", "ndjson", "--start", formatter.string(from: start),
+            "--predicate", "subsystem == \"\(subsystem)\"",
+        ]
+    ).output
     var reports: [String: [[String: Any]]] = [:]
     for line in output.split(separator: "\n") {
         guard let event = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
-              let message = event["eventMessage"] as? String,
-              message.hasPrefix("TABLET_"),
-              let space = message.firstIndex(of: " "),
-              let fields = try? JSONSerialization.jsonObject(with: Data(message[message.index(after: space)...].utf8)) as? [String: Any]
+            let message = event["eventMessage"] as? String,
+            message.hasPrefix("TABLET_"),
+            let space = message.firstIndex(of: " "),
+            let fields = try? JSONSerialization.jsonObject(with: Data(message[message.index(after: space)...].utf8)) as? [String: Any]
         else { continue }
         let name = String(message[message.index(message.startIndex, offsetBy: 7)..<space])
         reports[name, default: []].append(fields)
@@ -151,7 +155,9 @@ func openBenchmark(_ options: Options) {
     guard options.positional.count == 2 else { usage() }
     let (app, database) = (options.positional[0], options.positional[1])
     let size = (try? FileManager.default.attributesOfItem(atPath: database)[.size] as? Int) ?? 0
-    print("Opening \((database as NSString).lastPathComponent) (\(ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file))), \(options.runs) runs, \(options.cold ? "cold" : "warm") page cache")
+    print(
+        "Opening \((database as NSString).lastPathComponent) (\(ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file))), \(options.runs) runs, \(options.cold ? "cold" : "warm") page cache"
+    )
     var launchToRows: [Double] = []
     var documentToRows: [Double] = []
     var readerTotals: [Double] = []
@@ -174,7 +180,9 @@ func openBenchmark(_ options: Options) {
         documentToRows.append(number(first["sinceDocumentCreatedMs"]))
         readerTotals.append(readerTotal)
         let stepText = steps.sorted { $0.key < $1.key }.map { "\($0.key)=\(String(format: "%.1f", number($0.value)))" }.joined(separator: " ")
-        print("  run \(index): launch→rows \(ms(launchToRows.last!))  document→rows \(ms(documentToRows.last!))  reader \(ms(readerTotal)) [\(stepText)] table=\(first["table"] ?? "?")\(residency)")
+        print(
+            "  run \(index): launch→rows \(ms(launchToRows.last!))  document→rows \(ms(documentToRows.last!))  reader \(ms(readerTotal)) [\(stepText)] table=\(first["table"] ?? "?")\(residency)"
+        )
     }
     let worst = launchToRows.max() ?? .nan
     print("  median: launch→rows \(ms(median(launchToRows)))  document→rows \(ms(median(documentToRows)))  reader \(ms(median(readerTotals)))")
@@ -197,25 +205,28 @@ func scrollBenchmark(_ options: Options) {
             print("  \(Int(speed)) pt/s: no TABLET_SCROLL report")
             continue
         }
-        print(String(
-            format: "  %6d pt/s @ %.0f Hz: hitches %d, hitch time %.2f ms/s, frames p50 %.2f / p99 %.2f / max %.2f ms, pages %d (latency p50 %.1f / p95 %.1f / max %.1f ms), placeholders %d, jumps %d",
-            Int(speed), number(scroll["refreshHz"]), Int(number(scroll["hitches"])), number(scroll["hitchTimeRatioMsPerS"]),
-            number(scroll["frameP50Ms"]), number(scroll["frameP99Ms"]), number(scroll["frameMaxMs"]),
-            Int(number(scroll["pagesLoaded"])), number(scroll["pageLatencyP50Ms"]), number(scroll["pageLatencyP95Ms"]),
-            number(scroll["pageLatencyMaxMs"]), Int(number(scroll["placeholderCellsShown"])), Int(number(scroll["jumps"]))
-        ))
+        print(
+            String(
+                format:
+                    "  %6d pt/s @ %.0f Hz: hitches %d, hitch time %.2f ms/s, frames p50 %.2f / p99 %.2f / max %.2f ms, pages %d (latency p50 %.1f / p95 %.1f / max %.1f ms), placeholders %d, jumps %d",
+                Int(speed), number(scroll["refreshHz"]), Int(number(scroll["hitches"])), number(scroll["hitchTimeRatioMsPerS"]),
+                number(scroll["frameP50Ms"]), number(scroll["frameP99Ms"]), number(scroll["frameMaxMs"]),
+                Int(number(scroll["pagesLoaded"])), number(scroll["pageLatencyP50Ms"]), number(scroll["pageLatencyP95Ms"]),
+                number(scroll["pageLatencyMaxMs"]), Int(number(scroll["placeholderCellsShown"])), Int(number(scroll["jumps"]))
+            ))
     }
     print("  Apple's guidance: < 5 ms/s is good, 5–10 ms/s is noticeable, > 10 ms/s is critical.")
 }
 
 func usage() -> Never {
-    print("""
-    usage:
-      swift Perf/bench.swift open   <Tablet.app> <db> [--runs N] [--cold] [--table T]
-      swift Perf/bench.swift scroll <Tablet.app> <db> [--table T] [--speeds 6000,20000,60000] [--seconds 6] [--jump S]
-      swift Perf/bench.swift evict  <file>...
-      swift Perf/bench.swift resident <file>...
-    """)
+    print(
+        """
+        usage:
+          swift Perf/bench.swift open   <Tablet.app> <db> [--runs N] [--cold] [--table T]
+          swift Perf/bench.swift scroll <Tablet.app> <db> [--table T] [--speeds 6000,20000,60000] [--seconds 6] [--jump S]
+          swift Perf/bench.swift evict  <file>...
+          swift Perf/bench.swift resident <file>...
+        """)
     exit(2)
 }
 

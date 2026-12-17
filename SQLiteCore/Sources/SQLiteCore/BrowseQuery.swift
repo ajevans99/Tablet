@@ -1,5 +1,5 @@
-public import GRDB
 import Foundation
+public import GRDB
 
 public struct SortSpec: Sendable, Hashable {
     public var column: String
@@ -103,7 +103,8 @@ public struct BrowseQuery: Sendable, Hashable {
             for column in columns {
                 let c = column.sqlIdentifier
                 // `typeof()` and `length()` on a bare column don't load TEXT/BLOB payloads.
-                items.append("""
+                items.append(
+                    """
                     CASE typeof(\(c)) WHEN 'text' THEN substr(\(c), 1, \(textPreviewLength)) \
                     WHEN 'blob' THEN CASE WHEN length(\(c)) <= \(blobInlineLimit) THEN \(c) ELSE x'' END \
                     ELSE \(c) END

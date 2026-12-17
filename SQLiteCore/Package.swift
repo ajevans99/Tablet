@@ -5,10 +5,10 @@ let package = Package(
     name: "SQLiteCore",
     platforms: [.macOS("27.0")],
     products: [
-        .library(name: "SQLiteCore", targets: ["SQLiteCore"]),
+        .library(name: "SQLiteCore", targets: ["SQLiteCore"])
     ],
     dependencies: [
-        .package(url: "https://github.com/groue/GRDB.swift", from: "7.12.1"),
+        .package(url: "https://github.com/groue/GRDB.swift", from: "7.12.1")
     ],
     targets: [
         .target(

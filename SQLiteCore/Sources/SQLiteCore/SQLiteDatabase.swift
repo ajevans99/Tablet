@@ -1,5 +1,5 @@
-public import GRDB
 public import Foundation
+public import GRDB
 import os
 
 /// How a database file is opened. Both modes are read-only; neither ever writes to the file.
@@ -225,11 +225,11 @@ public final class SQLiteDatabase: Sendable {
             // Each stat1 row starts with the number of entries in the table or one of its
             // indexes; CAST keeps that leading integer.
             if try db.tableExists("sqlite_stat1", in: table.ref.schema),
-               let n = try Int.fetchOne(
-                   db,
-                   sql: "SELECT max(CAST(stat AS INTEGER)) FROM \(table.ref.schema.sqlIdentifier).sqlite_stat1 WHERE tbl = ?",
-                   arguments: [table.ref.name]
-               )
+                let n = try Int.fetchOne(
+                    db,
+                    sql: "SELECT max(CAST(stat AS INTEGER)) FROM \(table.ref.schema.sqlIdentifier).sqlite_stat1 WHERE tbl = ?",
+                    arguments: [table.ref.name]
+                )
             {
                 return .estimated(n)
             }
@@ -262,7 +262,8 @@ public final class SQLiteDatabase: Sendable {
         let r = rowid.sqlIdentifier
         return try await read { db in
             guard let row = try Row.fetchOne(db, sql: Self.rowidRangeSQL(rowid: r, table: table.ref)),
-                  let min: Int64 = row[0], let max: Int64 = row[1] else { return nil }
+                let min: Int64 = row[0], let max: Int64 = row[1]
+            else { return nil }
             return min...max
         }
     }
