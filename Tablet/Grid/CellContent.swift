@@ -1,0 +1,219 @@
+import AppKit
+@preconcurrency import CoreText
+import GRDB
+import SQLiteCore
+
+/// What one grid cell displays. Built off the main thread; the text is typeset on first draw
+/// and cached, so a row that scrolls back into view only draws glyphs.
+nonisolated struct CellContent: Sendable {
+    enum Kind: Sendable, Hashable {
+        case text
+        case number
+        case null
+        case emptyText
+        case boolean(Bool)
+        case blob
+    }
+
+    var kind: Kind
+    var text: String
+    var accessibilityLabel: String
+    private let cache: LineCache?
+
+    init(kind: Kind, text: String, accessibilityLabel: String) {
+        self.kind = kind
+        self.text = text
+        self.accessibilityLabel = accessibilityLabel
+        switch kind {
+        case .text, .number, .blob: cache = LineCache()
+        case .null, .emptyText, .boolean: cache = nil
+        }
+    }
+
+    /// The typeset text. Core Text serializes line creation across threads (measured: eight
+    /// threads were no faster than one), so lines are made lazily for cells that are shown.
+    @MainActor var line: TextLine? {
+        guard let cache else { return nil }
+        if let line = cache.line { return line }
+        let font = switch kind {
+        case .number: GridFonts.number
+        case .blob: GridFonts.badge
+        default: GridFonts.text
+        }
+        let line = TextLine(text, font: font)
+        cache.line = line
+        return line
+    }
+
+    static let null = CellContent(kind: .null, text: "NULL", accessibilityLabel: "NULL")
+    static let emptyText = CellContent(kind: .emptyText, text: "", accessibilityLabel: "Empty text")
+}
+
+/// Holds a cell's typeset line. Created empty off the main thread; read and written only on
+/// the main thread after the page is handed to the grid.
+nonisolated final class LineCache: @unchecked Sendable {
+    var line: TextLine?
+}
+
+/// A typeset single line of text. `CTLine` is immutable and safe to share across threads.
+nonisolated struct TextLine: @unchecked Sendable {
+    let line: CTLine
+    let width: CGFloat
+
+    init(_ string: String, font: NSFont) {
+        let attributed = NSAttributedString(string: string, attributes: [
+            .font: font,
+            NSAttributedString.Key(kCTForegroundColorFromContextAttributeName as String): true,
+        ])
+        line = CTLineCreateWithAttributedString(attributed)
+        width = CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
+    }
+
+    /// The line shortened with "…" to fit `width`, or itself if it already fits.
+    func truncated(toFit width: CGFloat) -> CTLine {
+        guard self.width > width else { return line }
+        return CTLineCreateTruncatedLine(line, Double(max(width, 0)), .end, GridFonts.ellipsis) ?? line
+    }
+}
+
+/// Core Text documents fonts and lines as safe to use from multiple threads at once; `NSFont`
+/// is toll-free bridged to `CTFont`. These are immutable, hence `nonisolated(unsafe)`.
+nonisolated enum GridFonts {
+    nonisolated(unsafe) static let text = NSFont.systemFont(ofSize: 12)
+    nonisolated(unsafe) static let number = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .regular)
+    nonisolated(unsafe) static let badge = NSFont.systemFont(ofSize: 11, weight: .medium)
+    nonisolated(unsafe) static let chip: NSFont = {
+        let base = NSFont.systemFont(ofSize: 10, weight: .medium)
+        let descriptor = base.fontDescriptor.withSymbolicTraits(.italic)
+        return NSFont(descriptor: descriptor, size: 10) ?? base
+    }()
+    nonisolated(unsafe) static let rowNumber = NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .regular)
+    nonisolated(unsafe) static let ellipsis: CTLine = {
+        let attributed = NSAttributedString(string: "…", attributes: [
+            .font: text,
+            NSAttributedString.Key(kCTForegroundColorFromContextAttributeName as String): true,
+        ])
+        return CTLineCreateWithAttributedString(attributed)
+    }()
+}
+
+/// Column facts the grid needs for layout and formatting.
+nonisolated struct GridColumn: Sendable, Hashable, Identifiable {
+    var name: String
+    var declaredType: String
+    var presentation: ColumnPresentation
+    var isPrimaryKey: Bool
+    var isNotNull: Bool
+    var isIndexed: Bool
+    var foreignKeyTarget: String?
+
+    var id: String { name }
+
+    /// Numbers align right; everything else aligns left.
+    var prefersTrailingAlignment: Bool {
+        switch presentation {
+        case .integer, .real, .numeric: true
+        default: false
+        }
+    }
+
+    static func columns(for description: TableDescription) -> [GridColumn] {
+        let foreignKeys = Dictionary(
+            description.foreignKeys.flatMap { fk in fk.originColumns.map { ($0, fk.destinationTable) } },
+            uniquingKeysWith: { first, _ in first }
+        )
+        return description.columns.filter { $0.hidden != 1 }.map { column in
+            GridColumn(
+                name: column.name,
+                declaredType: column.declaredType,
+                presentation: column.presentation,
+                isPrimaryKey: column.primaryKeyPosition > 0,
+                isNotNull: column.isNotNull,
+                isIndexed: description.isIndexedLeading(column.name),
+                foreignKeyTarget: foreignKeys[column.name]
+            )
+        }
+    }
+}
+
+nonisolated enum CellFormatter {
+    /// Longest text typeset for a cell (about 960 points at 12 pt); longer values are cut and
+    /// marked with "…". Typesetting cost grows with length, and Core Text serializes line
+    /// creation across threads, so this bounds the cost of every page.
+    static let displayLimit = 160
+    private static let byteCount = ByteCountFormatStyle(style: .file)
+
+    static func format(_ rows: [[Cell]], columns: [GridColumn]) -> [[CellContent]] {
+        rows.map { row in
+            zip(row, columns).map { cell, column in content(for: cell, column: column) }
+        }
+    }
+
+    static func content(for cell: Cell, column: GridColumn) -> CellContent {
+        switch cell.value.storage {
+        case .null:
+            return .null
+        case .int64(let value):
+            if column.presentation == .boolean, value == 0 || value == 1 {
+                return CellContent(kind: .boolean(value == 1), text: "", accessibilityLabel: value == 1 ? "True" : "False")
+            }
+            let text = String(value)
+            return CellContent(kind: .number, text: text, accessibilityLabel: text)
+        case .double(let value):
+            let text = value.description
+            return CellContent(kind: .number, text: text, accessibilityLabel: text)
+        case .string(let string):
+            if string.isEmpty, !cell.isTruncated {
+                return .emptyText
+            }
+            let display = singleLine(string, truncated: cell.isTruncated)
+            return CellContent(kind: .text, text: display, accessibilityLabel: display)
+        case .blob(let data):
+            let size = byteCount.format(Int64(cell.length ?? data.count))
+            let label = cell.isTruncated ? nil : sniff(data)
+            let text = [label, size].compactMap(\.self).joined(separator: " · ")
+            return CellContent(kind: .blob, text: text, accessibilityLabel: "Binary data, \(text)")
+        }
+    }
+
+    /// One line of text: control characters become visible symbols, long values are cut.
+    static func singleLine(_ string: String, truncated: Bool) -> String {
+        var result = ""
+        result.reserveCapacity(min(string.utf8.count, displayLimit + 1))
+        var count = 0
+        var cut = truncated
+        for character in string {
+            if count == displayLimit {
+                cut = true
+                break
+            }
+            switch character {
+            case "\r\n", "\n", "\r": result.append("⏎")
+            case "\t": result.append("⇥")
+            default: result.append(character)
+            }
+            count += 1
+        }
+        if cut { result.append("…") }
+        return result
+    }
+
+    /// Recognizes common payloads by their magic numbers.
+    static func sniff(_ data: Data) -> String? {
+        let bytes = [UInt8](data.prefix(16))
+        func starts(_ prefix: [UInt8], at offset: Int = 0) -> Bool {
+            bytes.count >= offset + prefix.count && Array(bytes[offset..<offset + prefix.count]) == prefix
+        }
+        if starts([0x89, 0x50, 0x4E, 0x47]) { return "PNG" }
+        if starts([0xFF, 0xD8, 0xFF]) { return "JPEG" }
+        if starts(Array("GIF8".utf8)) { return "GIF" }
+        if starts(Array("%PDF".utf8)) { return "PDF" }
+        if starts([0x50, 0x4B, 0x03, 0x04]) { return "ZIP" }
+        if starts([0x1F, 0x8B]) { return "GZIP" }
+        if starts(Array("bplist".utf8)) { return "Property List" }
+        if starts(Array("SQLite format 3".utf8)) { return "SQLite" }
+        if starts(Array("ftypheic".utf8), at: 4) || starts(Array("ftypheix".utf8), at: 4) { return "HEIC" }
+        if starts(Array("RIFF".utf8)), starts(Array("WEBP".utf8), at: 8) { return "WebP" }
+        return nil
+    }
+}

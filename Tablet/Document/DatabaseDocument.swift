@@ -1,0 +1,232 @@
+import Foundation
+import Observation
+import SQLiteCore
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// A database opened for browsing.
+///
+/// Tablet adopts the SwiftUI document API as a *viewer*: `ReadableDocument` with
+/// `DocumentGroup(viewer:makeReadableDocument:)`. SwiftUI owns the open panel, Open Recent,
+/// window restoration and coordinated access to the file. The reader never loads the file
+/// into memory: it reads the 100-byte header and opens a read-only SQLite connection on the
+/// URL, which is why opening a 10 GB database costs the same as opening a 10 KB one.
+@Observable
+nonisolated final class DatabaseDocument: ReadableDocument {
+    static var readableContentTypes: [UTType] { [.sqliteDatabase, .database, .data] }
+
+    @MainActor private(set) var session: DatabaseSession?
+    @MainActor private(set) var openFailure: OpenFailure?
+    @MainActor let configuration: URLDocumentConfiguration
+    let createdAt = ContinuousClock.now
+
+    @MainActor init(configuration: URLDocumentConfiguration) {
+        self.configuration = configuration
+    }
+
+    func reader(configuration: sending ReadConfiguration) -> sending DatabaseFileReader {
+        DatabaseFileReader(
+            mode: LaunchOptions.openMode,
+            requestsSidecarAccess: LaunchOptions.requestsSidecarAccess,
+            fallsBackToImmutable: LaunchOptions.fallsBackToImmutable
+        )
+    }
+
+    @MainActor
+    func apply(snapshot: sending DatabaseOpenResult, previous: sending DatabaseOpenResult?) async throws {
+        switch snapshot {
+        case .opened(let opened):
+            // `previous` is non-nil when SwiftUI re-reads the file after another process changed it.
+            let reselect = session?.selectedTableName
+            session?.close()
+            session = DatabaseSession(opened: opened, documentCreatedAt: createdAt, reselect: reselect)
+            openFailure = nil
+            Telemetry.report("APPLIED", [
+                "file": opened.database.url.lastPathComponent,
+                "isReload": previous != nil,
+                "sinceDocumentCreatedMs": Telemetry.milliseconds(ContinuousClock.now - createdAt),
+            ])
+        case .failed(let failure):
+            openFailure = failure
+        }
+    }
+}
+
+/// What the reader hands the document. The reader never throws: on macOS 27.3 an error thrown
+/// from `DocumentReader.read` is not presented and leaves the window empty, so failures are
+/// delivered as a value and shown in the window.
+nonisolated enum DatabaseOpenResult: Sendable {
+    case opened(OpenedDatabase)
+    case failed(OpenFailure)
+}
+
+nonisolated struct OpenFailure: Sendable, Hashable {
+    var title: String
+    var message: String
+    var detail: String
+
+    init(_ error: any Error, url: URL) {
+        detail = String(describing: error)
+        if let error = error as? SQLiteCoreError, error == .notADatabase {
+            title = "Not a SQLite Database"
+            message = "\(url.lastPathComponent) doesn't start with the SQLite file header."
+        } else if detail.contains("SQLite error 23") {
+            title = "Couldn't Read the Write-Ahead Log"
+            message = "macOS didn't give Tablet access to the files next to \(url.lastPathComponent) that hold its recent changes (-wal and -shm)."
+        } else {
+            title = "Couldn't Open \(url.lastPathComponent)"
+            message = error.localizedDescription
+        }
+    }
+}
+
+/// The snapshot handed from the background reader to the document: an open connection plus
+/// everything learned while opening it.
+nonisolated struct OpenedDatabase: Sendable {
+    struct Step: Sendable, Hashable {
+        var name: String
+        var milliseconds: Double
+    }
+
+    var database: SQLiteDatabase
+    var schema: DatabaseSchema
+    var info: DatabaseInfo
+    var requestedMode: OpenMode
+    /// Why the database was opened `immutable` instead of the requested mode.
+    var fallbackReason: String?
+    /// Whether a non-empty `-wal` file existed when opening. Immutable mode ignores it, so
+    /// only then can the immutable view be missing committed changes.
+    var hadWALContent: Bool
+    var sidecarAccess: RelatedItemAccess?
+    var sidecarGrants: [RelatedItemAccess.Grant]
+    var sidecarsBeforeOpen: [SidecarStatus]
+    var sidecarsAfterOpen: [SidecarStatus]
+    var steps: [Step]
+    /// The table shown first, with its first page already fetched and formatted, so the
+    /// window's first frame has rows in it.
+    var initialTable: PreparedTable?
+}
+
+nonisolated struct DatabaseFileReader: DocumentReader {
+    var mode: OpenMode
+    var requestsSidecarAccess: Bool
+    var fallsBackToImmutable: Bool
+
+    @concurrent
+    func read(from source: URL, progress: consuming Subprogress) async throws -> sending DatabaseOpenResult {
+        let reporter = progress.start(totalCount: 5)
+        do {
+            return .opened(try await open(source, reporter: reporter))
+        } catch {
+            Telemetry.report("OPEN_FAILED", ["file": source.lastPathComponent, "error": String(describing: error)])
+            return .failed(OpenFailure(error, url: source))
+        }
+    }
+
+    private func open(_ source: URL, reporter: ProgressManager) async throws -> OpenedDatabase {
+        let clock = ContinuousClock()
+        var last = clock.now
+        var steps: [OpenedDatabase.Step] = []
+        func mark(_ name: String) {
+            let now = clock.now
+            steps.append(.init(name: name, milliseconds: Telemetry.milliseconds(now - last)))
+            last = now
+        }
+
+        let header = try DatabaseFileHeader(contentsOf: source)
+        mark("header")
+        let before = SidecarStatus.inspectAll(databaseURL: source)
+
+        var access: RelatedItemAccess?
+        var grants: [RelatedItemAccess.Grant] = []
+        // Rollback-journal databases only touch a sidecar when a hot journal exists.
+        let needsSidecars = header.isWAL || before.contains { $0.exists }
+        if requestsSidecarAccess, needsSidecars {
+            let related = RelatedItemAccess(databaseURL: source)
+            grants = related.requestAccess(writing: true)
+            access = related
+            mark("sidecarAccess")
+        }
+        reporter.complete(count: 1)
+
+        var openedMode = mode
+        var fallbackReason: String?
+        let database: SQLiteDatabase
+        do {
+            database = try SQLiteDatabase(url: source, mode: mode)
+        } catch let error where mode == .readOnly && header.isWAL && fallsBackToImmutable {
+            // Typically the sandbox denied a -wal/-shm sidecar. Immutable mode needs no
+            // sidecars but ignores WAL content, so the UI warns that data may be stale.
+            fallbackReason = String(describing: error)
+            openedMode = .immutable
+            database = try SQLiteDatabase(url: source, mode: .immutable)
+        }
+        mark("connect")
+        reporter.complete(count: 1)
+
+        let schema = try await database.schema()
+        mark("schema")
+        reporter.complete(count: 1)
+        let info = try await database.info()
+        mark("info")
+        reporter.complete(count: 1)
+
+        let initialName = LaunchOptions.initialTable
+        let initialSummary = schema.all.first { $0.name == initialName } ?? schema.tables.first ?? schema.views.first
+        var initialTable: PreparedTable?
+        if let initialSummary {
+            initialTable = try? await PreparedTable.prepare(initialSummary, database: database)
+        }
+        mark("firstPage")
+        reporter.complete(count: 1)
+
+        let after = SidecarStatus.inspectAll(databaseURL: source)
+        Telemetry.report("OPEN", [
+            "file": source.lastPathComponent,
+            "requestedMode": mode.rawValue,
+            "openedMode": openedMode.rawValue,
+            "fallbackReason": fallbackReason ?? NSNull(),
+            "isWAL": header.isWAL,
+            "hadWALContent": Self.walHasContent(source),
+            "journalMode": info.journalMode,
+            "fileSize": info.fileSize ?? -1,
+            "tables": schema.tables.count,
+            "sidecarAccessRequested": requestsSidecarAccess && needsSidecars,
+            "grants": grants.map { "\($0.kind.rawValue):\($0.succeeded ? "ok" : "failed \($0.error ?? "")")" }.joined(separator: " "),
+            "sidecarsBefore": before.map(Self.describe).joined(separator: " "),
+            "sidecarsAfter": after.map(Self.describe).joined(separator: " "),
+            "stepsMs": Dictionary(uniqueKeysWithValues: steps.map { ($0.name, $0.milliseconds) }),
+            "initialTable": initialTable?.description.ref.name ?? "",
+            "initialTableRows": initialTable?.firstPage.rowCount.value ?? -1,
+        ])
+
+        return OpenedDatabase(
+            database: database,
+            schema: schema,
+            info: info,
+            requestedMode: mode,
+            fallbackReason: fallbackReason,
+            hadWALContent: Self.walHasContent(source),
+            sidecarAccess: access,
+            sidecarGrants: grants,
+            sidecarsBeforeOpen: before,
+            sidecarsAfterOpen: after,
+            steps: steps,
+            initialTable: initialTable
+        )
+    }
+
+    private static func walHasContent(_ database: URL) -> Bool {
+        let path = database.path(percentEncoded: false) + SidecarKind.wal.rawValue
+        guard FileManager.default.fileExists(atPath: path) else { return false }
+        // If the sandbox hides the size, assume the log has content.
+        let size = (try? FileManager.default.attributesOfItem(atPath: path)[.size] as? Int) ?? nil
+        return size.map { $0 > 0 } ?? true
+    }
+
+    /// `-wal:erw` = exists, readable, writable; `-` marks what is missing.
+    private static func describe(_ status: SidecarStatus) -> String {
+        let flags = (status.exists ? "e" : "-") + (status.isReadable ? "r" : "-") + (status.isWritable ? "w" : "-")
+        return "\(status.kind.rawValue):\(flags)"
+    }
+}

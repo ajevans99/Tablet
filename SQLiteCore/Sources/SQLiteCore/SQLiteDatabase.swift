@@ -1,0 +1,305 @@
+public import GRDB
+public import Foundation
+import os
+
+/// How a database file is opened. Both modes are read-only; neither ever writes to the file.
+public enum OpenMode: String, Sendable, Hashable, CaseIterable {
+    /// `SQLITE_OPEN_READONLY`. Sees committed data in the `-wal` file, which means WAL
+    /// databases need access to their `-wal` and `-shm` sidecars.
+    case readOnly
+    /// `file:…?immutable=1`. SQLite assumes nothing can change the file: no locks, no
+    /// sidecars, no change detection. Content still sitting in the `-wal` file is ignored,
+    /// so a WAL database can show stale data, and a file changed by another process while open
+    /// can return wrong results. Useful when sidecars are inaccessible.
+    case immutable
+}
+
+/// Metadata shown in the inspector.
+public struct DatabaseInfo: Sendable, Hashable {
+    public var sqliteVersion: String
+    public var journalMode: String
+    public var pageSize: Int
+    public var pageCount: Int
+    public var freelistCount: Int
+    public var encoding: String
+    public var userVersion: Int
+    public var applicationID: Int
+    public var fileSize: Int64?
+}
+
+public enum RowCount: Sendable, Hashable {
+    case exact(Int)
+    case estimated(Int)
+    case unknown
+
+    public var value: Int? {
+        switch self {
+        case .exact(let n), .estimated(let n): n
+        case .unknown: nil
+        }
+    }
+
+    public var isExact: Bool {
+        if case .exact = self { true } else { false }
+    }
+}
+
+/// A page of rows fetched from a ``BrowseQuery``.
+public struct Page: Sendable {
+    public var rows: [[Cell]]
+    public var firstCursor: RowCursor?
+    public var lastCursor: RowCursor?
+    /// Fewer rows than requested came back, so the scan reached the end in its direction.
+    public var reachedEnd: Bool
+    public var elapsed: Duration
+}
+
+/// A read-only connection to one SQLite file.
+///
+/// Uses a GRDB `DatabaseQueue`, never a `DatabasePool`: pools switch databases to WAL mode,
+/// which would modify the user's file. All reads go through one serial connection;
+/// ``makeBackgroundConnection()`` opens another one for long scans that must not block paging.
+public final class SQLiteDatabase: Sendable {
+    public let url: URL
+    public let mode: OpenMode
+    public let header: DatabaseFileHeader
+    let queue: DatabaseQueue
+
+    static let signposter = OSSignposter(subsystem: "io.github.ajevans99.Tablet", category: "SQLiteCore")
+
+    /// Opens `url` read-only. Cheap: reads the 100-byte header and the first page of the schema.
+    ///
+    /// For WAL databases inside the App Sandbox, grant access to the sidecars with
+    /// ``RelatedItemAccess`` first.
+    public init(url: URL, mode: OpenMode = .readOnly) throws {
+        let state = Self.signposter.beginInterval("Open", "\(url.lastPathComponent, privacy: .public)")
+        defer { Self.signposter.endInterval("Open", state) }
+
+        self.url = url
+        self.mode = mode
+        self.header = try DatabaseFileHeader(contentsOf: url)
+
+        var configuration = Configuration()
+        configuration.readonly = true
+        configuration.label = "SQLiteCore.\(url.lastPathComponent)"
+        // Don't wait long for a writer in another process holding a lock.
+        configuration.busyMode = .timeout(1)
+        configuration.foreignKeysEnabled = false
+        self.queue = try DatabaseQueue(path: Self.sqlitePath(for: url, mode: mode), configuration: configuration)
+    }
+
+    private init(url: URL, mode: OpenMode, header: DatabaseFileHeader, queue: DatabaseQueue) {
+        self.url = url
+        self.mode = mode
+        self.header = header
+        self.queue = queue
+    }
+
+    /// The filename handed to SQLite. Immutable mode needs a URI; the system SQLite is
+    /// built with `SQLITE_USE_URI`, so `file:` names are honored without extra open flags.
+    static func sqlitePath(for url: URL, mode: OpenMode) -> String {
+        let path = url.standardizedFileURL.path(percentEncoded: false)
+        switch mode {
+        case .readOnly:
+            return path
+        case .immutable:
+            var allowed = CharacterSet.urlPathAllowed
+            allowed.remove(charactersIn: "?#%;=&")
+            let encoded = path.addingPercentEncoding(withAllowedCharacters: allowed) ?? path
+            return "file:\(encoded)?mode=ro&immutable=1"
+        }
+    }
+
+    /// A second, independent read-only connection to the same file.
+    public func makeBackgroundConnection() throws -> SQLiteDatabase {
+        var configuration = queue.configuration
+        configuration.label = (configuration.label ?? "SQLiteCore") + ".background"
+        let queue = try DatabaseQueue(path: Self.sqlitePath(for: url, mode: mode), configuration: configuration)
+        return SQLiteDatabase(url: url, mode: mode, header: header, queue: queue)
+    }
+
+    /// Interrupts the statement currently running on this connection (`sqlite3_interrupt`).
+    /// The interrupted call throws `SQLITE_INTERRUPT`. Cancelling the Swift task that awaits
+    /// a read has the same effect.
+    public func interrupt() {
+        queue.interrupt()
+    }
+
+    // MARK: Metadata
+
+    public func info() async throws -> DatabaseInfo {
+        let fileSize = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init)
+        return try await queue.read { db in
+            DatabaseInfo(
+                sqliteVersion: try String.fetchOne(db, sql: "SELECT sqlite_version()") ?? "?",
+                journalMode: try String.fetchOne(db, sql: "PRAGMA journal_mode") ?? "?",
+                pageSize: try Int.fetchOne(db, sql: "PRAGMA page_size") ?? 0,
+                pageCount: try Int.fetchOne(db, sql: "PRAGMA page_count") ?? 0,
+                freelistCount: try Int.fetchOne(db, sql: "PRAGMA freelist_count") ?? 0,
+                encoding: try String.fetchOne(db, sql: "PRAGMA encoding") ?? "?",
+                userVersion: try Int.fetchOne(db, sql: "PRAGMA user_version") ?? 0,
+                applicationID: try Int.fetchOne(db, sql: "PRAGMA application_id") ?? 0,
+                fileSize: fileSize
+            )
+        }
+    }
+
+    public func schema() async throws -> DatabaseSchema {
+        let state = Self.signposter.beginInterval("Schema")
+        defer { Self.signposter.endInterval("Schema", state) }
+        return try await queue.read { db in try SchemaIntrospection.listTables(db) }
+    }
+
+    public func describe(_ table: TableSummary) async throws -> TableDescription {
+        try await queue.read { db in try SchemaIntrospection.describe(db, table) }
+    }
+
+    // MARK: Rows
+
+    public func fetchPage(_ query: BrowseQuery, start: PageStart, limit: Int) async throws -> Page {
+        let state = Self.signposter.beginInterval("Page", "\(query.table.name, privacy: .public)")
+        defer { Self.signposter.endInterval("Page", state) }
+        let pageQuery = query.page(start, limit: limit)
+        let clock = ContinuousClock()
+        let started = clock.now
+        var page = try await queue.read { db in
+            var rows: [[Cell]] = []
+            rows.reserveCapacity(limit)
+            var first: RowCursor?
+            var last: RowCursor?
+            let cursor = try Row.fetchCursor(db, sql: pageQuery.sql, arguments: pageQuery.arguments)
+            while let row = try cursor.next() {
+                let rowCursor = query.decodeCursor(row)
+                if first == nil { first = rowCursor }
+                last = rowCursor
+                rows.append(query.decodeCells(row))
+            }
+            if pageQuery.isReversed {
+                rows.reverse()
+                swap(&first, &last)
+            }
+            return Page(rows: rows, firstCursor: first, lastCursor: last, reachedEnd: rows.count < limit, elapsed: .zero)
+        }
+        page.elapsed = clock.now - started
+        return page
+    }
+
+    /// Fetches one complete value, for inspecting a truncated cell.
+    public func fetchValue(_ query: BrowseQuery, column: String, at cursor: RowCursor) async throws -> DatabaseValue? {
+        let keys = query.rowKey.columns
+        guard !keys.isEmpty, keys.count == cursor.key.count else { return nil }
+        let predicate = keys.map { "\($0.sqlIdentifier) = ?" }.joined(separator: " AND ")
+        let sql = "SELECT \(column.sqlIdentifier) FROM \(query.table.quoted) WHERE \(predicate)"
+        return try await queue.read { db in
+            try DatabaseValue.fetchOne(db, sql: sql, arguments: StatementArguments(cursor.key))
+        }
+    }
+
+    // MARK: Counting
+
+    /// A row count that never scans the table.
+    ///
+    /// Uses `sqlite_stat1` when `ANALYZE` has run, otherwise `max(rowid) - min(rowid) + 1`
+    /// (two b-tree descents; exact for dense rowids, an overestimate when rows were deleted).
+    public func estimatedRowCount(_ table: TableDescription) async throws -> RowCount {
+        let pageCount = Int(header.isPageCountValid ? header.pageCount : 0)
+        let pageSize = header.pageSize
+        return try await queue.read { db in
+            // Each stat1 row starts with the number of entries in the table or one of its
+            // indexes; CAST keeps that leading integer.
+            if try db.tableExists("sqlite_stat1", in: table.ref.schema),
+               let n = try Int.fetchOne(
+                   db,
+                   sql: "SELECT max(CAST(stat AS INTEGER)) FROM \(table.ref.schema.sqlIdentifier).sqlite_stat1 WHERE tbl = ?",
+                   arguments: [table.ref.name]
+               )
+            {
+                return .estimated(n)
+            }
+            guard case .rowid(let rowid) = table.rowKey else { return .unknown }
+            let r = rowid.sqlIdentifier
+            let row = try Row.fetchOne(db, sql: Self.rowidRangeSQL(rowid: r, table: table.ref))
+            guard let row, let min: Int64 = row[0], let max: Int64 = row[1] else {
+                return .exact(0)
+            }
+            let (span, overflow) = max.subtractingReportingOverflow(min)
+            guard !overflow, span < Int64(Int.max) else { return .unknown }
+            let estimate = Int(span) + 1
+            if estimate == 1 { return .exact(1) }
+            // Sparse rowids (random keys) make the span meaningless. A row needs a few bytes
+            // of a leaf page, which bounds how many rows the file can hold.
+            if pageCount > 0, estimate > pageCount * (pageSize / 4) { return .unknown }
+            return .estimated(estimate)
+        }
+    }
+
+    /// `min()` and `max()` in one SELECT defeat SQLite's min/max optimization and scan the
+    /// whole table; as separate scalar subqueries each one is a single b-tree descent.
+    static func rowidRangeSQL(rowid quotedRowid: String, table: TableRef) -> String {
+        "SELECT (SELECT min(\(quotedRowid)) FROM \(table.quoted)), (SELECT max(\(quotedRowid)) FROM \(table.quoted))"
+    }
+
+    /// `min(rowid)...max(rowid)`, from two b-tree descents. `nil` for empty or rowid-less tables.
+    public func rowidRange(_ table: TableDescription) async throws -> ClosedRange<Int64>? {
+        guard case .rowid(let rowid) = table.rowKey else { return nil }
+        let r = rowid.sqlIdentifier
+        return try await queue.read { db in
+            guard let row = try Row.fetchOne(db, sql: Self.rowidRangeSQL(rowid: r, table: table.ref)),
+                  let min: Int64 = row[0], let max: Int64 = row[1] else { return nil }
+            return min...max
+        }
+    }
+
+    /// `SELECT count(*)`. Scans the table: run it on a background connection, and cancel the
+    /// task (or call ``interrupt()``) to stop it.
+    public func exactRowCount(_ table: TableRef) async throws -> Int {
+        try await queue.read { db in
+            try Int.fetchOne(db, sql: "SELECT count(*) FROM \(table.quoted)") ?? 0
+        }
+    }
+
+    /// Streams the cursor of every `stride`-th row in browse order (rows 0, stride, 2·stride…)
+    /// and finally the total row count. Feeds page anchors so any page can be fetched by
+    /// keyset, and replaces the estimated row count with an exact one.
+    public func scanAnchors(_ query: BrowseQuery, stride: Int, batch: Int = 256) -> AsyncThrowingStream<AnchorBatch, Error> {
+        AsyncThrowingStream { continuation in
+            let task = Task { [queue] in
+                let state = Self.signposter.beginInterval("AnchorScan", "\(query.table.name, privacy: .public)")
+                defer { Self.signposter.endInterval("AnchorScan", state) }
+                do {
+                    try await queue.read { db in
+                        let cursor = try Row.fetchCursor(db, sql: query.cursorScan())
+                        var anchors: [RowCursor] = []
+                        var firstAnchorIndex = 0
+                        var count = 0
+                        while let row = try cursor.next() {
+                            if count % stride == 0, let anchor = query.decodeCursor(row) {
+                                anchors.append(anchor)
+                                if anchors.count == batch {
+                                    continuation.yield(AnchorBatch(firstPage: firstAnchorIndex, anchors: anchors, rowsScanned: count + 1, isComplete: false))
+                                    firstAnchorIndex += anchors.count
+                                    anchors.removeAll(keepingCapacity: true)
+                                }
+                            }
+                            count += 1
+                        }
+                        continuation.yield(AnchorBatch(firstPage: firstAnchorIndex, anchors: anchors, rowsScanned: count, isComplete: true))
+                    }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+}
+
+public struct AnchorBatch: Sendable {
+    /// Page index of the first anchor in `anchors`.
+    public var firstPage: Int
+    public var anchors: [RowCursor]
+    public var rowsScanned: Int
+    /// When true, `rowsScanned` is the exact row count.
+    public var isComplete: Bool
+}

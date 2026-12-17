@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Keys that GENERATE_INFOPLIST_FILE cannot express. Everything else lives in Config/Tablet.xcconfig. -->
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>SQLite Database</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Default</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>org.sqlite.sqlite3</string>
+			</array>
+		</dict>
+		<dict>
+			<!-- SQLite files can have any extension; the reader checks the file header. -->
+			<key>CFBundleTypeName</key>
+			<string>Database File</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>public.database</string>
+				<string>public.data</string>
+			</array>
+		</dict>
+		<dict>
+			<!--
+			SQLite sidecar files (WAL, shared memory, rollback journal). Declaring them as related
+			items lets a sandboxed app open them next to a user-selected database through an
+			NSFilePresenter whose primaryPresentedItemURL is the database. Only these extensions
+			are covered: sidecars of databases with other (or no) extensions cannot be granted.
+			-->
+			<key>CFBundleTypeName</key>
+			<string>SQLite Sidecar File</string>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>NSIsRelatedItemType</key>
+			<true/>
+			<key>CFBundleTypeExtensions</key>
+			<array>
+				<string>sqlite-wal</string>
+				<string>sqlite-shm</string>
+				<string>sqlite-journal</string>
+				<string>sqlite3-wal</string>
+				<string>sqlite3-shm</string>
+				<string>sqlite3-journal</string>
+				<string>db-wal</string>
+				<string>db-shm</string>
+				<string>db-journal</string>
+				<string>db3-wal</string>
+				<string>db3-shm</string>
+				<string>db3-journal</string>
+				<string>s3db-wal</string>
+				<string>s3db-shm</string>
+				<string>s3db-journal</string>
+				<string>sl3-wal</string>
+				<string>sl3-shm</string>
+				<string>sl3-journal</string>
+			</array>
+		</dict>
+	</array>
+	<key>UTImportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>org.sqlite.sqlite3</string>
+			<key>UTTypeDescription</key>
+			<string>SQLite Database</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.database</string>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>sqlite</string>
+					<string>sqlite3</string>
+					<string>db</string>
+					<string>db3</string>
+					<string>s3db</string>
+					<string>sl3</string>
+				</array>
+				<key>public.mime-type</key>
+				<array>
+					<string>application/vnd.sqlite3</string>
+					<string>application/x-sqlite3</string>
+				</array>
+			</dict>
+		</dict>
+	</array>
+</dict>
+</plist>
