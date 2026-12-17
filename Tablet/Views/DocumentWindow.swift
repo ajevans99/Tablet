@@ -1,0 +1,73 @@
+import SQLiteCore
+import SwiftUI
+
+/// The document window: tables on the left, rows in the middle, details on the right.
+struct DocumentWindow: View {
+    var document: DatabaseDocument
+    @State private var showsInspector = false
+
+    var body: some View {
+        Group {
+            if let session = document.session {
+                SessionView(session: session, showsInspector: $showsInspector)
+            } else if let failure = document.openFailure {
+                ContentUnavailableView {
+                    Label(failure.title, systemImage: "exclamationmark.triangle")
+                } description: {
+                    Text(failure.message)
+                } actions: {
+                    Text(failure.detail)
+                        .font(.caption.monospaced())
+                        .foregroundStyle(.secondary)
+                        .textSelection(.enabled)
+                }
+            } else {
+                ProgressView("Opening…")
+                    .controlSize(.large)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .frame(minWidth: 720, minHeight: 420)
+    }
+}
+
+private struct SessionView: View {
+    @Bindable var session: DatabaseSession
+    @Binding var showsInspector: Bool
+    @State private var columnVisibility = NavigationSplitViewVisibility.all
+
+    var body: some View {
+        NavigationSplitView(columnVisibility: $columnVisibility) {
+            SidebarView(session: session)
+                .navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 360)
+        } detail: {
+            TableDetailView(session: session)
+                .inspector(isPresented: $showsInspector) {
+                    InspectorView(session: session)
+                        .inspectorColumnWidth(min: 260, ideal: 300, max: 420)
+                }
+        }
+        .navigationSubtitle(subtitle)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    showsInspector.toggle()
+                } label: {
+                    Label("Inspector", systemImage: "info.circle")
+                }
+                .help("Show table and database details")
+            }
+        }
+        .onDisappear { session.close() }
+    }
+
+    private var subtitle: String {
+        var parts: [String] = []
+        if let table = session.selectedTableName { parts.append(table) }
+        parts.append(session.openMode == .immutable ? "Read-only snapshot" : "Read-only")
+        if let size = session.opened.info.fileSize {
+            parts.append(size.formatted(.byteCount(style: .file)))
+        }
+        return parts.joined(separator: " · ")
+    }
+}

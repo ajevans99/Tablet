@@ -1,0 +1,138 @@
+import SQLiteCore
+import SwiftUI
+
+struct TableDetailView: View {
+    var session: DatabaseSession
+
+    var body: some View {
+        // A VStack rather than safeAreaInset: the grid ignores the top safe area so rows scroll
+        // under the toolbar glass, which would also slide them under an inset banner.
+        VStack(spacing: 0) {
+            if let reason = session.opened.fallbackReason {
+                SnapshotBanner(reason: reason, mayBeStale: session.opened.hadWALContent)
+            }
+            content
+        }
+    }
+
+    @ViewBuilder private var content: some View {
+        Group {
+            if let grid = session.grid {
+                DataGrid(model: grid)
+                    .ignoresSafeArea(.container, edges: .top)
+                    .safeAreaInset(edge: .bottom, spacing: 0) {
+                        StatusBar(grid: grid)
+                    }
+            } else if let error = session.selectionError {
+                ContentUnavailableView("Couldn't Load Table", systemImage: "exclamationmark.triangle", description: Text(error))
+            } else if session.selection == nil {
+                ContentUnavailableView("No Table Selected", systemImage: "tablecells", description: Text("Choose a table in the sidebar."))
+            } else {
+                ProgressView()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+    }
+}
+
+/// Shown when a WAL database had to be opened `immutable`, which ignores the write-ahead log
+/// and changes made by other apps while it is open.
+private struct SnapshotBanner: View {
+    var reason: String
+    var mayBeStale: Bool
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: mayBeStale ? "exclamationmark.triangle.fill" : "camera.metering.center.weighted")
+                .foregroundStyle(mayBeStale ? AnyShapeStyle(.yellow) : AnyShapeStyle(.secondary))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(mayBeStale ? "Showing a snapshot that may be out of date" : "Showing a read-only snapshot")
+                    .font(.callout.weight(.semibold))
+                Text(mayBeStale
+                    ? "Tablet couldn't open this database's write-ahead log, so recent changes stored there aren't shown."
+                    : "Changes other apps make to this database while it's open won't appear until you reopen it.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(.bar)
+        .overlay(alignment: .bottom) { Divider() }
+        .help(reason)
+    }
+}
+
+private struct StatusBar: View {
+    var grid: GridModel
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Text(rowCountText)
+                .monospacedDigit()
+            Text("\(grid.columns.count) columns")
+            if let sort = grid.sort {
+                Label {
+                    Text("Sorted by \(sort.column)")
+                } icon: {
+                    Image(systemName: sort.ascending ? "arrow.up" : "arrow.down")
+                }
+                if !grid.isSortCheap(sort.column) {
+                    Text("not indexed")
+                        .foregroundStyle(.orange)
+                        .help("Each page scans the table and sorts it. Add an index on this column for fast sorting.")
+                }
+            }
+            if let error = grid.loadError {
+                Label(error, systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.red)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 8)
+            indexingStatus
+            if let fetch = grid.lastFetch {
+                Text("Page \(fetch.page + 1) in \(fetch.milliseconds, format: .number.precision(.fractionLength(1))) ms")
+                    .monospacedDigit()
+                    .help("Last page query, positioned by \(fetch.strategy)")
+            }
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .lineLimit(1)
+        .padding(.horizontal, 12)
+        .frame(height: 26)
+        .background(.bar)
+        .overlay(alignment: .top) { Divider() }
+    }
+
+    private var rowCountText: String {
+        switch grid.rowCount {
+        case .exact(let count): "\(count.formatted()) rows"
+        case .estimated(let count): "About \(count.formatted()) rows"
+        case .unknown: "Counting rows…"
+        }
+    }
+
+    @ViewBuilder
+    private var indexingStatus: some View {
+        switch grid.indexing {
+        case .running(let scanned, let estimate):
+            HStack(spacing: 6) {
+                if let estimate, estimate > 0 {
+                    ProgressView(value: min(Double(scanned) / Double(estimate), 1))
+                        .frame(width: 60)
+                } else {
+                    ProgressView().controlSize(.mini)
+                }
+                Text("Indexing pages")
+            }
+            .help("Scanning keys in the background so any row can be reached directly. Browsing works meanwhile.")
+        case .failed(let message):
+            Label("Indexing failed", systemImage: "exclamationmark.triangle")
+                .help(message)
+        case .idle, .done:
+            EmptyView()
+        }
+    }
+}

@@ -1,0 +1,59 @@
+{
+  "default-configuration": "Release",
+  "configurations": [
+    { "name": "Debug", "file": { "anchor": "Config", "relative-path": "Project.xcconfig" } },
+    { "name": "Release", "file": { "anchor": "Config", "relative-path": "Project.xcconfig" } },
+  ],
+  "localizations": {
+    "development": "en",
+    "supported": [
+      "Base",
+    ],
+  },
+  "packages": [
+    {
+      "kind": "local",
+      "path": "SQLiteCore",
+    },
+  ],
+  "files": [
+    { "kind": "folder", "path": "Tablet", "target-membership": [ "Tablet" ] },
+    { "kind": "folder", "path": "Config" },
+    {
+      "kind": "group",
+      "name": "Products",
+      "children": [
+        { "path": "<PRODUCTS>/Tablet.app", "id": "7AB1E0000000000000000001", "type": "wrapper.application", "index": false },
+      ],
+    },
+  ],
+  "targets": [
+    {
+      "name": "Tablet",
+      "id": "7AB1E0000000000100000000",
+      "product": "Products/Tablet.app",
+      "product-type": "application",
+      "specialized-configurations": [
+        { "name": "Debug", "file": { "anchor": "Config", "relative-path": "Tablet.xcconfig" } },
+        { "name": "Release", "file": { "anchor": "Config", "relative-path": "Tablet.xcconfig" } },
+      ],
+      "build-phases": [
+        "compile-sources",
+        "frameworks",
+        "resources",
+      ],
+      "package-product-members": [
+        {
+          "package": "SQLiteCore",
+          "product-name": "SQLiteCore",
+          "build-phase": { "build-phase": "frameworks" },
+        },
+      ],
+    },
+  ],
+  "build-settings": {
+    "ONLY_ACTIVE_ARCH[config=Debug]": "YES",
+  },
+  "last-upgrade": "27.3",
+  "last-swift-update": "27.3",
+}

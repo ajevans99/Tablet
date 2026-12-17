@@ -1,0 +1,56 @@
+import Foundation
+import SQLiteCore
+
+/// Switches read from launch arguments (`-TabletOpenMode immutable`) or user defaults.
+/// Used by the performance harness and the sandbox experiments; all default to normal behavior.
+nonisolated enum LaunchOptions {
+    private static var defaults: UserDefaults { .standard }
+
+    /// `-TabletOpenMode readOnly|immutable`
+    static var openMode: OpenMode {
+        defaults.string(forKey: "TabletOpenMode").flatMap(OpenMode.init(rawValue:)) ?? .readOnly
+    }
+
+    /// `-TabletSidecarAccess NO` skips the related-item file presenters (sandbox experiment).
+    static var requestsSidecarAccess: Bool { flag("TabletSidecarAccess", default: true) }
+
+    /// `-TabletFallbackToImmutable NO` reports WAL open failures instead of falling back.
+    static var fallsBackToImmutable: Bool { flag("TabletFallbackToImmutable", default: true) }
+
+    /// `-TabletSelectTable name` selects a table when a document opens.
+    static var initialTable: String? { defaults.string(forKey: "TabletSelectTable") }
+
+    /// `-TabletScrollBenchmark seconds` scrolls the grid after the first rows appear.
+    static var scrollBenchmarkSeconds: Double? {
+        let value = defaults.double(forKey: "TabletScrollBenchmark")
+        return value > 0 ? value : nil
+    }
+
+    /// `-TabletScrollSpeed points-per-second` for the scroll benchmark (default 6000).
+    static var scrollSpeed: Double {
+        let value = defaults.double(forKey: "TabletScrollSpeed")
+        return value > 0 ? value : 6_000
+    }
+
+    /// `-TabletScrollBenchmarkDelay seconds` waits before scrolling (default 0.75), e.g. to let
+    /// Instruments attach first.
+    static var scrollBenchmarkDelay: Double {
+        defaults.object(forKey: "TabletScrollBenchmarkDelay") == nil ? 0.75 : defaults.double(forKey: "TabletScrollBenchmarkDelay")
+    }
+
+    /// `-TabletScrollJumpInterval seconds` also jumps to a random row this often during the scroll
+    /// benchmark, like dragging the scroller thumb, so random-access paging is measured too.
+    static var scrollJumpInterval: Double? {
+        let value = defaults.double(forKey: "TabletScrollJumpInterval")
+        return value > 0 ? value : nil
+    }
+
+    /// `-TabletQuitWhenDone YES` terminates after the open report or scroll benchmark.
+    static var quitsWhenDone: Bool { flag("TabletQuitWhenDone", default: false) }
+
+    /// Launch arguments arrive as strings ("NO"), which `bool(forKey:)` understands but a
+    /// cast to `Bool` does not.
+    private static func flag(_ key: String, default value: Bool) -> Bool {
+        defaults.object(forKey: key) == nil ? value : defaults.bool(forKey: key)
+    }
+}
