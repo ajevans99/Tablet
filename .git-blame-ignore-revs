@@ -1,0 +1,6 @@
+# Mechanical formatting commits, hidden from `git blame`:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+# GitHub applies this file automatically.
+
+# Format Swift sources with swift-format
+8664621b173cf9fff833782dec11f7d0148b012f
