@@ -1,5 +1,4 @@
 import Foundation
-import GRDB
 import Observation
 import SQLiteCore
 
@@ -190,7 +189,7 @@ final class GridModel {
                 guard let self, token == self.orderToken else { return }
                 self.inFlight[index] = nil
                 self.requestedAt[index] = nil
-                if !(error is CancellationError), !Self.isInterrupt(error) {
+                if !(error is CancellationError) {
                     self.loadError = error.localizedDescription
                 }
             }
@@ -200,10 +199,6 @@ final class GridModel {
     @concurrent
     private static func format(_ rows: [[Cell]], columns: [GridColumn]) async -> [[CellContent]] {
         CellFormatter.format(rows, columns: columns)
-    }
-
-    private static func isInterrupt(_ error: any Error) -> Bool {
-        (error as? DatabaseError)?.resultCode == .SQLITE_INTERRUPT
     }
 
     private func apply(_ loaded: TableBrowser.LoadedPage, contents: [[CellContent]]) {
@@ -292,7 +287,7 @@ final class GridModel {
                     }
                 }
             } catch {
-                guard let self, token == self.orderToken, !(error is CancellationError), !Self.isInterrupt(error) else { return }
+                guard let self, token == self.orderToken, !(error is CancellationError) else { return }
                 self.indexing = .failed(error.localizedDescription)
             }
         }

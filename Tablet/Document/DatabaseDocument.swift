@@ -67,13 +67,14 @@ nonisolated struct OpenFailure: Sendable, Hashable {
 
     init(_ error: any Error, url: URL) {
         detail = String(describing: error)
-        if let error = error as? SQLiteCoreError, error == .notADatabase {
+        switch error as? SQLiteCoreError {
+        case .notADatabase:
             title = "Not a SQLite Database"
             message = "\(url.lastPathComponent) doesn't start with the SQLite file header."
-        } else if detail.contains("SQLite error 23") {
+        case .accessDenied:
             title = "Couldn't Read the Write-Ahead Log"
             message = "macOS didn't give Tablet access to the files next to \(url.lastPathComponent) that hold its recent changes (-wal and -shm)."
-        } else {
+        default:
             title = "Couldn't Open \(url.lastPathComponent)"
             message = error.localizedDescription
         }

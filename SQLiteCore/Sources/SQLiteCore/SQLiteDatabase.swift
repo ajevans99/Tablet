@@ -85,7 +85,11 @@ public final class SQLiteDatabase: Sendable {
         // Don't wait long for a writer in another process holding a lock.
         configuration.busyMode = .timeout(1)
         configuration.foreignKeysEnabled = false
-        self.queue = try DatabaseQueue(path: Self.sqlitePath(for: url, mode: mode), configuration: configuration)
+        do {
+            self.queue = try DatabaseQueue(path: Self.sqlitePath(for: url, mode: mode), configuration: configuration)
+        } catch {
+            throw SQLiteCoreError.normalize(error)
+        }
     }
 
     private init(url: URL, mode: OpenMode, header: DatabaseFileHeader, queue: DatabaseQueue) {
@@ -114,22 +118,35 @@ public final class SQLiteDatabase: Sendable {
     public func makeBackgroundConnection() throws -> SQLiteDatabase {
         var configuration = queue.configuration
         configuration.label = (configuration.label ?? "SQLiteCore") + ".background"
-        let queue = try DatabaseQueue(path: Self.sqlitePath(for: url, mode: mode), configuration: configuration)
-        return SQLiteDatabase(url: url, mode: mode, header: header, queue: queue)
+        do {
+            let queue = try DatabaseQueue(path: Self.sqlitePath(for: url, mode: mode), configuration: configuration)
+            return SQLiteDatabase(url: url, mode: mode, header: header, queue: queue)
+        } catch {
+            throw SQLiteCoreError.normalize(error)
+        }
     }
 
     /// Interrupts the statement currently running on this connection (`sqlite3_interrupt`).
-    /// The interrupted call throws `SQLITE_INTERRUPT`. Cancelling the Swift task that awaits
-    /// a read has the same effect.
+    /// The interrupted call throws `CancellationError`, exactly as if the Swift task awaiting it
+    /// had been cancelled. Prefer cancelling the task; use this to stop work you don't own.
     public func interrupt() {
         queue.interrupt()
+    }
+
+    /// Runs `body` on the connection, translating GRDB errors into ``SQLiteCoreError``.
+    func read<T: Sendable>(_ body: @Sendable (Database) throws -> T) async throws -> T {
+        do {
+            return try await queue.read(body)
+        } catch {
+            throw SQLiteCoreError.normalize(error)
+        }
     }
 
     // MARK: Metadata
 
     public func info() async throws -> DatabaseInfo {
         let fileSize = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init)
-        return try await queue.read { db in
+        return try await read { db in
             DatabaseInfo(
                 sqliteVersion: try String.fetchOne(db, sql: "SELECT sqlite_version()") ?? "?",
                 journalMode: try String.fetchOne(db, sql: "PRAGMA journal_mode") ?? "?",
@@ -147,11 +164,11 @@ public final class SQLiteDatabase: Sendable {
     public func schema() async throws -> DatabaseSchema {
         let state = Self.signposter.beginInterval("Schema")
         defer { Self.signposter.endInterval("Schema", state) }
-        return try await queue.read { db in try SchemaIntrospection.listTables(db) }
+        return try await read { db in try SchemaIntrospection.listTables(db) }
     }
 
     public func describe(_ table: TableSummary) async throws -> TableDescription {
-        try await queue.read { db in try SchemaIntrospection.describe(db, table) }
+        try await read { db in try SchemaIntrospection.describe(db, table) }
     }
 
     // MARK: Rows
@@ -162,7 +179,7 @@ public final class SQLiteDatabase: Sendable {
         let pageQuery = query.page(start, limit: limit)
         let clock = ContinuousClock()
         let started = clock.now
-        var page = try await queue.read { db in
+        var page = try await read { db in
             var rows: [[Cell]] = []
             rows.reserveCapacity(limit)
             var first: RowCursor?
@@ -190,7 +207,7 @@ public final class SQLiteDatabase: Sendable {
         guard !keys.isEmpty, keys.count == cursor.key.count else { return nil }
         let predicate = keys.map { "\($0.sqlIdentifier) = ?" }.joined(separator: " AND ")
         let sql = "SELECT \(column.sqlIdentifier) FROM \(query.table.quoted) WHERE \(predicate)"
-        return try await queue.read { db in
+        return try await read { db in
             try DatabaseValue.fetchOne(db, sql: sql, arguments: StatementArguments(cursor.key))
         }
     }
@@ -204,7 +221,7 @@ public final class SQLiteDatabase: Sendable {
     public func estimatedRowCount(_ table: TableDescription) async throws -> RowCount {
         let pageCount = Int(header.isPageCountValid ? header.pageCount : 0)
         let pageSize = header.pageSize
-        return try await queue.read { db in
+        return try await read { db in
             // Each stat1 row starts with the number of entries in the table or one of its
             // indexes; CAST keeps that leading integer.
             if try db.tableExists("sqlite_stat1", in: table.ref.schema),
@@ -243,7 +260,7 @@ public final class SQLiteDatabase: Sendable {
     public func rowidRange(_ table: TableDescription) async throws -> ClosedRange<Int64>? {
         guard case .rowid(let rowid) = table.rowKey else { return nil }
         let r = rowid.sqlIdentifier
-        return try await queue.read { db in
+        return try await read { db in
             guard let row = try Row.fetchOne(db, sql: Self.rowidRangeSQL(rowid: r, table: table.ref)),
                   let min: Int64 = row[0], let max: Int64 = row[1] else { return nil }
             return min...max
@@ -253,7 +270,7 @@ public final class SQLiteDatabase: Sendable {
     /// `SELECT count(*)`. Scans the table: run it on a background connection, and cancel the
     /// task (or call ``interrupt()``) to stop it.
     public func exactRowCount(_ table: TableRef) async throws -> Int {
-        try await queue.read { db in
+        try await read { db in
             try Int.fetchOne(db, sql: "SELECT count(*) FROM \(table.quoted)") ?? 0
         }
     }
@@ -287,7 +304,7 @@ public final class SQLiteDatabase: Sendable {
                     }
                     continuation.finish()
                 } catch {
-                    continuation.finish(throwing: error)
+                    continuation.finish(throwing: SQLiteCoreError.normalize(error))
                 }
             }
             continuation.onTermination = { _ in task.cancel() }

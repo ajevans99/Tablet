@@ -91,14 +91,15 @@ import Testing
         task.cancel()
         let result = await task.result
         #expect(clock.now - start < .seconds(1))
-        #expect(throws: (any Error).self) { try result.get() }
+        #expect(throws: CancellationError.self) { try result.get() }
 
-        // The connection is usable afterwards, and interrupt() works without a task.
+        // The connection is usable afterwards, and interrupt() works without a task. Both
+        // surface as CancellationError, never as GRDB's SQLITE_INTERRUPT.
         #expect(try await database.exactRowCount(TableRef(name: "sqlite_schema")) == 1)
         let second = Task { try await database.exactRowCount(TableRef(name: "forever")) }
         try await Task.sleep(for: .milliseconds(100))
         database.interrupt()
-        await #expect(throws: DatabaseError.self) { try await second.value }
+        await #expect(throws: CancellationError.self) { try await second.value }
     }
 
     @Test func headerRejectsNonDatabases() throws {
