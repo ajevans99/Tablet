@@ -206,7 +206,9 @@ The user asked for Xcode's JSON project format, so the project uses it.
 2. **Sorting by an unindexed column costs one full scan per page:** 107 ms per page on 1M rows,
    so roughly 3 s per page on 30M, against 0.1 ms indexed. The status bar warns about it today.
    Next step: build a sorted rowid snapshot in the background, or cap sorting on large unindexed
-   tables.
+   tables. *Phase 2: done. Sorted and filtered rowid tables of up to 8M rows page through a
+   rowid snapshot built in the background (0.4–0.6 s on 1M rows); see
+   [decision 0004](decisions/0004-queryspec-and-snapshot-paging.md).*
 3. **Random jumps show placeholders for about one frame** (P50 9 ms per page, mostly the
    main-actor hop). Consider fetching small pages synchronously when the query plan is a
    `SEARCH`, or trimming the hop.

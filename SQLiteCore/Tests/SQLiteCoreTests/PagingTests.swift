@@ -134,7 +134,7 @@ import Testing
         let view = try await database.table("evens")
         #expect(view.rowKey == .none)
         let query = BrowseQuery(view)
-        #expect(query.page(.offset(20), limit: 10).sql.hasSuffix("LIMIT ? OFFSET ?"))
+        #expect(query.page(.offset(20)).segments.map { $0.sql.hasSuffix("LIMIT ? OFFSET ?") } == [true])
         let rows = try await database.browseAll(query, pageSize: 9)
         #expect(ints(rows) == stride(from: 0, to: 100, by: 2).map(Int64.init))
     }
@@ -164,13 +164,15 @@ import Testing
         #expect(table.rowKey == .rowid("_rowid_"))
 
         let query = BrowseQuery(table, sort: SortSpec(column: #"sel"ect"#, ascending: false))
-        let cursor = RowCursor(sortValue: "o'1; --".databaseValue, key: [42.databaseValue])
-        let pageQuery = query.page(.after(cursor), limit: 10)
-        #expect(pageQuery.sql.contains(#""we""ird; DROP TABLE x; --""#))
-        #expect(pageQuery.sql.contains(#""sel""ect""#))
-        #expect(!pageQuery.sql.contains("o'1"))
-        #expect(!pageQuery.sql.contains("42"))
-        #expect(pageQuery.arguments.isEmpty == false)
+        let cursor = RowCursor(sortValues: ["o'1; --".databaseValue], key: [42.databaseValue])
+        let pageQuery = query.page(.after(cursor))
+        let sql = pageQuery.segments.map(\.sql).joined(separator: "\n")
+        #expect(sql.contains(#""we""ird; DROP TABLE x; --""#))
+        #expect(sql.contains(#""sel""ect""#))
+        #expect(!sql.contains("o'1"))
+        #expect(!sql.contains("42"))
+        // Descending: rows after the cursor, then the NULLs, which need no value.
+        #expect(pageQuery.segments.map(\.arguments.isEmpty) == [false, true])
 
         let rows = try await database.browseAll(query, pageSize: 8)
         #expect(ints(rows, column: 1) == (0..<30).reversed().map(Int64.init))

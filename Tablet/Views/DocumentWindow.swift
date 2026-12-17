@@ -35,6 +35,7 @@ private struct SessionView: View {
     @Bindable var session: DatabaseSession
     @Binding var showsInspector: Bool
     @State private var columnVisibility = NavigationSplitViewVisibility.all
+    @FocusState private var filterFocused: Bool
 
     var body: some View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
@@ -42,6 +43,7 @@ private struct SessionView: View {
                 .navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 360)
         } detail: {
             TableDetailView(session: session)
+                .modifier(FilterField(model: session.filterBar, isFocused: $filterFocused))
                 .inspector(isPresented: $showsInspector) {
                     InspectorView(session: session)
                         .inspectorColumnWidth(min: 260, ideal: 300, max: 420)
@@ -58,6 +60,8 @@ private struct SessionView: View {
                 .help("Show table and database details")
             }
         }
+        .focusedSceneValue(\.session, session)
+        .onChange(of: session.filterFocusRequests) { filterFocused = true }
         .onDisappear { session.close() }
     }
 

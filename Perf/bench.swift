@@ -8,6 +8,7 @@ import Foundation
 //
 //   swift Perf/bench.swift open   <Tablet.app> <db> [--runs N] [--cold] [--table T]
 //   swift Perf/bench.swift scroll <Tablet.app> <db> [--table T] [--speeds 6000,20000] [--seconds 6] [--jump S] [--repeat N]
+//                                 [--sort "column [desc]"] [--filter text]
 //   swift Perf/bench.swift evict  <file>...    drop a file's pages from the unified buffer cache
 //   swift Perf/bench.swift resident <file>...  report how much of a file is in the page cache
 //
@@ -68,6 +69,8 @@ struct Options {
     var seconds = 6.0
     var jump: Double?
     var repeats = 1
+    var sort: String?
+    var filter: String?
 
     init(_ arguments: ArraySlice<String>) {
         var iterator = arguments.makeIterator()
@@ -80,6 +83,8 @@ struct Options {
             case "--seconds": seconds = Double(iterator.next() ?? "") ?? seconds
             case "--jump": jump = Double(iterator.next() ?? "")
             case "--repeat": repeats = max(1, Int(iterator.next() ?? "") ?? repeats)
+            case "--sort": sort = iterator.next()
+            case "--filter": filter = iterator.next()
             default: positional.append(argument)
             }
         }
@@ -226,6 +231,8 @@ func scrollBenchmark(_ options: Options) -> Bool {
         ]
         if let table = options.table { arguments += ["-TabletSelectTable", table] }
         if let jump = options.jump { arguments += ["-TabletScrollJumpInterval", String(jump)] }
+        if let sort = options.sort { arguments += ["-TabletSort", sort] }
+        if let filter = options.filter { arguments += ["-TabletFilter", filter] }
         var ratios: [Double] = []
         for _ in 1...options.repeats {
             let reports = launch(app: app, database: database, arguments: arguments)

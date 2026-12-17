@@ -7,10 +7,21 @@ that keeps each value's SQLite storage class visible (numbers, text, NULL, BLOBs
 in the App Sandbox. It's built with SwiftUI's 2027 document API, `NSTableView`, and
 [GRDB](https://github.com/groue/GRDB.swift).
 
-> **Status:** Phase 1, foundations. Browsing only: no SQL editor and no editing yet. Spike
+> **Status:** Phase 2, the read-only browser. Browsing only: no SQL editor and no editing yet. Spike
 > measurements and findings are in [docs/spike-results.md](docs/spike-results.md), and engine
 > decisions in [docs/decisions](docs/decisions/README.md). To help, start with
 > [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Browsing
+
+- **Sort** by clicking a column header. Sorting a million-row table by a column without an index
+  takes about half a second in the background; the status bar says "not indexed" until then, and
+  rows are browsable meanwhile.
+- **Filter** with the search field in the toolbar (⌘F). Type a value to find rows where any
+  column contains it, or a condition on a column: `amount > 100`, `name contains smith`,
+  `note is null`, `"Order Date" >= 2024-01-01`. Press Return to keep a filter as a token and add
+  another; all tokens must match. The status bar shows the number of matches, and Stop (⌘.)
+  goes back to the previous rows while a filter or sort is still running.
 
 ## Requirements
 
@@ -116,7 +127,11 @@ The app logs machine-readable `TABLET_*` lines that the harness reads:
 log show --last 5m --predicate 'subsystem == "io.github.ajevans99.Tablet"' --style compact | grep TABLET_
 ```
 
-Launch arguments for experiments: `-TabletSelectTable <name>`, `-TabletScrollBenchmark <seconds>`,
+Sorted and filtered scrolling: add `--sort "note desc"` or `--filter "amount > 10"` to
+`bench.swift scroll`.
+
+Launch arguments for experiments: `-TabletSelectTable <name>`, `-TabletSort "<column> [desc]"`,
+`-TabletFilter <text>`, `-TabletScrollBenchmark <seconds>`,
 `-TabletScrollSpeed <points/s>`, `-TabletScrollJumpInterval <seconds>`,
 `-TabletScrollBenchmarkDelay <seconds>`, `-TabletOpenMode readOnly|immutable`,
 `-TabletSidecarAccess NO`, `-TabletFallbackToImmutable NO` and `-TabletQuitWhenDone YES`.

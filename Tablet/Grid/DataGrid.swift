@@ -250,6 +250,19 @@ struct DataGrid: NSViewRepresentable {
             visibleRowsChanged()
         }
 
+        func gridModelDidChangeQuery(_ model: GridModel) {
+            guard let tableView, model === self.model else { return }
+            // Keep the header's sort indicator in step when the spec changed elsewhere (Stop,
+            // restoration). Setting the same descriptors again is a no-op for the model.
+            let descriptors = model.sort.map { [NSSortDescriptor(key: $0.column, ascending: $0.ascending)] } ?? []
+            if tableView.sortDescriptors != descriptors {
+                tableView.sortDescriptors = descriptors
+            }
+            tableView.reloadData()
+            if tableView.numberOfRows > 0 { tableView.scrollRowToVisible(0) }
+            visibleRowsChanged()
+        }
+
         // MARK: Benchmark
 
         private func startBenchmarkIfRequested() {

@@ -20,6 +20,12 @@ final class DatabaseSession {
     }
 
     private(set) var grid: GridModel?
+    /// The toolbar's filter field, showing the grid's filters.
+    let filterBar = FilterBarModel()
+    /// Bumped by Edit ▸ Filter Rows to move focus to the filter field.
+    private(set) var filterFocusRequests = 0
+
+    func focusFilter() { filterFocusRequests += 1 }
     private(set) var selectedDescription: TableDescription?
     private(set) var selectionError: String?
     private(set) var rowCountBadges: [TableSummary.ID: RowCount] = [:]
@@ -30,6 +36,7 @@ final class DatabaseSession {
     @ObservationIgnored private let backgroundDatabase: SQLiteDatabase?
     @ObservationIgnored private var reportedFirstRows = false
     @ObservationIgnored private var consumedInitialTable = false
+    @ObservationIgnored private var appliedLaunchSpec = false
     /// The selection whose grid is loaded or loading; `nil` before the first load. Guards against
     /// `didSet` and the initializer both loading the initial selection.
     @ObservationIgnored private var loadedSelection: TableSummary.ID??
@@ -87,6 +94,7 @@ final class DatabaseSession {
         guard let prepared else {
             grid = nil
             selectedDescription = nil
+            filterBar.attach(nil)
             return
         }
         let model = GridModel(prepared: prepared, database: database, backgroundDatabase: backgroundDatabase, session: self)
@@ -97,7 +105,25 @@ final class DatabaseSession {
         }
         selectedDescription = prepared.description
         grid = model
-        model.start()
+        filterBar.attach(model)
+        if let spec = launchSpec(for: model) {
+            model.apply(spec)
+            filterBar.attach(model)
+        } else {
+            model.start()
+        }
+    }
+
+    /// The sort and filter given on the command line, for the first grid only.
+    private func launchSpec(for model: GridModel) -> QuerySpec? {
+        guard !appliedLaunchSpec else { return nil }
+        appliedLaunchSpec = true
+        var spec = model.spec
+        spec.sort = LaunchOptions.initialSort.map { [$0] } ?? []
+        if let text = LaunchOptions.initialFilter, let filter = filterBar.filter(for: text) {
+            spec.filters = [filter]
+        }
+        return spec == model.spec ? nil : spec
     }
 
     /// Fills the sidebar's row counts with cheap estimates, without scanning any table.
@@ -115,6 +141,13 @@ final class DatabaseSession {
                 }
             }
         }
+    }
+
+    /// Stops a sort or filter that's still running and goes back to the last finished one.
+    func cancelQuery() {
+        guard let grid else { return }
+        grid.cancelQuery()
+        filterBar.attach(grid)
     }
 
     /// Called when a grid learns the exact count of its table.

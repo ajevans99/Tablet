@@ -7,6 +7,8 @@ protocol GridModelView: AnyObject {
     func gridModel(_ model: GridModel, didLoadRows rows: Range<Int>)
     func gridModelDidChangeRowCount(_ model: GridModel)
     func gridModelDidInvalidate(_ model: GridModel)
+    /// The rows were re-sorted or re-filtered: every row may have changed.
+    func gridModelDidChangeQuery(_ model: GridModel)
 }
 
 /// Paged, cached rows of one table for the grid.
@@ -40,14 +42,28 @@ final class GridModel {
     let columns: [GridColumn]
     nonisolated static let defaultPageSize = 256
     let pageSize = GridModel.defaultPageSize
-    private(set) var sort: SortSpec?
+    /// What the grid shows: the table's rows, filtered and sorted.
+    private(set) var spec: QuerySpec
+    /// The last spec whose background scan finished; Stop returns to it.
+    private(set) var settledSpec: QuerySpec
     private(set) var rowCount: RowCount = .unknown
+    /// The whole table's row count, whatever the filters.
+    private(set) var tableRowCount: RowCount
+    /// Whether the background scan recorded the rows' order, so any page is a direct lookup.
+    private(set) var hasSnapshot = false
     private(set) var indexing: Indexing = .idle
     private(set) var lastFetch: FetchStat?
     private(set) var hasApproximatePages = false
     private(set) var loadError: String?
 
     var displayRowCount: Int { rowCount.value ?? pageSize }
+    var sort: SortSpec? { spec.sort.first }
+    /// Whether a sort or filter is still being worked out in the background.
+    var isApplyingQuery: Bool {
+        guard spec != settledSpec else { return false }
+        if case .running = indexing { return true }
+        return false
+    }
 
     @ObservationIgnored weak var view: GridModelView?
     @ObservationIgnored private weak var session: DatabaseSession?
@@ -91,6 +107,10 @@ final class GridModel {
         self.browser = prepared.browser
         self.rowidRange = prepared.rowidRange
         self.rowCount = prepared.firstPage.rowCount
+        self.tableRowCount = prepared.firstPage.rowCount
+        let spec = QuerySpec(table: prepared.description.ref)
+        self.spec = spec
+        self.settledSpec = spec
         self.pages[0] = GridPage(rows: prepared.contents, isApproximate: prepared.firstPage.isApproximate)
         self.pageFetchTimes = [prepared.firstPage.elapsed]
         self.lastFetch = FetchStat(page: 0, milliseconds: Telemetry.milliseconds(prepared.firstPage.elapsed), strategy: prepared.firstPage.strategy)
@@ -128,10 +148,6 @@ final class GridModel {
         inFlight.removeAll()
     }
 
-    private func makeBrowser() -> TableBrowser {
-        TableBrowser(database: database, query: BrowseQuery(description, sort: sort), pageSize: pageSize, rowCount: rowCount)
-    }
-
     // MARK: Cells
 
     func cell(row: Int, column: Int) -> CellState {
@@ -158,7 +174,10 @@ final class GridModel {
         let last = max(first, (rows.upperBound - 1) / pageSize)
         centerPage = (first + last) / 2
         let lastPage = max(0, (displayRowCount - 1) / pageSize)
-        for index in max(0, first - 1)...min(last + 1, lastPage) {
+        // Until the background scan has the order, a page sorted without an index is a full
+        // scan; don't run extra ones for pages nobody is looking at.
+        let margin = isPagingExpensive ? 0 : 1
+        for index in max(0, first - margin)...min(last + margin, lastPage) {
             load(page: index)
         }
         let keep = (first - 3)...(last + 3)
@@ -215,7 +234,7 @@ final class GridModel {
         if loaded.rowCount != rowCount {
             rowCount = loaded.rowCount
             view?.gridModelDidChangeRowCount(self)
-            if rowCount.isExact { session?.noteRowCount(rowCount, for: description.summary.id) }
+            if rowCount.isExact { noteTableRowCount(rowCount) }
         }
         view?.gridModel(self, didLoadRows: index * pageSize..<index * pageSize + max(contents.count, 1))
     }
@@ -228,30 +247,72 @@ final class GridModel {
         }
     }
 
-    // MARK: Sorting
+    // MARK: Sorting and filtering
 
     func setSort(_ newSort: SortSpec?) {
-        guard newSort != sort else { return }
-        sort = newSort
+        var newSpec = spec
+        newSpec.sort = newSort.map { [$0] } ?? []
+        apply(newSpec)
+    }
+
+    func setFilters(_ filters: [Filter]) {
+        var newSpec = spec
+        newSpec.filters = filters
+        apply(newSpec)
+    }
+
+    /// Stops a sort or filter that's still running and goes back to the last finished one.
+    func cancelQuery() {
+        apply(settledSpec)
+    }
+
+    /// Shows the rows `newSpec` describes. Pages load at once; the background scan that makes
+    /// every page cheap (and the count exact) starts again.
+    func apply(_ newSpec: QuerySpec) {
+        guard newSpec != spec else { return }
+        let query: BrowseQuery
+        do {
+            query = try BrowseQuery(description, spec: newSpec)
+        } catch {
+            loadError = error.localizedDescription
+            return
+        }
+        spec = newSpec
         orderToken += 1
         stop()
         pages.removeAll()
         requestedAt.removeAll()
         hasApproximatePages = false
-        browser = makeBrowser()
-        if newSort == nil {
+        loadError = nil
+        lastFetch = nil
+        hasSnapshot = false
+        appliedGeneration = 0
+        browser = TableBrowser(database: database, query: query, pageSize: pageSize, rowCount: tableRowCount)
+        rowCount = newSpec.isFiltered ? .unknown : tableRowCount
+        if query.sort.isEmpty, !query.isFiltered {
             let browser = self.browser
             let range = rowidRange
             Task { await browser.setRowidRange(range) }
         }
-        view?.gridModelDidInvalidate(self)
+        view?.gridModelDidChangeQuery(self)
         startAnchorScan()
     }
 
     /// Whether sorting by `column` can use an index. Without one, every page is a full scan
-    /// plus a partial sort.
+    /// plus a partial sort until the background scan has a snapshot of the order.
     func isSortCheap(_ column: String) -> Bool {
         description.isIndexedLeading(column)
+    }
+
+    private var isPagingExpensive: Bool {
+        guard let sort, !hasSnapshot else { return false }
+        return !isSortCheap(sort.column)
+    }
+
+    private func noteTableRowCount(_ count: RowCount) {
+        guard !spec.isFiltered else { return }
+        tableRowCount = count
+        session?.noteRowCount(count, for: description.summary.id)
     }
 
     // MARK: Anchors and exact count
@@ -261,20 +322,22 @@ final class GridModel {
         guard let backgroundDatabase else { return }
         let browser = self.browser
         let query = browser.query
-        let estimate = rowCount.value
+        let estimate = query.isFiltered ? nil : rowCount.value
         let token = orderToken
         let table = description.ref.name
         indexing = .running(scanned: 0, estimate: estimate)
         scanTask = Task { [weak self] in
             let started = ContinuousClock.now
             do {
-                for try await batch in backgroundDatabase.scanAnchors(query, stride: browser.pageSize) {
+                for try await batch in browser.scan(on: backgroundDatabase) {
                     let count = await browser.apply(batch)
                     let generation = await browser.generation
+                    let hasSnapshot = await browser.hasCompleteSnapshot
                     guard let self, token == self.orderToken, !Task.isCancelled else { return }
                     if batch.isComplete {
                         let elapsed = ContinuousClock.now - started
                         self.indexing = .done(elapsed)
+                        self.hasSnapshot = hasSnapshot
                         self.finishScan(count: count, generation: generation)
                         Telemetry.report(
                             "INDEX",
@@ -282,10 +345,17 @@ final class GridModel {
                                 "table": table,
                                 "rows": batch.rowsScanned,
                                 "ms": Telemetry.milliseconds(elapsed),
-                                "sorted": query.sort != nil,
+                                "sorted": !query.sort.isEmpty,
+                                "filtered": query.isFiltered,
+                                "snapshot": hasSnapshot,
                             ])
                     } else {
                         self.indexing = .running(scanned: batch.rowsScanned, estimate: estimate)
+                        // A filter's matches so far: let the grid grow before the scan ends.
+                        if !self.rowCount.isExact, let value = count.value, value > (self.rowCount.value ?? 0) {
+                            self.rowCount = count
+                            self.view?.gridModelDidChangeRowCount(self)
+                        }
                     }
                 }
             } catch {
@@ -300,7 +370,18 @@ final class GridModel {
     private func finishScan(count: RowCount, generation: Int) {
         let countChanged = count != rowCount
         rowCount = count
-        session?.noteRowCount(count, for: description.summary.id)
+        settledSpec = spec
+        noteTableRowCount(count)
+        if hasSnapshot, !inFlight.isEmpty {
+            // Pages still running are full scans that started before the snapshot existed (38 s
+            // on a cold 10 GB table); restarted, each is a primary-key lookup.
+            for task in inFlight.values { task.cancel() }
+            inFlight.removeAll()
+            requestedAt.removeAll()
+            if countChanged { view?.gridModelDidChangeRowCount(self) }
+            view?.gridModelDidInvalidate(self)
+            return
+        }
         if generation != appliedGeneration {
             appliedGeneration = generation
             // Pages placed by interpolation may be off; refetch them at their exact positions.

@@ -1,0 +1,157 @@
+import Foundation
+import Observation
+import SQLiteCore
+import SwiftUI
+
+/// A filter shown as a token in the toolbar's search field.
+struct FilterToken: Identifiable, Hashable {
+    var id = UUID()
+    var filter: Filter
+}
+
+/// The filter field of a window: finished filters as tokens, plus the text being typed.
+///
+/// Typed text filters as you type (after a short pause); Return or a suggestion turns it into a
+/// token. Text that reads as a filter (`amount > 10`, `note is null`) filters that column;
+/// anything else matches rows where any column contains it.
+@Observable
+final class FilterBarModel {
+    var text = "" {
+        didSet { if text != oldValue, !isAttaching { schedule(delay: .milliseconds(250)) } }
+    }
+    var tokens: [FilterToken] = [] {
+        didSet { if tokens != oldValue, !isAttaching { schedule(delay: .zero) } }
+    }
+    private(set) var columns: [String] = []
+    @ObservationIgnored private weak var grid: GridModel?
+    @ObservationIgnored private var pending: Task<Void, Never>?
+    @ObservationIgnored private var isAttaching = false
+
+    /// Shows `grid`'s filters, or an empty field when there's no grid.
+    func attach(_ grid: GridModel?) {
+        pending?.cancel()
+        isAttaching = true
+        defer { isAttaching = false }
+        self.grid = grid
+        columns = grid?.columns.map(\.name) ?? []
+        text = ""
+        tokens = grid?.spec.filters.map { FilterToken(filter: $0) } ?? []
+    }
+
+    /// The filters in effect: the tokens, then whatever is typed.
+    var filters: [Filter] {
+        var filters = tokens.map(\.filter)
+        if let typed = filter(for: text) { filters.append(typed) }
+        return filters
+    }
+
+    func filter(for text: String) -> Filter? {
+        let trimmed = text.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty else { return nil }
+        return Filter(parsing: trimmed, columns: columns) ?? .anyColumn(contains: trimmed)
+    }
+
+    /// Turns the typed text into a token (Return in the field).
+    func commitText() {
+        guard let typed = filter(for: text) else { return }
+        pending?.cancel()
+        isAttaching = true
+        tokens.append(FilterToken(filter: typed))
+        text = ""
+        isAttaching = false
+        apply()
+    }
+
+    func clear() {
+        text = ""
+        tokens = []
+    }
+
+    /// Completions for the typed text: column names while one is being typed, then filters.
+    var suggestions: [Suggestion] {
+        let trimmed = text.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty else { return [] }
+        if let parsed = Filter(parsing: trimmed, columns: columns) {
+            return [.filter(parsed), .filter(.anyColumn(contains: trimmed))]
+        }
+        let lowered = trimmed.lowercased()
+        var result: [Suggestion] = columns.filter { $0.lowercased().hasPrefix(lowered) }.prefix(4).map { .column($0) }
+        result.append(.filter(.anyColumn(contains: trimmed)))
+        result += columns.prefix(6).map { .filter(Filter(column: $0, .contains, trimmed)) }
+        return result
+    }
+
+    enum Suggestion: Hashable, Identifiable {
+        case column(String)
+        case filter(Filter)
+        var id: Self { self }
+    }
+
+    private func schedule(delay: Duration) {
+        pending?.cancel()
+        pending = Task { [weak self] in
+            if delay > .zero {
+                try? await Task.sleep(for: delay)
+                guard !Task.isCancelled else { return }
+            }
+            self?.apply()
+        }
+    }
+
+    private func apply() {
+        grid?.setFilters(filters)
+    }
+}
+
+extension Filter {
+    /// How the filter reads in a token or the status bar, for example `score ≥ 10`.
+    var displayText: String {
+        let subject = column ?? "Any column"
+        let quoted = "“\(value)”"
+        let predicate =
+            switch comparison {
+            case .contains: "contains \(quoted)"
+            case .doesNotContain: "doesn’t contain \(quoted)"
+            case .beginsWith: "begins with \(quoted)"
+            case .endsWith: "ends with \(quoted)"
+            case .equals: "= \(value)"
+            case .notEquals: "≠ \(value)"
+            case .lessThan: "< \(value)"
+            case .lessThanOrEqual: "≤ \(value)"
+            case .greaterThan: "> \(value)"
+            case .greaterThanOrEqual: "≥ \(value)"
+            case .isNull: "is NULL"
+            case .isNotNull: "isn’t NULL"
+            case .isEmpty: "is empty"
+            case .isNotEmpty: "isn’t empty"
+            }
+        return "\(subject) \(predicate)"
+    }
+}
+
+/// Adds the filter field to the toolbar of the view it modifies.
+struct FilterField: ViewModifier {
+    @Bindable var model: FilterBarModel
+    var isFocused: FocusState<Bool>.Binding
+
+    func body(content: Content) -> some View {
+        content
+            .searchable(text: $model.text, tokens: $model.tokens, placement: .toolbar, prompt: Text("Filter rows")) { token in
+                Text(token.filter.displayText)
+            }
+            .searchFocused(isFocused)
+            .searchSuggestions {
+                ForEach(model.suggestions) { suggestion in
+                    switch suggestion {
+                    case .column(let name):
+                        Label("\(name) …", systemImage: "tablecells")
+                            .searchCompletion(name + " ")
+                    case .filter(let filter):
+                        Label(filter.displayText, systemImage: filter.column == nil ? "magnifyingglass" : "line.3.horizontal.decrease")
+                            .searchCompletion(FilterToken(filter: filter))
+                    }
+                }
+            }
+            .onSubmit(of: .search) { model.commitText() }
+    }
+}

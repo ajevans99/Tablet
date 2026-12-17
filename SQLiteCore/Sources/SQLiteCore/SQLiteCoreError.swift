@@ -13,6 +13,8 @@ public enum SQLiteCoreError: Error, Sendable, Hashable, LocalizedError {
     case cannotRead(url: URL, underlying: String)
     /// The table or view no longer exists.
     case unknownTable(String)
+    /// A query names a column the table or view doesn't have.
+    case unknownColumn(String)
     /// SQLite found a damaged page (`SQLITE_CORRUPT`). Other tables, or other rows of the same
     /// table, may still be readable.
     case corrupt(message: String)
@@ -37,6 +39,8 @@ public enum SQLiteCoreError: Error, Sendable, Hashable, LocalizedError {
             "“\(url.lastPathComponent)” couldn’t be read. \(underlying)"
         case .unknownTable(let name):
             "The table “\(name)” no longer exists."
+        case .unknownColumn(let name):
+            "There’s no column named “\(name)”."
         case .corrupt(let message):
             "The database is damaged (\(message))."
         case .cannotOpen(let message):

@@ -1,6 +1,7 @@
 # 0002: The public API of SQLiteCore
 
-**Status:** accepted, Phase 1 (December 2026)
+**Status:** accepted, Phase 1 (December 2026); the rows surface was extended in
+[0004](0004-queryspec-and-snapshot-paging.md)
 
 ## Context
 
@@ -16,7 +17,7 @@ The public API is the read-only browsing surface below. Everything else is inter
 |---|---|
 | Opening | `SQLiteDatabase` (`init(url:mode:)`, `url`, `mode`, `header`, `makeBackgroundConnection()`, `interrupt()`), `OpenMode`, `DatabaseFileHeader`, `RelatedItemAccess`, `SidecarKind`, `SidecarStatus` |
 | Metadata | `info()` → `DatabaseInfo`; `schema()` → `DatabaseSchema`, `TableSummary`, `TableRef`; `describe(_:)` → `TableDescription`, `ColumnInfo`, `ForeignKeyInfo`, `IndexInfo`, `RowKey`, `Affinity`, `ColumnPresentation` |
-| Rows | `BrowseQuery`, `SortSpec`, `RowCursor`, `PageStart`, `fetchPage(_:start:limit:)` → `Page`, `fetchValue(_:column:at:)`, `TableBrowser` (and `LoadedPage`), `scanAnchors(_:stride:batch:)` → `AnchorBatch` |
+| Rows | `QuerySpec`, `Filter`, `BrowseQuery` (`init(_:spec:)`), `SortSpec`, `RowCursor`, `PageStart`, `fetchPage(_:start:limit:)` → `Page`, `fetchValue(_:column:at:)`, `TableBrowser` (`scan(on:)` → `AnchorBatch`, `LoadedPage`); see [0004](0004-queryspec-and-snapshot-paging.md) |
 | Counting | `estimatedRowCount(_:)`, `exactRowCount(_:)`, `rowidRange(_:)`, `RowCount` |
 | Values | `Cell`, `StorageClass`, GRDB's `DatabaseValue`, `String.sqlIdentifier` |
 | Errors | `SQLiteCoreError`, plus `CancellationError` (see [0003](0003-cancellation-and-errors.md)) |

@@ -52,7 +52,7 @@ public enum ColumnPresentation: Sendable, Hashable {
     }
 }
 
-public struct TableRef: Sendable, Hashable, CustomStringConvertible {
+public struct TableRef: Sendable, Hashable, Codable, CustomStringConvertible {
     public var schema: String
     public var name: String
 

@@ -9,5 +9,6 @@ struct TabletApp: App {
             DatabaseDocument(configuration: configuration)
         }
         .defaultSize(width: 1200, height: 780)
+        .commands { TabletCommands() }
     }
 }
