@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Runs on GitHub's hosted `xcode-27` image (Apple silicon, macOS 27, Xcode 27.0–27.3). To run on
+# a self-hosted Mac instead, set the repository variables TABLET_RUNNER (a runner label) and
+# TABLET_DEVELOPER_DIR (that Mac's Xcode 27.3 or later). See docs/ci.md.
+env:
+  # xcprojformatter, which checks the project file, ships only with Xcode 27.3 and later.
+  DEVELOPER_DIR: ${{ vars.TABLET_DEVELOPER_DIR || '/Applications/Xcode_27.3.app/Contents/Developer' }}
+
+jobs:
+  lint:
+    name: Project format and Swift lint
+    runs-on: ${{ vars.TABLET_RUNNER || 'xcode-27' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Show toolchain
+        run: |
+          sw_vers
+          xcodebuild -version
+      - name: Check project.xcproj is canonical
+        run: Scripts/check-project-format.sh
+      - name: Lint Swift formatting
+        run: Scripts/format.sh --lint
+
+  build-and-test:
+    name: Build and test
+    runs-on: ${{ vars.TABLET_RUNNER || 'xcode-27' }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Show toolchain
+        run: |
+          sw_vers
+          xcodebuild -version
+          swift --version
+          sqlite3 --version
+      - name: Test SQLiteCore
+        working-directory: SQLiteCore
+        run: swift test --force-resolved-versions
+      - name: Build Tablet (Release, ad-hoc signed)
+        run: >-
+          xcodebuild -project Tablet.xcodeproj -scheme Tablet -configuration Release
+          -derivedDataPath .build/DerivedData -onlyUsePackageVersionsFromResolvedFile
+          -quiet build
+      - name: Verify the ad-hoc signature, hardened runtime and App Sandbox
+        run: |
+          app=.build/DerivedData/Build/Products/Release/Tablet.app
+          codesign --verify --deep --strict --verbose=2 "$app"
+          codesign --display --verbose=2 "$app" 2>&1 | tee "$RUNNER_TEMP/codesign.txt"
+          grep -q 'Signature=adhoc' "$RUNNER_TEMP/codesign.txt"
+          grep -q 'flags=.*runtime' "$RUNNER_TEMP/codesign.txt"
+          codesign --display --entitlements - --xml "$app" > "$RUNNER_TEMP/entitlements.plist"
+          [ "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.app-sandbox' "$RUNNER_TEMP/entitlements.plist")" = true ]
