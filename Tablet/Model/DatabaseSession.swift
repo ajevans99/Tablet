@@ -57,6 +57,9 @@ final class DatabaseSession {
     @ObservationIgnored private var pendingSpec: (id: TableSummary.ID, make: (TableDescription) -> Destination?)?
     @ObservationIgnored private var badgeTask: Task<Void, Never>?
     @ObservationIgnored private var paletteColumnsTask: Task<Void, Never>?
+    @ObservationIgnored var copyTask: Task<Void, Never>?
+    /// The export in progress, or the last one for a few seconds after it finishes.
+    var export: ExportJob?
     /// Long scans (anchors, counts) run here so they never block page fetches.
     @ObservationIgnored private let backgroundDatabase: SQLiteDatabase?
     @ObservationIgnored private var reportedFirstRows = false
@@ -361,6 +364,8 @@ final class DatabaseSession {
     }
 
     func close() {
+        copyTask?.cancel()
+        export?.cancel()
         selectionTask?.cancel()
         structureTask?.cancel()
         badgeTask?.cancel()

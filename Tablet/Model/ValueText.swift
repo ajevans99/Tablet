@@ -28,6 +28,12 @@ nonisolated extension DatabaseValue {
         }
     }
 
+    /// The value as Copy Cell puts it on the clipboard: like ``plainText``, but NULL copies as
+    /// nothing, as it does in copied rows.
+    var copyText: String {
+        if case .null = storage { "" } else { plainText }
+    }
+
     var integerValue: Int64? {
         if case .int64(let value) = storage { value } else { nil }
     }

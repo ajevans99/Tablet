@@ -35,7 +35,8 @@ struct TableDetailView: View {
                 guard let session, let grid else { return }
                 session.followForeignKey(grid: grid, row: row, column: column)
             },
-            showInspector: { [weak session] in session?.showsInspector = true }
+            showInspector: { [weak session] in session?.showsInspector = true },
+            copy: { [weak session] format in session?.copy(format) }
         )
     }
 
@@ -126,6 +127,9 @@ private struct StatusBar: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 8)
+            if let job = session.export {
+                ExportStatus(job: job)
+            }
             progress
             if let fetch = grid.lastFetch {
                 Text("Page \(fetch.page + 1) in \(fetch.milliseconds, format: .number.precision(.fractionLength(1))) ms")
@@ -192,6 +196,43 @@ private struct StatusBar: View {
                 .help(message)
         case .idle, .done:
             EmptyView()
+        }
+    }
+}
+
+/// An export's progress, then its result, in the status bar.
+private struct ExportStatus: View {
+    var job: ExportJob
+
+    var body: some View {
+        HStack(spacing: 6) {
+            switch job.state {
+            case .running:
+                if let expected = job.expectedRows, expected > 0 {
+                    ProgressView(value: min(Double(job.rowsWritten) / Double(expected), 1))
+                        .frame(width: 60)
+                    Text("Exporting \(job.rowsWritten.formatted()) of \(expected.formatted()) rows")
+                        .monospacedDigit()
+                        .help("Writing \(job.url.lastPathComponent). Browsing works meanwhile.")
+                } else {
+                    ProgressView().controlSize(.mini)
+                    Text("Exporting \(job.rowsWritten.formatted()) rows")
+                        .monospacedDigit()
+                        .help("Writing \(job.url.lastPathComponent). Browsing works meanwhile.")
+                }
+                Button("Stop Export", systemImage: "xmark.circle.fill") { job.cancel() }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.borderless)
+                    .help("Stop exporting, and remove the partial file")
+            case .finished(let rows):
+                Label(
+                    rows == 1 ? "Exported 1 row" : "Exported \(rows.formatted()) rows",
+                    systemImage: "checkmark.circle"
+                )
+                .help(job.url.path(percentEncoded: false))
+                Button("Show in Finder") { job.showInFinder() }
+                    .buttonStyle(.link)
+            }
         }
     }
 }

@@ -41,6 +41,7 @@ Every throwing API throws either `CancellationError` or a `SQLiteCoreError`.
 | `unknownTable(_:)` | Describing a table | The table disappeared | Refresh the schema |
 | `unknownColumn(_:)` | Resolving a `QuerySpec` | A saved spec names a column that's gone | Drop the filter or sort, and say so |
 | `missingModule(_:)` | SQLite's "no such module: X" | A virtual table from an extension macOS's SQLite lacks, such as `vec0` | Show the table's structure and name the module |
+| `cannotWrite(url:underlying:)` | Exporting rows to a file | The disk is full, or the folder is gone or read-only | Show the reason; the partial file is already removed |
 | `sqlite(code:message:)` | Anything else | `no such table: main.gone` in a broken view | Show SQLite's message on that table only |
 
 - **Failures are per operation.** One bad table, view or page doesn't poison the connection or

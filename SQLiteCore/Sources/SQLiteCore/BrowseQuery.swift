@@ -314,6 +314,36 @@ public struct BrowseQuery: Sendable, Hashable {
         return (sql, statementArguments)
     }
 
+    // MARK: Whole values
+
+    /// Every column in full, with no preview limits, for copying and exporting.
+    private var valuesList: String {
+        columns.isEmpty ? "1" : columns.map(\.sqlIdentifier).joined(separator: ", ")
+    }
+
+    /// Rows `offset..<offset + count` in browse order (or every row, when `range` is `nil`),
+    /// honoring ``limit``.
+    func valuesSQL(range: Range<Int>? = nil) -> (sql: String, arguments: StatementArguments) {
+        let (whereSQL, filterArguments) = whereClause(nil)
+        var sql = "SELECT \(valuesList) FROM \(table.quoted)\(whereSQL)\(orderBy(reversed: false))"
+        var arguments = StatementArguments(filterArguments)
+        var upperBound = limit
+        if let range { upperBound = min(upperBound ?? range.upperBound, range.upperBound) }
+        if let upperBound {
+            let offset = range?.lowerBound ?? 0
+            sql += " LIMIT ? OFFSET ?"
+            arguments += [max(0, upperBound - offset), offset]
+        }
+        return (sql, arguments)
+    }
+
+    /// One row in full, by key.
+    func valuesByKeySQL() -> String? {
+        guard !keyColumns.isEmpty else { return nil }
+        let predicate = keyColumns.map { "\($0.sqlIdentifier) = ?" }.joined(separator: " AND ")
+        return "SELECT \(valuesList) FROM \(table.quoted) WHERE \(predicate)"
+    }
+
     // MARK: Decoding
 
     /// Number of leading result columns that make up the cursor.

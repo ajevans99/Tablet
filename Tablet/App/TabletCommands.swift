@@ -17,6 +17,24 @@ struct TabletCommands: Commands {
             }
             .keyboardShortcut("t")
         }
+        CommandGroup(after: .pasteboard) {
+            Section {
+                Button("Copy with Column Names") { session?.copy(.rowsWithColumnNames) }
+                    .keyboardShortcut("c", modifiers: [.command, .option])
+                Button("Copy as JSON") { session?.copy(.json) }
+                Button("Copy Cell Value") { session?.copy(.cell) }
+                    .keyboardShortcut("c", modifiers: [.command, .shift])
+            }
+            .disabled(session?.grid?.focus == nil)
+        }
+        CommandGroup(after: .importExport) {
+            Menu("Export Rows") {
+                ForEach(RowFormat.allCases, id: \.self) { format in
+                    Button("\(format.rawValue.uppercased())…") { session?.exportRows(as: format) }
+                }
+            }
+            .disabled(session?.grid == nil || session?.isExporting == true)
+        }
         CommandGroup(before: .sidebar) {
             Section {
                 Button("Data") { session?.detailMode = .data }

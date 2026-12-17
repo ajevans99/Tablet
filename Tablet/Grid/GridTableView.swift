@@ -11,6 +11,10 @@ protocol GridTableViewDelegate: AnyObject {
     func gridTableView(_ tableView: GridTableView, moveFocusBy delta: Int)
     /// Return or Enter on a selected row.
     func gridTableViewOpenSelection(_ tableView: GridTableView)
+    /// Edit ▸ Copy, or a Copy item in the context menu.
+    func gridTableView(_ tableView: GridTableView, copy format: CopyFormat)
+    /// The context menu for a click on `row` and `column`, after the row was selected.
+    func gridTableView(_ tableView: GridTableView, menuForRow row: Int, column: Int) -> NSMenu?
 }
 
 /// The grid's `NSTableView`: rows are selected as usual, and one cell of the selected row has
@@ -49,6 +53,47 @@ final class GridTableView: NSTableView {
         } else {
             super.keyDown(with: event)
         }
+    }
+
+    // MARK: Copy
+
+    @objc func copy(_ sender: Any?) {
+        gridDelegate?.gridTableView(self, copy: .rows)
+    }
+
+    @objc func copyWithColumnNames(_ sender: Any?) {
+        gridDelegate?.gridTableView(self, copy: .rowsWithColumnNames)
+    }
+
+    @objc func copyAsJSON(_ sender: Any?) {
+        gridDelegate?.gridTableView(self, copy: .json)
+    }
+
+    @objc func copyCell(_ sender: Any?) {
+        gridDelegate?.gridTableView(self, copy: .cell)
+    }
+
+    override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
+        switch item.action {
+        case #selector(copy(_:)), #selector(copyWithColumnNames(_:)), #selector(copyAsJSON(_:)), #selector(copyCell(_:)):
+            numberOfSelectedRows > 0
+        default:
+            super.validateUserInterfaceItem(item)
+        }
+    }
+
+    /// A right-click selects the row under it first, unless it's already part of the selection,
+    /// as in Finder's list view.
+    override func menu(for event: NSEvent) -> NSMenu? {
+        let point = convert(event.locationInWindow, from: nil)
+        let row = row(at: point)
+        let column = column(at: point)
+        guard row >= 0, column >= 0 else { return super.menu(for: event) }
+        if !isRowSelected(row) {
+            selectRowIndexes([row], byExtendingSelection: false)
+        }
+        gridDelegate?.gridTableView(self, didClickRow: row, column: column)
+        return gridDelegate?.gridTableView(self, menuForRow: row, column: column)
     }
 
     /// Esc clears the selection.

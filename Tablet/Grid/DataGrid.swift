@@ -259,6 +259,42 @@ struct DataGrid: NSViewRepresentable {
             actions.showInspector?()
         }
 
+        func gridTableView(_ tableView: GridTableView, copy format: CopyFormat) {
+            actions.copy?(format)
+        }
+
+        func gridTableView(_ tableView: GridTableView, menuForRow row: Int, column: Int) -> NSMenu? {
+            guard let model, let index = columnIndex(tableView.tableColumns[column]) else { return nil }
+            let gridColumn = model.columns[index]
+            let menu = NSMenu()
+            let rows = tableView.numberOfSelectedRows
+            let copyTitle = rows == 1 ? String(localized: "Copy Row") : String(localized: "Copy \(rows.formatted()) Rows")
+            menu.addItem(withTitle: copyTitle, action: #selector(GridTableView.copy(_:)), keyEquivalent: "")
+            menu.addItem(withTitle: String(localized: "Copy with Column Names"), action: #selector(GridTableView.copyWithColumnNames(_:)), keyEquivalent: "")
+            menu.addItem(withTitle: String(localized: "Copy as JSON"), action: #selector(GridTableView.copyAsJSON(_:)), keyEquivalent: "")
+            menu.addItem(withTitle: String(localized: "Copy “\(gridColumn.name)” Value"), action: #selector(GridTableView.copyCell(_:)), keyEquivalent: "")
+            menu.addItem(.separator())
+            if gridColumn.foreignKeyTarget != nil, actions.followForeignKey != nil {
+                let item = NSMenuItem(title: String(localized: "Open Referenced Row"), action: #selector(openReferencedRow(_:)), keyEquivalent: "")
+                item.target = self
+                item.representedObject = [row, index]
+                menu.addItem(item)
+            }
+            let inspect = NSMenuItem(title: String(localized: "Show in Inspector"), action: #selector(showInInspector(_:)), keyEquivalent: "")
+            inspect.target = self
+            menu.addItem(inspect)
+            return menu
+        }
+
+        @objc private func openReferencedRow(_ sender: NSMenuItem) {
+            guard let target = sender.representedObject as? [Int], target.count == 2 else { return }
+            actions.followForeignKey?(target[0], target[1])
+        }
+
+        @objc private func showInInspector(_ sender: NSMenuItem) {
+            actions.showInspector?()
+        }
+
         /// Moves the focus ring to the model's focused cell.
         private func redrawFocus() {
             guard let model else { return }

@@ -30,6 +30,8 @@ public enum SQLiteCoreError: Error, Sendable, Hashable, LocalizedError {
     /// `vec0` (see `docs/decisions/0001-sqlite-library.md`). Its definition is still readable
     /// with ``SQLiteDatabase/structure(of:)``.
     case missingModule(String)
+    /// An export couldn't write its file.
+    case cannotWrite(url: URL, underlying: String)
     /// Any other SQLite failure, with SQLite's primary result code and message. For example
     /// "no such table: main.gone" for a view that references a dropped table.
     case sqlite(code: Int32, message: String)
@@ -54,6 +56,8 @@ public enum SQLiteCoreError: Error, Sendable, Hashable, LocalizedError {
             "Another app is using the database (\(message))."
         case .missingModule(let module):
             "This table needs the SQLite module “\(module)”, which the SQLite built into macOS doesn’t include."
+        case .cannotWrite(let url, let underlying):
+            "“\(url.lastPathComponent)” couldn’t be saved. \(underlying)"
         case .sqlite(_, let message):
             "SQLite error: \(message)."
         }

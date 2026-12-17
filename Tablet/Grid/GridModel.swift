@@ -21,6 +21,7 @@ struct GridActions {
     /// Open the row a foreign-key cell refers to: (row, column index).
     var followForeignKey: ((Int, Int) -> Void)?
     var showInspector: (() -> Void)?
+    var copy: ((CopyFormat) -> Void)?
 }
 
 /// Paged, cached rows of one table for the grid.
@@ -203,6 +204,15 @@ final class GridModel {
         guard let page = pages[row / pageSize], !page.isApproximate else { return nil }
         let offset = row % pageSize
         return offset < page.keys.count ? .key(page.keys[offset]) : nil
+    }
+
+    /// How to find a row again to copy it: by key when its page is loaded, so the copy is the
+    /// row on screen even while positions are estimated; otherwise by position in query order.
+    func copyLocator(forRow row: Int) -> RowLocator {
+        if !browser.query.rowKey.columns.isEmpty, let page = pages[row / pageSize], row % pageSize < page.keys.count {
+            return .key(page.keys[row % pageSize])
+        }
+        return .position(row)
     }
 
     /// The displayed content of a cell, if its page is loaded.

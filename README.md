@@ -38,6 +38,15 @@ in the App Sandbox. It's built with SwiftUI's 2027 document API, `NSTableView`, 
   narrow columns to a table; choosing a column selects a row and focuses that column.
 - **Foreign keys**: ⌘-click a foreign-key cell, or use Open in the inspector, to show the row it
   refers to. Go ▸ Back (⌘[) returns to where you were.
+- **Copy** (⌘C) copies the selected rows as tab-separated text that pastes into Numbers or Excel,
+  with every value in full. Edit ▸ Copy with Column Names (⌥⌘C) adds a header line, Copy as JSON
+  gives typed JSON, and Copy Cell Value (⇧⌘C) copies the focused cell. Right-click a row for the
+  same commands. Up to 100,000 rows at a time; export larger selections.
+- **Export** with File ▸ Export Rows: CSV, TSV or JSON of the current table or view, with its
+  filter and sort, every row in full. It runs in the background with progress and Stop in the
+  status bar (a million rows take about 1.5 s). NULL is an empty field and an empty string is
+  `""`; BLOBs are hex in CSV and TSV and base64 in JSON. Details are in
+  [0005](docs/decisions/0005-copy-and-export.md).
 
 ## Requirements
 
