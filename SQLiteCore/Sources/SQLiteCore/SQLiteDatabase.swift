@@ -171,6 +171,14 @@ public final class SQLiteDatabase: Sendable {
         try await read { db in try SchemaIntrospection.describe(db, table) }
     }
 
+    /// The table's definition, triggers and, when SQLite can read them, its columns, indexes and
+    /// foreign keys. A table SQLite can't describe (a missing module, a view over a dropped
+    /// table) still returns its `CREATE` statement, with the reason in
+    /// ``TableStructure/unavailable``.
+    public func structure(of table: TableSummary) async throws -> TableStructure {
+        try await read { db in try SchemaIntrospection.structure(db, table) }
+    }
+
     // MARK: Rows
 
     public func fetchPage(_ query: BrowseQuery, start: PageStart, limit: Int) async throws -> Page {

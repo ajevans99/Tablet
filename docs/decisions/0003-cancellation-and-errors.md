@@ -39,7 +39,9 @@ Every throwing API throws either `CancellationError` or a `SQLiteCoreError`.
 | `busy(message:)` | `SQLITE_BUSY`, `SQLITE_LOCKED` | Another process holds a lock past the 1 s busy timeout | Offer to retry |
 | `corrupt(message:)` | `SQLITE_CORRUPT` | A damaged page | Show the rows already loaded and mark the table damaged |
 | `unknownTable(_:)` | Describing a table | The table disappeared | Refresh the schema |
-| `sqlite(code:message:)` | Anything else | `no such module: vec0`, `no such table: main.gone` in a broken view | Show SQLite's message on that table only |
+| `unknownColumn(_:)` | Resolving a `QuerySpec` | A saved spec names a column that's gone | Drop the filter or sort, and say so |
+| `missingModule(_:)` | SQLite's "no such module: X" | A virtual table from an extension macOS's SQLite lacks, such as `vec0` | Show the table's structure and name the module |
+| `sqlite(code:message:)` | Anything else | `no such table: main.gone` in a broken view | Show SQLite's message on that table only |
 
 - **Failures are per operation.** One bad table, view or page doesn't poison the connection or
   the database. The corpus tests check this for a broken view, a missing module and a corrupt

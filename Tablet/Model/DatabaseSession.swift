@@ -3,6 +3,11 @@ import Foundation
 import Observation
 import SQLiteCore
 
+/// What the detail area shows for the selected table.
+enum DetailMode: String, CaseIterable, Codable {
+    case data, structure
+}
+
 /// Browsing state for one open database window.
 @Observable
 final class DatabaseSession {
@@ -19,7 +24,10 @@ final class DatabaseSession {
         }
     }
 
+    var detailMode = DetailMode.data
     private(set) var grid: GridModel?
+    private(set) var structure: TableStructure?
+    private(set) var structureError: String?
     /// The toolbar's filter field, showing the grid's filters.
     let filterBar = FilterBarModel()
     /// Bumped by Edit ▸ Filter Rows to move focus to the filter field.
@@ -31,6 +39,7 @@ final class DatabaseSession {
     private(set) var rowCountBadges: [TableSummary.ID: RowCount] = [:]
 
     @ObservationIgnored private var selectionTask: Task<Void, Never>?
+    @ObservationIgnored private var structureTask: Task<Void, Never>?
     @ObservationIgnored private var badgeTask: Task<Void, Never>?
     /// Long scans (anchors, counts) run here so they never block page fetches.
     @ObservationIgnored private let backgroundDatabase: SQLiteDatabase?
@@ -52,6 +61,7 @@ final class DatabaseSession {
         let preferred = reselect ?? LaunchOptions.initialTable
         let initial = opened.schema.all.first { $0.name == preferred } ?? opened.schema.tables.first ?? opened.schema.views.first
         self.selection = initial?.id
+        filterBar.onApply = { [weak self] in self?.detailMode = .data }
         loadSelection()
         loadBadges()
     }
@@ -60,11 +70,22 @@ final class DatabaseSession {
         schema.all.first { $0.id == id }
     }
 
+    func summary(named name: String) -> TableSummary? {
+        schema.all.first { $0.name == name } ?? schema.all.first { $0.name.caseInsensitiveCompare(name) == .orderedSame }
+    }
+
+    /// Selects a table by name, for example the target of a foreign key.
+    func select(tableNamed name: String) {
+        guard let summary = summary(named: name) else { return }
+        selection = summary.id
+    }
+
     private func loadSelection() {
         guard loadedSelection != .some(selection) else { return }
         loadedSelection = .some(selection)
         selectionTask?.cancel()
         selectionError = nil
+        loadStructure()
         guard let summary = summary(for: selection) else {
             install(nil)
             return
@@ -85,6 +106,25 @@ final class DatabaseSession {
             } catch {
                 install(nil)
                 selectionError = error.localizedDescription
+                if case .missingModule = error as? SQLiteCoreError { detailMode = .structure }
+            }
+        }
+    }
+
+    private func loadStructure() {
+        structureTask?.cancel()
+        structure = nil
+        structureError = nil
+        guard let summary = summary(for: selection) else { return }
+        let database = self.database
+        structureTask = Task {
+            do {
+                let loaded = try await database.structure(of: summary)
+                try Task.checkCancellation()
+                structure = loaded
+            } catch is CancellationError {
+            } catch {
+                structureError = error.localizedDescription
             }
         }
     }
@@ -178,6 +218,7 @@ final class DatabaseSession {
 
     func close() {
         selectionTask?.cancel()
+        structureTask?.cancel()
         badgeTask?.cancel()
         grid?.stop()
     }

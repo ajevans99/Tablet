@@ -59,9 +59,10 @@ Loadable extensions aren't an option worth pursuing even with a custom build:
 
 - Tables that need a module macOS doesn't have (sqlite-vec's `vec0`, SpatiaLite, Geopoly, custom
   FTS tokenizers) still appear in the schema, but describing or reading them throws
-  `SQLiteCoreError.sqlite(code: 1, message: "no such module: vec0")`. The failure is confined
-  to that table (`virtualTablesHideHiddenColumnsAndMissingModulesStayIsolated`). The UI should
-  say which module is missing rather than treat the database as broken.
+  `SQLiteCoreError.missingModule("vec0")`. The failure is confined to that table
+  (`virtualTablesHideHiddenColumnsAndMissingModulesStayIsolated`). `structure(of:)` still
+  returns the table's `CREATE` statement, and the app opens such tables on the Structure tab
+  with a note naming the missing module rather than treating the database as broken.
 - SQLCipher and other encrypted databases fail the header check and report
   `SQLiteCoreError.notADatabase`.
 - The SQLite version and module set follow the user's macOS. Neither the engine nor the app

@@ -10,6 +10,15 @@ struct TabletCommands: Commands {
     @FocusedValue(\.session) private var session
 
     var body: some Commands {
+        CommandGroup(before: .sidebar) {
+            Section {
+                Button("Data") { session?.detailMode = .data }
+                    .keyboardShortcut("1")
+                Button("Structure") { session?.detailMode = .structure }
+                    .keyboardShortcut("2")
+            }
+            .disabled(session == nil)
+        }
         CommandGroup(after: .textEditing) {
             Section {
                 Button("Filter Rows…") { session?.focusFilter() }

@@ -51,6 +51,15 @@ private struct SessionView: View {
         }
         .navigationSubtitle(subtitle)
         .toolbar {
+            ToolbarItem(placement: .principal) {
+                Picker("Show", selection: $session.detailMode) {
+                    Label("Data", systemImage: "tablecells").tag(DetailMode.data)
+                    Label("Structure", systemImage: "list.bullet.rectangle").tag(DetailMode.structure)
+                }
+                .pickerStyle(.segmented)
+                .labelStyle(.titleOnly)
+                .help("Show the table’s rows or its structure")
+            }
             ToolbarItem(placement: .primaryAction) {
                 Button {
                     showsInspector.toggle()

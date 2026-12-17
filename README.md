@@ -22,6 +22,10 @@ in the App Sandbox. It's built with SwiftUI's 2027 document API, `NSTableView`, 
   `note is null`, `"Order Date" >= 2024-01-01`. Press Return to keep a filter as a token and add
   another; all tokens must match. The status bar shows the number of matches, and Stop (⌘.)
   goes back to the previous rows while a filter or sort is still running.
+- **Structure** (⌘2, or the Data/Structure switch in the toolbar) lists columns with their
+  declared types and constraints, indexes, foreign keys (click one to open the referenced
+  table), triggers and the table's `CREATE` statement. Virtual tables that need a SQLite module
+  macOS doesn't include, such as sqlite-vec's `vec0`, open here with a note naming the module.
 
 ## Requirements
 

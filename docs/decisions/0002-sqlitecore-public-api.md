@@ -16,7 +16,7 @@ The public API is the read-only browsing surface below. Everything else is inter
 | Area | Public API |
 |---|---|
 | Opening | `SQLiteDatabase` (`init(url:mode:)`, `url`, `mode`, `header`, `makeBackgroundConnection()`, `interrupt()`), `OpenMode`, `DatabaseFileHeader`, `RelatedItemAccess`, `SidecarKind`, `SidecarStatus` |
-| Metadata | `info()` → `DatabaseInfo`; `schema()` → `DatabaseSchema`, `TableSummary`, `TableRef`; `describe(_:)` → `TableDescription`, `ColumnInfo`, `ForeignKeyInfo`, `IndexInfo`, `RowKey`, `Affinity`, `ColumnPresentation` |
+| Metadata | `info()` → `DatabaseInfo`; `schema()` → `DatabaseSchema`, `TableSummary`, `TableRef`; `describe(_:)` → `TableDescription`, `ColumnInfo`, `ForeignKeyInfo`, `IndexInfo`, `RowKey`, `Affinity`, `ColumnPresentation`; `structure(of:)` → `TableStructure`, `TriggerInfo` |
 | Rows | `QuerySpec`, `Filter`, `BrowseQuery` (`init(_:spec:)`), `SortSpec`, `RowCursor`, `PageStart`, `fetchPage(_:start:limit:)` → `Page`, `fetchValue(_:column:at:)`, `TableBrowser` (`scan(on:)` → `AnchorBatch`, `LoadedPage`); see [0004](0004-queryspec-and-snapshot-paging.md) |
 | Counting | `estimatedRowCount(_:)`, `exactRowCount(_:)`, `rowidRange(_:)`, `RowCount` |
 | Values | `Cell`, `StorageClass`, GRDB's `DatabaseValue`, `String.sqlIdentifier` |
@@ -46,6 +46,10 @@ Rules for that surface:
   `@testable import`.
 - The app no longer imports GRDB to inspect errors (see 0003). It still imports GRDB in
   `CellContent.swift` to switch over `DatabaseValue.storage`, as rule 1 allows.
+
+- Phase 2 added `structure(of:)`, which reads a table's `CREATE` statement and triggers even
+  when SQLite can't describe the table (it reports why in `TableStructure.unavailable` instead
+  of throwing), and `IndexInfo.sql`.
 
 ## Stability policy
 

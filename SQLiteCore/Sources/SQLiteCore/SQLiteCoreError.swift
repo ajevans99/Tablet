@@ -26,8 +26,11 @@ public enum SQLiteCoreError: Error, Sendable, Hashable, LocalizedError {
     case accessDenied(message: String)
     /// Another connection holds a conflicting lock (`SQLITE_BUSY`, `SQLITE_LOCKED`).
     case busy(message: String)
+    /// A virtual table needs a module that macOS's SQLite doesn't include, such as sqlite-vec's
+    /// `vec0` (see `docs/decisions/0001-sqlite-library.md`). Its definition is still readable
+    /// with ``SQLiteDatabase/structure(of:)``.
+    case missingModule(String)
     /// Any other SQLite failure, with SQLite's primary result code and message. For example
-    /// "no such module: vec0" for a virtual table whose extension isn't available, or
     /// "no such table: main.gone" for a view that references a dropped table.
     case sqlite(code: Int32, message: String)
 
@@ -49,6 +52,8 @@ public enum SQLiteCoreError: Error, Sendable, Hashable, LocalizedError {
             "Access to a file the database needs was denied (\(message))."
         case .busy(let message):
             "Another app is using the database (\(message))."
+        case .missingModule(let module):
+            "This table needs the SQLite module “\(module)”, which the SQLite built into macOS doesn’t include."
         case .sqlite(_, let message):
             "SQLite error: \(message)."
         }
@@ -75,6 +80,10 @@ public enum SQLiteCoreError: Error, Sendable, Hashable, LocalizedError {
         case .SQLITE_BUSY, .SQLITE_LOCKED:
             return SQLiteCoreError.busy(message: message)
         default:
+            let missingModule = "no such module: "
+            if message.hasPrefix(missingModule) {
+                return SQLiteCoreError.missingModule(String(message.dropFirst(missingModule.count)))
+            }
             return SQLiteCoreError.sqlite(code: error.resultCode.rawValue, message: message)
         }
     }

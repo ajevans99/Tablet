@@ -15,7 +15,21 @@ struct TableDetailView: View {
         }
     }
 
+    /// The grid stays in the hierarchy while Structure is showing, so switching back keeps the
+    /// scroll position and loaded pages.
     @ViewBuilder private var content: some View {
+        ZStack {
+            data
+                .opacity(session.detailMode == .data ? 1 : 0)
+                .allowsHitTesting(session.detailMode == .data)
+                .accessibilityHidden(session.detailMode != .data)
+            if session.detailMode == .structure {
+                StructureView(session: session)
+            }
+        }
+    }
+
+    @ViewBuilder private var data: some View {
         Group {
             if let grid = session.grid {
                 DataGrid(model: grid)
@@ -24,7 +38,13 @@ struct TableDetailView: View {
                         StatusBar(session: session, grid: grid)
                     }
             } else if let error = session.selectionError {
-                ContentUnavailableView("Couldn't Load Table", systemImage: "exclamationmark.triangle", description: Text(error))
+                ContentUnavailableView {
+                    Label("Couldn’t Load Rows", systemImage: "exclamationmark.triangle")
+                } description: {
+                    Text(error)
+                } actions: {
+                    Button("Show Structure") { session.detailMode = .structure }
+                }
             } else if session.selection == nil {
                 ContentUnavailableView("No Table Selected", systemImage: "tablecells", description: Text("Choose a table in the sidebar."))
             } else {

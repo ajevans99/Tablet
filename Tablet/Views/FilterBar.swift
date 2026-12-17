@@ -26,6 +26,8 @@ final class FilterBarModel {
     @ObservationIgnored private weak var grid: GridModel?
     @ObservationIgnored private var pending: Task<Void, Never>?
     @ObservationIgnored private var isAttaching = false
+    /// Called when typing or tokens change the grid's filters.
+    @ObservationIgnored var onApply: (() -> Void)?
 
     /// Shows `grid`'s filters, or an empty field when there's no grid.
     func attach(_ grid: GridModel?) {
@@ -99,6 +101,7 @@ final class FilterBarModel {
     }
 
     private func apply() {
+        onApply?()
         grid?.setFilters(filters)
     }
 }
