@@ -1,4 +1,5 @@
 import Foundation
+import GRDB
 import Observation
 import SQLiteCore
 
@@ -9,6 +10,15 @@ protocol GridModelView: AnyObject {
     func gridModelDidInvalidate(_ model: GridModel)
     /// The rows were re-sorted or re-filtered: every row may have changed.
     func gridModelDidChangeQuery(_ model: GridModel)
+    /// Something other than the grid moved the focused cell (the inspector's row list).
+    func gridModelDidChangeFocus(_ model: GridModel)
+}
+
+/// What the grid asks its window to do.
+struct GridActions {
+    /// Open the row a foreign-key cell refers to: (row, column index).
+    var followForeignKey: ((Int, Int) -> Void)?
+    var showInspector: (() -> Void)?
 }
 
 /// Paged, cached rows of one table for the grid.
@@ -30,6 +40,15 @@ final class GridModel {
         case running(scanned: Int, estimate: Int?)
         case done(Duration)
         case failed(String)
+    }
+
+    /// The cell the inspector shows: the selected row's focused column.
+    struct Focus: Hashable {
+        var row: Int
+        /// Index into ``columns``.
+        var column: Int
+        /// How to fetch the row again; `nil` until its page has loaded.
+        var locator: RowLocator?
     }
 
     struct FetchStat: Equatable {
@@ -55,6 +74,9 @@ final class GridModel {
     private(set) var lastFetch: FetchStat?
     private(set) var hasApproximatePages = false
     private(set) var loadError: String?
+    /// Selected rows, in grid order.
+    private(set) var selectedRows = IndexSet()
+    private(set) var focus: Focus?
 
     var displayRowCount: Int { rowCount.value ?? pageSize }
     var sort: SortSpec? { spec.sort.first }
@@ -74,6 +96,7 @@ final class GridModel {
 
     private struct GridPage {
         var rows: [[CellContent]]
+        var keys: [[DatabaseValue]]
         var isApproximate: Bool
     }
 
@@ -111,7 +134,9 @@ final class GridModel {
         let spec = QuerySpec(table: prepared.description.ref)
         self.spec = spec
         self.settledSpec = spec
-        self.pages[0] = GridPage(rows: prepared.contents, isApproximate: prepared.firstPage.isApproximate)
+        self.pages[0] = GridPage(
+            rows: prepared.contents, keys: prepared.firstPage.rowKeys, isApproximate: prepared.firstPage.isApproximate
+        )
         self.pageFetchTimes = [prepared.firstPage.elapsed]
         self.lastFetch = FetchStat(page: 0, milliseconds: Telemetry.milliseconds(prepared.firstPage.elapsed), strategy: prepared.firstPage.strategy)
         self.preparedStages = prepared.stages.reduce(into: [
@@ -164,6 +189,65 @@ final class GridModel {
 
     func isRowApproximate(_ row: Int) -> Bool {
         pages[row / pageSize]?.isApproximate ?? false
+    }
+
+    /// The query whose rows the grid shows, for fetching rows and values again.
+    var query: BrowseQuery { browser.query }
+
+    /// How to find `row` again: its key once its page has loaded, or its position for
+    /// relations without a key.
+    func locator(forRow row: Int) -> RowLocator? {
+        guard !browser.query.rowKey.columns.isEmpty else { return .position(row) }
+        guard let page = pages[row / pageSize], !page.isApproximate else { return nil }
+        let offset = row % pageSize
+        return offset < page.keys.count ? .key(page.keys[offset]) : nil
+    }
+
+    /// The displayed content of a cell, if its page is loaded.
+    func loadedContent(row: Int, column: Int) -> CellContent? {
+        guard let page = pages[row / pageSize] else { return nil }
+        let offset = row % pageSize
+        guard offset < page.rows.count, column < page.rows[offset].count else { return nil }
+        return page.rows[offset][column]
+    }
+
+    /// Called by the grid when its selection or focused column changes.
+    func select(rows: IndexSet, focusRow: Int?, column: Int?) {
+        if selectedRows != rows { selectedRows = rows }
+        let newFocus = focusRow.map { row in
+            Focus(row: row, column: min(max(column ?? focus?.column ?? 0, 0), columns.count - 1), locator: locator(forRow: row))
+        }
+        if newFocus != focus { focus = newFocus }
+    }
+
+    func isPageLoaded(containing row: Int) -> Bool { pages[row / pageSize] != nil }
+
+    /// A row to select once its page loads, for example the target of a foreign-key jump.
+    @ObservationIgnored private var pendingSelection: (row: Int, column: Int)?
+
+    func selectWhenLoaded(row: Int, column: String?) {
+        pendingSelection = (row, column.flatMap { name in columns.firstIndex { $0.name == name } } ?? 0)
+    }
+
+    /// The pending selection, once the first rows of the query have loaded, if the row exists.
+    func takePendingSelection() -> (row: Int, column: Int)? {
+        guard let pending = pendingSelection else { return nil }
+        pendingSelection = nil
+        return pending.row < displayRowCount ? pending : nil
+    }
+
+    /// Focuses another column of the focused row, for example from the inspector.
+    func focusColumn(_ column: Int) {
+        guard var focus, column != focus.column, columns.indices.contains(column) else { return }
+        focus.column = column
+        self.focus = focus
+        view?.gridModelDidChangeFocus(self)
+    }
+
+    private func refreshFocusLocator(loaded rows: Range<Int>) {
+        guard var focus, focus.locator == nil, rows.contains(focus.row) else { return }
+        focus.locator = locator(forRow: focus.row)
+        if focus.locator != nil { self.focus = focus }
     }
 
     /// Makes sure the pages covering `rows`, plus one page either side, are cached or loading,
@@ -222,7 +306,7 @@ final class GridModel {
 
     private func apply(_ loaded: TableBrowser.LoadedPage, contents: [[CellContent]]) {
         let index = loaded.index
-        pages[index] = GridPage(rows: contents, isApproximate: loaded.isApproximate)
+        pages[index] = GridPage(rows: contents, keys: loaded.rowKeys, isApproximate: loaded.isApproximate)
         hasApproximatePages = pages.values.contains { $0.isApproximate }
         if let requested = requestedAt.removeValue(forKey: index) {
             pageLatencies.append(.now - requested)
@@ -236,7 +320,9 @@ final class GridModel {
             view?.gridModelDidChangeRowCount(self)
             if rowCount.isExact { noteTableRowCount(rowCount) }
         }
-        view?.gridModel(self, didLoadRows: index * pageSize..<index * pageSize + max(contents.count, 1))
+        let rows = index * pageSize..<index * pageSize + max(contents.count, 1)
+        refreshFocusLocator(loaded: rows)
+        view?.gridModel(self, didLoadRows: rows)
     }
 
     private func evictDistantPages() {
@@ -286,6 +372,8 @@ final class GridModel {
         loadError = nil
         lastFetch = nil
         hasSnapshot = false
+        selectedRows = []
+        focus = nil
         appliedGeneration = 0
         browser = TableBrowser(database: database, query: query, pageSize: pageSize, rowCount: tableRowCount)
         rowCount = newSpec.isFiltered ? .unknown : tableRowCount

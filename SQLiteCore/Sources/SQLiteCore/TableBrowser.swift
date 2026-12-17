@@ -49,6 +49,8 @@ public actor TableBrowser {
     public struct LoadedPage: Sendable {
         public var index: Int
         public var rows: [[Cell]]
+        /// Each row's key values; empty for relations without a key.
+        public var rowKeys: [[DatabaseValue]]
         public var firstCursor: RowCursor?
         public var isApproximate: Bool
         public var generation: Int
@@ -107,7 +109,7 @@ public actor TableBrowser {
         let allowed = rowsAllowed(onPage: index)
         guard allowed > 0 else {
             return LoadedPage(
-                index: index, rows: [], firstCursor: nil, isApproximate: false, generation: generation,
+                index: index, rows: [], rowKeys: [], firstCursor: nil, isApproximate: false, generation: generation,
                 rowCount: rowCount, elapsed: .zero, strategy: "limit"
             )
         }
@@ -137,6 +139,7 @@ public actor TableBrowser {
         return LoadedPage(
             index: index,
             rows: page.rows,
+            rowKeys: page.rowKeys,
             firstCursor: page.firstCursor,
             isApproximate: !isExact,
             generation: generation,

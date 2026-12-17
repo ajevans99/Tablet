@@ -47,6 +47,8 @@ public enum RowCount: Sendable, Hashable {
 /// A page of rows fetched from a ``BrowseQuery``.
 public struct Page: Sendable {
     public var rows: [[Cell]]
+    /// Each row's key values, in ``RowKey/columns`` order; empty for relations without a key.
+    public var rowKeys: [[DatabaseValue]]
     public var firstCursor: RowCursor?
     public var lastCursor: RowCursor?
     /// Fewer rows than requested came back, so the scan reached the end in its direction.
@@ -190,6 +192,8 @@ public final class SQLiteDatabase: Sendable {
         var page = try await read { db in
             var rows: [[Cell]] = []
             rows.reserveCapacity(limit)
+            var keys: [[DatabaseValue]] = []
+            keys.reserveCapacity(limit)
             var first: RowCursor?
             var last: RowCursor?
             for segment in pageQuery.segments {
@@ -203,14 +207,18 @@ public final class SQLiteDatabase: Sendable {
                     let rowCursor = query.decodeCursor(row)
                     if first == nil { first = rowCursor }
                     last = rowCursor
+                    keys.append(query.decodeKey(row))
                     rows.append(query.decodeCells(row))
                 }
             }
             if pageQuery.isReversed {
                 rows.reverse()
+                keys.reverse()
                 swap(&first, &last)
             }
-            return Page(rows: rows, firstCursor: first, lastCursor: last, reachedEnd: rows.count < limit, elapsed: .zero)
+            return Page(
+                rows: rows, rowKeys: keys, firstCursor: first, lastCursor: last, reachedEnd: rows.count < limit, elapsed: .zero
+            )
         }
         page.elapsed = clock.now - started
         return page
@@ -222,7 +230,7 @@ public final class SQLiteDatabase: Sendable {
         let state = Self.signposter.beginInterval("Page", "\(query.table.name, privacy: .public) snapshot")
         defer { Self.signposter.endInterval("Page", state) }
         guard let sql = query.rowsByRowidSQL(count: rowids.count) else {
-            return Page(rows: [], firstCursor: nil, lastCursor: nil, reachedEnd: true, elapsed: .zero)
+            return Page(rows: [], rowKeys: [], firstCursor: nil, lastCursor: nil, reachedEnd: true, elapsed: .zero)
         }
         let clock = ContinuousClock()
         let started = clock.now
@@ -236,22 +244,37 @@ public final class SQLiteDatabase: Sendable {
             }
             let ordered = rowids.compactMap { byRowid[$0] }
             return Page(
-                rows: ordered.map(\.1), firstCursor: ordered.first?.0, lastCursor: ordered.last?.0,
-                reachedEnd: false, elapsed: .zero
+                rows: ordered.map(\.1), rowKeys: rowids.filter { byRowid[$0] != nil }.map { [$0.databaseValue] },
+                firstCursor: ordered.first?.0, lastCursor: ordered.last?.0, reachedEnd: false, elapsed: .zero
             )
         }
         page.elapsed = clock.now - started
         return page
     }
 
-    /// Fetches one complete value, for inspecting a truncated cell.
-    public func fetchValue(_ query: BrowseQuery, column: String, at cursor: RowCursor) async throws -> DatabaseValue? {
-        let keys = query.rowKey.columns
-        guard !keys.isEmpty, keys.count == cursor.key.count else { return nil }
-        let predicate = keys.map { "\($0.sqlIdentifier) = ?" }.joined(separator: " AND ")
-        let sql = "SELECT \(column.sqlIdentifier) FROM \(query.table.quoted) WHERE \(predicate)"
+    /// One row's cells, previewed like a page's (TEXT cut to ``BrowseQuery/textPreviewLength``
+    /// characters, large BLOBs left out), or `nil` if the row is gone. A row found by key is
+    /// returned even if it no longer matches the query's filters.
+    public func fetchRow(_ query: BrowseQuery, at locator: RowLocator) async throws -> [Cell]? {
+        switch locator {
+        case .key(let key):
+            guard let sql = query.rowByKeySQL(), key.count == query.rowKey.columns.count else { return nil }
+            return try await read { db in
+                try Row.fetchOne(db, sql: sql, arguments: StatementArguments(key)).map { query.decodeCells($0) }
+            }
+        case .position(let position):
+            return try await fetchPage(query, start: .offset(position), limit: 1).rows.first
+        }
+    }
+
+    /// One value, for inspecting a cell: in full, or its first `limit` characters (TEXT) or
+    /// bytes (BLOB). The returned cell's `length` and `isTruncated` say what was left out.
+    /// `nil` if the row is gone.
+    public func fetchCell(_ query: BrowseQuery, column: String, at locator: RowLocator, limit: Int? = nil) async throws -> Cell? {
+        guard let (sql, arguments) = query.cellSQL(column: column, at: locator, limit: limit) else { return nil }
         return try await read { db in
-            try DatabaseValue.fetchOne(db, sql: sql, arguments: StatementArguments(cursor.key))
+            guard let row = try Row.fetchOne(db, sql: sql, arguments: arguments) else { return nil }
+            return Cell(value: row[0], length: row[1])
         }
     }
 

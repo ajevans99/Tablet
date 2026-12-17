@@ -30,6 +30,8 @@ public enum Affinity: String, Sendable, Hashable, CaseIterable {
 /// these; cells always render from their actual storage class.
 public enum ColumnPresentation: Sendable, Hashable {
     case integer, real, numeric, text, blob, boolean, date
+    /// Declared `JSON`: SQLite gives it NUMERIC affinity, but it holds JSON text.
+    case json
     case any
 
     public init(declaredType: String) {
@@ -38,6 +40,8 @@ public enum ColumnPresentation: Sendable, Hashable {
             self = .boolean
         } else if type.contains("DATE") || type.contains("TIME") {
             self = .date
+        } else if type.contains("JSON") {
+            self = .json
         } else if type.trimmingCharacters(in: .whitespaces).isEmpty || type == "ANY" {
             self = .any
         } else {

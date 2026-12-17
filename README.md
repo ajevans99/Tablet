@@ -26,6 +26,13 @@ in the App Sandbox. It's built with SwiftUI's 2027 document API, `NSTableView`, 
   declared types and constraints, indexes, foreign keys (click one to open the referenced
   table), triggers and the table's `CREATE` statement. Virtual tables that need a SQLite module
   macOS doesn't include, such as sqlite-vec's `vec0`, open here with a note naming the module.
+- **Inspector** (⌃⌘I, or Return on a selected row) shows the focused cell in full: its storage
+  class (and a warning when it doesn't match the column's affinity), JSON as an outline, images,
+  property lists, a hex dump for other BLOBs, and readings such as hexadecimal, Unix and Julian
+  dates, ISO dates and links. Below it are all of the row's values; pick one to focus it. Move
+  the focused cell with ← and →, and Esc clears the selection.
+- **Foreign keys**: ⌘-click a foreign-key cell, or use Open in the inspector, to show the row it
+  refers to. Go ▸ Back (⌘[) returns to where you were.
 
 ## Requirements
 

@@ -1,0 +1,63 @@
+import Foundation
+import GRDB
+import SQLiteCore
+
+// The app imports GRDB only to switch over `DatabaseValue.storage` (see
+// docs/decisions/0002-sqlitecore-public-api.md, rule 1): here and in CellContent.swift.
+
+nonisolated extension DatabaseValue {
+    /// The value as typed into a filter: numbers and text as they are; `nil` for NULL and BLOBs,
+    /// which a text filter can't match.
+    var filterText: String? {
+        switch storage {
+        case .null, .blob: nil
+        case .int64(let value): String(value)
+        case .double(let value): value.description
+        case .string(let value): value
+        }
+    }
+
+    /// The value as plain text for copying and the inspector: BLOBs as hex.
+    var plainText: String {
+        switch storage {
+        case .null: "NULL"
+        case .int64(let value): String(value)
+        case .double(let value): value.description
+        case .string(let value): value
+        case .blob(let data): data.hexString
+        }
+    }
+
+    var integerValue: Int64? {
+        if case .int64(let value) = storage { value } else { nil }
+    }
+
+    var doubleValue: Double? {
+        switch storage {
+        case .int64(let value): Double(value)
+        case .double(let value): value
+        default: nil
+        }
+    }
+
+    var stringValue: String? {
+        if case .string(let value) = storage { value } else { nil }
+    }
+
+    var dataValue: Data? {
+        if case .blob(let value) = storage { value } else { nil }
+    }
+}
+
+nonisolated extension Data {
+    var hexString: String {
+        let digits = Array("0123456789ABCDEF".utf8)
+        var bytes: [UInt8] = []
+        bytes.reserveCapacity(count * 2)
+        for byte in self {
+            bytes.append(digits[Int(byte >> 4)])
+            bytes.append(digits[Int(byte & 0x0F)])
+        }
+        return String(decoding: bytes, as: UTF8.self)
+    }
+}

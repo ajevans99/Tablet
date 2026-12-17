@@ -25,6 +25,7 @@ final class DatabaseSession {
     }
 
     var detailMode = DetailMode.data
+    var showsInspector = false
     private(set) var grid: GridModel?
     private(set) var structure: TableStructure?
     private(set) var structureError: String?
@@ -40,6 +41,17 @@ final class DatabaseSession {
 
     @ObservationIgnored private var selectionTask: Task<Void, Never>?
     @ObservationIgnored private var structureTask: Task<Void, Never>?
+    /// Where foreign-key jumps came from, for Back.
+    private(set) var backStack: [BackEntry] = []
+
+    struct BackEntry {
+        var id: TableSummary.ID
+        var spec: QuerySpec
+        /// The focused row and column, selected again on return.
+        var focus: (row: Int, column: String)?
+    }
+    /// A sort and filter for a table that's still loading, applied when its grid is installed.
+    @ObservationIgnored private var pendingSpec: (id: TableSummary.ID, make: (TableDescription) -> Destination?)?
     @ObservationIgnored private var badgeTask: Task<Void, Never>?
     /// Long scans (anchors, counts) run here so they never block page fetches.
     @ObservationIgnored private let backgroundDatabase: SQLiteDatabase?
@@ -146,6 +158,15 @@ final class DatabaseSession {
         selectedDescription = prepared.description
         grid = model
         filterBar.attach(model)
+        // A jump's destination applies only to the table it was for, even if another was chosen since.
+        let pending = pendingSpec
+        pendingSpec = nil
+        if let pending, pending.id == prepared.description.summary.id {
+            if let destination = pending.make(prepared.description) {
+                apply(destination, to: model)
+                return
+            }
+        }
         if let spec = launchSpec(for: model) {
             model.apply(spec)
             filterBar.attach(model)
@@ -180,6 +201,82 @@ final class DatabaseSession {
                     rowCountBadges[summary.id] = count
                 }
             }
+        }
+    }
+
+    // MARK: Foreign keys
+
+    /// Opens the row that a foreign-key cell refers to: the referenced table, filtered to the
+    /// key's values. Back (⌘[) returns.
+    func followForeignKey(grid: GridModel, row: Int, column: Int) {
+        let name = grid.columns[column].name
+        guard let fk = grid.description.foreignKeys.first(where: { $0.originColumns.contains(name) }),
+            let destination = summary(named: fk.destinationTable),
+            let locator = grid.locator(forRow: row)
+        else {
+            NSSound.beep()
+            return
+        }
+        let indexes = fk.originColumns.compactMap { origin in grid.columns.firstIndex { $0.name == origin } }
+        guard indexes.count == fk.originColumns.count else { return NSSound.beep() }
+        let database = self.database
+        let query = grid.query
+        Task {
+            guard let cells = try? await database.fetchRow(query, at: locator) else { return NSSound.beep() }
+            let values = indexes.map { cells[$0].isTruncated ? nil : cells[$0].value.filterText }
+            guard values.allSatisfy({ $0 != nil }) else { return NSSound.beep() }
+            open(destination, columns: fk.destinationColumns, values: values.compactMap(\.self))
+        }
+    }
+
+    /// Shows `destination` filtered to rows whose `columns` (`nil` meaning its primary key)
+    /// equal `values`.
+    private func open(_ destination: TableSummary, columns: [String?], values: [String]) {
+        if let grid, let selection {
+            let focus = grid.focus.map { (row: $0.row, column: grid.columns[$0.column].name) }
+            backStack.append(BackEntry(id: selection, spec: grid.spec, focus: focus))
+        }
+        let make: (TableDescription) -> QuerySpec? = { description in
+            let primaryKey = description.columns.filter { $0.primaryKeyPosition > 0 }
+                .sorted { $0.primaryKeyPosition < $1.primaryKeyPosition }.map(\.name)
+            var keys = primaryKey.makeIterator()
+            let resolved = columns.compactMap { $0 ?? keys.next() }
+            guard resolved.count == values.count else { return nil }
+            var spec = QuerySpec(table: description.ref)
+            spec.filters = zip(resolved, values).map { Filter(column: $0, .equals, $1) }
+            return spec
+        }
+        detailMode = .data
+        show(destination.id) { description in
+            make(description).map { spec in (spec, (row: 0, column: spec.filters.first?.column)) }
+        }
+    }
+
+    func goBack() {
+        guard let last = backStack.popLast() else { return }
+        detailMode = .data
+        show(last.id) { _ in (last.spec, last.focus.map { (row: $0.row, column: Optional($0.column)) }) }
+    }
+
+    /// What to show after a jump: a sort and filter, and the row to select once it loads.
+    typealias Destination = (spec: QuerySpec, selection: (row: Int, column: String?)?)
+
+    private func show(_ id: TableSummary.ID, make: @escaping (TableDescription) -> Destination?) {
+        if selection == id, let grid {
+            if let destination = make(grid.description) {
+                apply(destination, to: grid)
+            }
+        } else {
+            pendingSpec = (id, make)
+            selection = id
+        }
+    }
+
+    private func apply(_ destination: Destination, to grid: GridModel) {
+        grid.apply(destination.spec)
+        filterBar.attach(grid)
+        if let selection = destination.selection {
+            grid.selectWhenLoaded(row: selection.row, column: selection.column)
         }
     }
 

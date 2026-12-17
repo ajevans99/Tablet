@@ -19,6 +19,18 @@ struct TabletCommands: Commands {
             }
             .disabled(session == nil)
         }
+        CommandGroup(after: .sidebar) {
+            Button(session?.showsInspector == true ? "Hide Inspector" : "Show Inspector") {
+                session?.showsInspector.toggle()
+            }
+            .keyboardShortcut("i", modifiers: [.command, .control])
+            .disabled(session == nil)
+        }
+        CommandMenu("Go") {
+            Button("Back") { session?.goBack() }
+                .keyboardShortcut("[")
+                .disabled(session?.backStack.isEmpty ?? true)
+        }
         CommandGroup(after: .textEditing) {
             Section {
                 Button("Filter Rows…") { session?.focusFilter() }

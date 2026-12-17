@@ -4,12 +4,11 @@ import SwiftUI
 /// The document window: tables on the left, rows in the middle, details on the right.
 struct DocumentWindow: View {
     var document: DatabaseDocument
-    @State private var showsInspector = false
 
     var body: some View {
         Group {
             if let session = document.session {
-                SessionView(session: session, showsInspector: $showsInspector)
+                SessionView(session: session)
             } else if let failure = document.openFailure {
                 ContentUnavailableView {
                     Label(failure.title, systemImage: "exclamationmark.triangle")
@@ -33,7 +32,6 @@ struct DocumentWindow: View {
 
 private struct SessionView: View {
     @Bindable var session: DatabaseSession
-    @Binding var showsInspector: Bool
     @State private var columnVisibility = NavigationSplitViewVisibility.all
     @FocusState private var filterFocused: Bool
 
@@ -44,7 +42,7 @@ private struct SessionView: View {
         } detail: {
             TableDetailView(session: session)
                 .modifier(FilterField(model: session.filterBar, isFocused: $filterFocused))
-                .inspector(isPresented: $showsInspector) {
+                .inspector(isPresented: $session.showsInspector) {
                     InspectorView(session: session)
                         .inspectorColumnWidth(min: 260, ideal: 300, max: 420)
                 }
@@ -62,11 +60,11 @@ private struct SessionView: View {
             }
             ToolbarItem(placement: .primaryAction) {
                 Button {
-                    showsInspector.toggle()
+                    session.showsInspector.toggle()
                 } label: {
                     Label("Inspector", systemImage: "info.circle")
                 }
-                .help("Show table and database details")
+                .help("Show the selected row’s values and database details (⌃⌘I)")
             }
         }
         .focusedSceneValue(\.session, session)

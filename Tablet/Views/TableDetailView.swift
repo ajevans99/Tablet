@@ -29,10 +29,20 @@ struct TableDetailView: View {
         }
     }
 
+    private func gridActions(for grid: GridModel) -> GridActions {
+        GridActions(
+            followForeignKey: { [weak session, weak grid] row, column in
+                guard let session, let grid else { return }
+                session.followForeignKey(grid: grid, row: row, column: column)
+            },
+            showInspector: { [weak session] in session?.showsInspector = true }
+        )
+    }
+
     @ViewBuilder private var data: some View {
         Group {
             if let grid = session.grid {
-                DataGrid(model: grid)
+                DataGrid(model: grid, actions: gridActions(for: grid))
                     .ignoresSafeArea(.container, edges: .top)
                     .safeAreaInset(edge: .bottom, spacing: 0) {
                         StatusBar(session: session, grid: grid)

@@ -30,6 +30,15 @@ final class ValueCellView: NSTableCellView {
 
     private var state: GridModel.CellState = .missing
     private var alignsTrailing = false
+    /// The cell the inspector shows, outlined within the selected row.
+    var isFocusedCell = false {
+        didSet {
+            if isFocusedCell != oldValue {
+                needsDisplay = true
+                setAccessibilitySelected(isFocusedCell)
+            }
+        }
+    }
     private var truncationCache: (width: CGFloat, line: CTLine)?
 
     override init(frame frameRect: NSRect) {
@@ -75,6 +84,12 @@ final class ValueCellView: NSTableCellView {
         let selected = backgroundStyle == .emphasized
         let bounds = self.bounds
         let inset = Self.inset
+        if isFocusedCell {
+            let ring = NSBezierPath(roundedRect: bounds.insetBy(dx: 1.5, dy: 1.5), xRadius: 4, yRadius: 4)
+            ring.lineWidth = 2
+            (selected ? NSColor.alternateSelectedControlTextColor.withAlphaComponent(0.85) : NSColor.controlAccentColor).setStroke()
+            ring.stroke()
+        }
 
         switch state {
         case .missing:

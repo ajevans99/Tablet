@@ -12,6 +12,14 @@ public struct SortSpec: Sendable, Hashable, Codable {
 }
 
 /// The position of one row in a browse order: its sort values (one per sort term) and its key.
+/// Where to find one row again: by its key, or, for relations without one (views), by its
+/// position in the query's order.
+public enum RowLocator: Sendable, Hashable {
+    /// The row's key values, in ``RowKey/columns`` order.
+    case key([DatabaseValue])
+    case position(Int)
+}
+
 public struct RowCursor: Sendable, Hashable {
     public var sortValues: [DatabaseValue]
     public var key: [DatabaseValue]
@@ -316,6 +324,43 @@ public struct BrowseQuery: Sendable, Hashable {
         let key = (0..<keyColumns.count).map { row[$0] as DatabaseValue }
         let sortValues = (keyColumns.count..<cursorWidth).map { row[$0] as DatabaseValue }
         return RowCursor(sortValues: sortValues, key: key)
+    }
+
+    func decodeKey(_ row: Row) -> [DatabaseValue] {
+        (0..<keyColumns.count).map { row[$0] as DatabaseValue }
+    }
+
+    /// One row by key, with the same columns as a page.
+    func rowByKeySQL() -> String? {
+        guard !keyColumns.isEmpty else { return nil }
+        let predicate = keyColumns.map { "\($0.sqlIdentifier) = ?" }.joined(separator: " AND ")
+        return "SELECT \(selectList(includeCells: true)) FROM \(table.quoted) WHERE \(predicate)"
+    }
+
+    /// One value and its length, optionally cut to `limit` characters or bytes.
+    func cellSQL(column: String, at locator: RowLocator, limit: Int?) -> (String, StatementArguments)? {
+        let c = column.sqlIdentifier
+        var arguments = StatementArguments()
+        let value: String
+        if let limit {
+            value = "CASE WHEN typeof(\(c)) IN ('text', 'blob') THEN substr(\(c), 1, ?) ELSE \(c) END"
+            arguments += [limit]
+        } else {
+            value = c
+        }
+        let select = "SELECT \(value), CASE WHEN typeof(\(c)) IN ('text', 'blob') THEN length(\(c)) END FROM \(table.quoted)"
+        switch locator {
+        case .key(let key):
+            guard !keyColumns.isEmpty, key.count == keyColumns.count else { return nil }
+            let predicate = keyColumns.map { "\($0.sqlIdentifier) = ?" }.joined(separator: " AND ")
+            arguments += StatementArguments(key)
+            return ("\(select) WHERE \(predicate)", arguments)
+        case .position(let position):
+            let (whereSQL, filterArguments) = whereClause(nil)
+            arguments += StatementArguments(filterArguments)
+            arguments += [position]
+            return ("\(select)\(whereSQL)\(orderBy(reversed: false)) LIMIT 1 OFFSET ?", arguments)
+        }
     }
 
     func decodeCells(_ row: Row) -> [Cell] {

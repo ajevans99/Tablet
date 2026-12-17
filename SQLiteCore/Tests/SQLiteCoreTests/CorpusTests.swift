@@ -258,8 +258,8 @@ import Testing
         // marked as truncated. The full value is still reachable.
         #expect(cells[1].value == "a".databaseValue)
         #expect(cells[1].length == 1 && !cells[1].isTruncated)
-        let full = try await database.fetchValue(query, column: "value", at: RowCursor(key: [2.databaseValue]))
-        #expect(full == "a\u{0}b".databaseValue)
+        let full = try await database.fetchCell(query, column: "value", at: .key([2.databaseValue]))
+        #expect(full?.value == "a\u{0}b".databaseValue)
         // An empty BLOB isn't confused with a large BLOB that was left out.
         #expect(cells[3].value == Data().databaseValue && cells[3].length == 0 && !cells[3].isTruncated)
         // BLOBs up to the inline limit are loaded; one byte more and only the size comes back.

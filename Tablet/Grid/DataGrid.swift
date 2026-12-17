@@ -6,11 +6,12 @@ import SwiftUI
 /// and backed by a paged ``GridModel``.
 struct DataGrid: NSViewRepresentable {
     var model: GridModel
+    var actions: GridActions
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     func makeNSView(context: Context) -> NSScrollView {
-        let tableView = NSTableView()
+        let tableView = GridTableView()
         tableView.style = .fullWidth
         tableView.rowHeight = ValueCellView.rowHeight
         tableView.usesAutomaticRowHeights = false
@@ -35,12 +36,14 @@ struct DataGrid: NSViewRepresentable {
         scrollView.drawsBackground = true
         scrollView.contentView.postsBoundsChangedNotifications = true
 
+        context.coordinator.actions = actions
         context.coordinator.attach(tableView: tableView, scrollView: scrollView)
         context.coordinator.setModel(model)
         return scrollView
     }
 
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
+        context.coordinator.actions = actions
         context.coordinator.setModel(model)
     }
 
@@ -48,8 +51,11 @@ struct DataGrid: NSViewRepresentable {
         coordinator.detach()
     }
 
-    final class Coordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate, GridModelView {
-        private(set) weak var tableView: NSTableView?
+    final class Coordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate, GridModelView, GridTableViewDelegate {
+        private(set) weak var tableView: GridTableView?
+        var actions = GridActions()
+        /// The cell drawn with the focus ring, so it can be cleared when focus moves.
+        private var drawnFocus: (row: Int, column: Int)?
         private(set) weak var scrollView: NSScrollView?
         private(set) var model: GridModel?
         private var boundsObserver: NSObjectProtocol?
@@ -57,11 +63,12 @@ struct DataGrid: NSViewRepresentable {
         private var benchmark: ScrollBenchmark?
         private static let rowNumberColumn = NSUserInterfaceItemIdentifier("__row")
 
-        func attach(tableView: NSTableView, scrollView: NSScrollView) {
+        func attach(tableView: GridTableView, scrollView: NSScrollView) {
             self.tableView = tableView
             self.scrollView = scrollView
             tableView.dataSource = self
             tableView.delegate = self
+            tableView.gridDelegate = self
             boundsObserver = NotificationCenter.default.addObserver(
                 forName: NSView.boundsDidChangeNotification,
                 object: scrollView.contentView,
@@ -83,12 +90,14 @@ struct DataGrid: NSViewRepresentable {
             model = newModel
             newModel.view = self
             didAutosize = false
+            drawnFocus = nil
             rebuildColumns()
             autosizeColumns()
             tableView.reloadData()
             // Unlike scroll(.zero), this respects the top inset under the toolbar.
             if tableView.numberOfRows > 0 { tableView.scrollRowToVisible(0) }
             visibleRowsChanged()
+            if newModel.isPageLoaded(containing: 0) { selectPending() }
             startBenchmarkIfRequested()
         }
 
@@ -177,6 +186,7 @@ struct DataGrid: NSViewRepresentable {
                 ?? ValueCellView()
             let state = model.cell(row: row, column: index)
             view.configure(state, trailing: model.columns[index].prefersTrailingAlignment)
+            view.isFocusedCell = model.focus.map { $0.row == row && $0.column == index } ?? false
             if case .loaded = state { model.noteRowsDisplayed() }
             return view
         }
@@ -201,6 +211,78 @@ struct DataGrid: NSViewRepresentable {
 
         func tableView(_ tableView: NSTableView, shouldReorderColumn columnIndex: Int, toColumn newColumnIndex: Int) -> Bool {
             columnIndex != 0 && newColumnIndex != 0
+        }
+
+        // MARK: Selection and focus
+
+        func tableViewSelectionDidChange(_ notification: Notification) {
+            guard let tableView, let model else { return }
+            let row = tableView.selectedRow
+            model.select(rows: tableView.selectedRowIndexes, focusRow: row >= 0 ? row : nil, column: nil)
+            redrawFocus()
+        }
+
+        func gridTableView(_ tableView: GridTableView, didClickRow row: Int, column: Int) {
+            guard let model, let index = columnIndex(tableView.tableColumns[column]) else { return }
+            let focusRow = tableView.isRowSelected(row) ? row : tableView.selectedRow
+            model.select(rows: tableView.selectedRowIndexes, focusRow: focusRow >= 0 ? focusRow : nil, column: index)
+            redrawFocus()
+        }
+
+        func gridTableView(_ tableView: GridTableView, commandClickedRow row: Int, column: Int) -> Bool {
+            guard let model, let index = columnIndex(tableView.tableColumns[column]),
+                model.columns[index].foreignKeyTarget != nil, let followForeignKey = actions.followForeignKey
+            else { return false }
+            tableView.selectRowIndexes([row], byExtendingSelection: false)
+            model.select(rows: [row], focusRow: row, column: index)
+            redrawFocus()
+            followForeignKey(row, index)
+            return true
+        }
+
+        func gridTableView(_ tableView: GridTableView, moveFocusBy delta: Int) {
+            guard let model, let focus = model.focus else { return }
+            // Follow the on-screen column order, which the user may have rearranged.
+            let order = tableView.tableColumns.compactMap { columnIndex($0) }
+            guard let position = order.firstIndex(of: focus.column) else { return }
+            let target = order[min(max(position + delta, 0), order.count - 1)]
+            model.select(rows: tableView.selectedRowIndexes, focusRow: focus.row, column: target)
+            redrawFocus()
+            if let displayed = tableView.tableColumns.firstIndex(where: { columnIndex($0) == target }) {
+                tableView.scrollColumnToVisible(displayed)
+            }
+        }
+
+        func gridTableViewOpenSelection(_ tableView: GridTableView) {
+            actions.showInspector?()
+        }
+
+        /// Moves the focus ring to the model's focused cell.
+        private func redrawFocus() {
+            guard let model else { return }
+            let focus = model.focus.map { (row: $0.row, column: $0.column) }
+            if let drawnFocus, drawnFocus.row != focus?.row || drawnFocus.column != focus?.column {
+                focusedCellView(drawnFocus)?.isFocusedCell = false
+            }
+            if let focus { focusedCellView(focus)?.isFocusedCell = true }
+            drawnFocus = focus
+        }
+
+        private func focusedCellView(_ cell: (row: Int, column: Int)) -> ValueCellView? {
+            guard let tableView, cell.row < tableView.numberOfRows,
+                let displayed = tableView.tableColumns.firstIndex(where: { columnIndex($0) == cell.column })
+            else { return nil }
+            return tableView.view(atColumn: displayed, row: cell.row, makeIfNecessary: false) as? ValueCellView
+        }
+
+        func gridModelDidChangeFocus(_ model: GridModel) {
+            guard model === self.model else { return }
+            redrawFocus()
+            if let focus = model.focus, let tableView,
+                let displayed = tableView.tableColumns.firstIndex(where: { columnIndex($0) == focus.column })
+            {
+                tableView.scrollColumnToVisible(displayed)
+            }
         }
 
         // MARK: Scrolling
@@ -233,6 +315,17 @@ struct DataGrid: NSViewRepresentable {
             if rows.lowerBound == 0, !didAutosize {
                 autosizeColumns()
             }
+            selectPending()
+        }
+
+        /// Selects a row the session asked for (a foreign-key target, or the row Back returns to).
+        private func selectPending() {
+            guard let tableView, let model, let pending = model.takePendingSelection(), pending.row < tableView.numberOfRows
+            else { return }
+            tableView.selectRowIndexes([pending.row], byExtendingSelection: false)
+            model.select(rows: [pending.row], focusRow: pending.row, column: pending.column)
+            redrawFocus()
+            tableView.scrollRowToVisible(pending.row)
         }
 
         func gridModelDidChangeRowCount(_ model: GridModel) {
@@ -258,6 +351,8 @@ struct DataGrid: NSViewRepresentable {
             if tableView.sortDescriptors != descriptors {
                 tableView.sortDescriptors = descriptors
             }
+            tableView.deselectAll(nil)
+            drawnFocus = nil
             tableView.reloadData()
             if tableView.numberOfRows > 0 { tableView.scrollRowToVisible(0) }
             visibleRowsChanged()
