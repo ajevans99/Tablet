@@ -275,6 +275,11 @@ struct DataGrid: NSViewRepresentable {
             return tableView.view(atColumn: displayed, row: cell.row, makeIfNecessary: false) as? ValueCellView
         }
 
+        func gridModelDidRequestSelection(_ model: GridModel) {
+            guard model === self.model, let pending = model.pendingSelection, model.isPageLoaded(containing: pending.row) else { return }
+            selectPending()
+        }
+
         func gridModelDidChangeFocus(_ model: GridModel) {
             guard model === self.model else { return }
             redrawFocus()
@@ -326,6 +331,9 @@ struct DataGrid: NSViewRepresentable {
             model.select(rows: [pending.row], focusRow: pending.row, column: pending.column)
             redrawFocus()
             tableView.scrollRowToVisible(pending.row)
+            gridModelDidChangeFocus(model)
+            // Keep the keyboard on the grid after a jump, so the arrow keys carry on from there.
+            tableView.window?.makeFirstResponder(tableView)
         }
 
         func gridModelDidChangeRowCount(_ model: GridModel) {

@@ -12,6 +12,8 @@ protocol GridModelView: AnyObject {
     func gridModelDidChangeQuery(_ model: GridModel)
     /// Something other than the grid moved the focused cell (the inspector's row list).
     func gridModelDidChangeFocus(_ model: GridModel)
+    /// The session asked for a row to be selected (``GridModel/requestSelection(row:column:)``).
+    func gridModelDidRequestSelection(_ model: GridModel)
 }
 
 /// What the grid asks its window to do.
@@ -223,10 +225,12 @@ final class GridModel {
     func isPageLoaded(containing row: Int) -> Bool { pages[row / pageSize] != nil }
 
     /// A row to select once its page loads, for example the target of a foreign-key jump.
-    @ObservationIgnored private var pendingSelection: (row: Int, column: Int)?
+    @ObservationIgnored private(set) var pendingSelection: (row: Int, column: Int)?
 
-    func selectWhenLoaded(row: Int, column: String?) {
+    /// Selects `row` and focuses `column` now if the row's page is loaded, or when it loads.
+    func requestSelection(row: Int, column: String?) {
         pendingSelection = (row, column.flatMap { name in columns.firstIndex { $0.name == name } } ?? 0)
+        view?.gridModelDidRequestSelection(self)
     }
 
     /// The pending selection, once the first rows of the query have loaded, if the row exists.

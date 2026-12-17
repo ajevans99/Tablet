@@ -34,6 +34,8 @@ private struct SessionView: View {
     @Bindable var session: DatabaseSession
     @State private var columnVisibility = NavigationSplitViewVisibility.all
     @FocusState private var filterFocused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
 
     var body: some View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
@@ -67,6 +69,21 @@ private struct SessionView: View {
                 .help("Show the selected row’s values and database details (⌃⌘I)")
             }
         }
+        .overlay(alignment: .top) {
+            if session.showsCommandPalette {
+                ZStack(alignment: .top) {
+                    // A light scrim keeps the glass legible over the grid; clicking it dismisses.
+                    Rectangle()
+                        .fill(.black.opacity(colorSchemeContrast == .increased ? 0.3 : 0.12))
+                        .ignoresSafeArea()
+                        .onTapGesture { session.showsCommandPalette = false }
+                        .accessibilityHidden(true)
+                    CommandPalette(session: session)
+                        .padding(.top, 64)
+                }
+            }
+        }
+        .animation(reduceMotion ? nil : .snappy(duration: 0.18), value: session.showsCommandPalette)
         .focusedSceneValue(\.session, session)
         .onChange(of: session.filterFocusRequests) { filterFocused = true }
         .onDisappear { session.close() }

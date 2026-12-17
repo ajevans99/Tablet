@@ -7,7 +7,7 @@ enum ColumnHeader {
     private static let measureFont = NSFont.systemFont(ofSize: 12)
     private static let measureNumberFont = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .regular)
 
-    static func symbolName(for presentation: ColumnPresentation) -> String {
+    nonisolated static func symbolName(for presentation: ColumnPresentation) -> String {
         switch presentation {
         case .integer: "number"
         case .real, .numeric: "x.squareroot"

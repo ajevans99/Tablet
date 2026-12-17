@@ -27,6 +27,10 @@ struct TabletCommands: Commands {
             .disabled(session == nil)
         }
         CommandMenu("Go") {
+            Button("Jump To…") { session?.showCommandPalette() }
+                .keyboardShortcut("k")
+                .disabled(session == nil)
+            Divider()
             Button("Back") { session?.goBack() }
                 .keyboardShortcut("[")
                 .disabled(session?.backStack.isEmpty ?? true)

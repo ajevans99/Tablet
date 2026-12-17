@@ -26,6 +26,9 @@ final class DatabaseSession {
 
     var detailMode = DetailMode.data
     var showsInspector = false
+    var showsCommandPalette = false
+    /// Tables, views and (once loaded) their columns, for the command palette.
+    private(set) var paletteItems: [PaletteItem] = []
     private(set) var grid: GridModel?
     private(set) var structure: TableStructure?
     private(set) var structureError: String?
@@ -53,6 +56,7 @@ final class DatabaseSession {
     /// A sort and filter for a table that's still loading, applied when its grid is installed.
     @ObservationIgnored private var pendingSpec: (id: TableSummary.ID, make: (TableDescription) -> Destination?)?
     @ObservationIgnored private var badgeTask: Task<Void, Never>?
+    @ObservationIgnored private var paletteColumnsTask: Task<Void, Never>?
     /// Long scans (anchors, counts) run here so they never block page fetches.
     @ObservationIgnored private let backgroundDatabase: SQLiteDatabase?
     @ObservationIgnored private var reportedFirstRows = false
@@ -204,6 +208,50 @@ final class DatabaseSession {
         }
     }
 
+    // MARK: Command palette
+
+    func showCommandPalette() {
+        showsCommandPalette = true
+        if paletteItems.isEmpty { paletteItems = schema.all.map(PaletteItem.relation) }
+        guard paletteColumnsTask == nil else { return }
+        let database = backgroundDatabase ?? self.database
+        let tables = schema.all.filter { $0.kind != .shadow }
+        paletteColumnsTask = Task { [weak self] in
+            var columns: [PaletteItem] = []
+            for table in tables {
+                // Tables whose module is missing can't be described; they stay searchable by name.
+                guard let description = try? await database.describe(table) else { continue }
+                columns += description.browsableColumns.map { PaletteItem.column($0, of: table) }
+            }
+            guard let self else { return }
+            paletteItems = schema.all.map(PaletteItem.relation) + columns
+        }
+    }
+
+    /// Shows the palette's choice: a table, or a column of one (selecting a row and focusing it).
+    func open(_ item: PaletteItem) {
+        showsCommandPalette = false
+        detailMode = .data
+        if item.kind == .column {
+            if selection == item.tableID, let grid {
+                grid.requestSelection(row: grid.focus?.row ?? 0, column: item.name)
+                return
+            }
+            remember()
+            show(item.tableID) { description in (QuerySpec(table: description.ref), (row: 0, column: item.name)) }
+        } else if selection != item.tableID {
+            remember()
+            selection = item.tableID
+        }
+    }
+
+    /// Adds where the window is now to the Back stack.
+    private func remember() {
+        guard let grid, let selection else { return }
+        let focus = grid.focus.map { (row: $0.row, column: grid.columns[$0.column].name) }
+        backStack.append(BackEntry(id: selection, spec: grid.spec, focus: focus))
+    }
+
     // MARK: Foreign keys
 
     /// Opens the row that a foreign-key cell refers to: the referenced table, filtered to the
@@ -232,10 +280,7 @@ final class DatabaseSession {
     /// Shows `destination` filtered to rows whose `columns` (`nil` meaning its primary key)
     /// equal `values`.
     private func open(_ destination: TableSummary, columns: [String?], values: [String]) {
-        if let grid, let selection {
-            let focus = grid.focus.map { (row: $0.row, column: grid.columns[$0.column].name) }
-            backStack.append(BackEntry(id: selection, spec: grid.spec, focus: focus))
-        }
+        remember()
         let make: (TableDescription) -> QuerySpec? = { description in
             let primaryKey = description.columns.filter { $0.primaryKeyPosition > 0 }
                 .sorted { $0.primaryKeyPosition < $1.primaryKeyPosition }.map(\.name)
@@ -276,7 +321,7 @@ final class DatabaseSession {
         grid.apply(destination.spec)
         filterBar.attach(grid)
         if let selection = destination.selection {
-            grid.selectWhenLoaded(row: selection.row, column: selection.column)
+            grid.requestSelection(row: selection.row, column: selection.column)
         }
     }
 
