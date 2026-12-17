@@ -1,0 +1,139 @@
+# Contributing to Tablet
+
+Thanks for helping build a native SQLite browser for the Mac. This guide covers building,
+testing, the project-file and formatting rules, and where code lives. By participating you agree
+to follow the [Code of Conduct](CODE_OF_CONDUCT.md). Contributions are released under the
+[MIT License](LICENSE).
+
+## Set up
+
+- A Mac with Apple silicon running **macOS 27**.
+- **Xcode 27.3 or later** for the full workflow. Xcode 27.0 and later can build and test, but
+  only 27.3 ships `xcprojformatter`, and CI formats with 27.3's `swift-format`. While 27.3 is in
+  beta, select it per shell instead of changing `xcode-select`:
+
+  ```sh
+  export DEVELOPER_DIR=/Applications/Xcode-27.3.0-Beta.2.app/Contents/Developer
+  ```
+
+- **No Apple Developer account.** Builds are signed ad hoc and keep the App Sandbox and hardened
+  runtime, so you run what ships. Maintainers who sign for distribution use `Config/Local.xcconfig`
+  (see the [README](README.md#signing-for-distribution)).
+
+Nothing else to install: the scripts use only Xcode, `/bin/sh` and the `sqlite3` that comes
+with macOS.
+
+## Build, test and check
+
+Run these before opening a pull request; CI runs the same steps ([docs/ci.md](docs/ci.md)).
+
+```sh
+# Engine tests: GRDB only, no UI, a few seconds
+(cd SQLiteCore && swift test)
+
+# The app, Release
+xcodebuild -project Tablet.xcodeproj -scheme Tablet -configuration Release \
+    -derivedDataPath .build/DerivedData build
+
+# Formatting: rewrite in place, or check without changing files
+Scripts/format.sh
+Scripts/format.sh --lint
+
+# The project file is in canonical form
+Scripts/check-project-format.sh
+```
+
+Or open `Tablet.xcodeproj` in Xcode and run the **Tablet** scheme.
+
+### Tests
+
+- Tests use Swift Testing and live in `SQLiteCore/Tests/SQLiteCoreTests`. The app target has no
+  tests yet; put logic you want tested in `SQLiteCore`.
+- Small cases build their own database with `Fixture`. Odd real-world files come from the
+  **test corpus**: [`Scripts/generate-corpus.sh`](Scripts/generate-corpus.sh) writes small,
+  deterministic databases (WAL, STRICT, `WITHOUT ROWID`, views, FTS5, generated columns, foreign
+  keys, invalid UTF-8, UTF-16, Core Data, empty, zero-byte and corrupt files). The tests run it
+  once per run into a temporary directory, so there's nothing to set up.
+- To add a case, add it to the script (keep it deterministic, no `random()` or dates), then add a
+  test in `CorpusTests.swift` for the behavior it shows. `everyRelationBrowsesOrFailsCleanlyAndNoFileChanges`
+  browses every relation of every corpus file, so a new file is covered by that test at once.
+- To look at the corpus in Tablet, run `Scripts/generate-corpus.sh`, which writes `Corpus/`
+  (ignored by git).
+
+### Performance
+
+Changes to opening, paging, formatting cells or the grid must keep both budgets: open a 10 GB
+database in under a second, and no scroll hitches on a million rows. CI doesn't check them,
+because they need a display. On an idle Mac, run:
+
+```sh
+Perf/check.sh           # about 2 minutes plus a one-time ~10 GB fixture
+Perf/check.sh --quick   # skips the 10 GB file
+```
+
+Paste the summary into your pull request. See [Performance](README.md#performance) for details.
+
+## Rules of the road
+
+### The project file
+
+- `Tablet.xcodeproj/project.xcproj` uses Xcode's JSON project format and must stay in the
+  canonical form `xcprojformatter` writes. After Xcode changes it, run
+  `xcrun xcprojformatter --update Tablet.xcodeproj`, and check with
+  `Scripts/check-project-format.sh`.
+- `Tablet/` and `Config/` are synchronized folders: adding, moving or deleting files there doesn't
+  touch the project file.
+- Build settings go in `Config/*.xcconfig`, not in the project file, so they're reviewable as
+  text.
+- Don't add a folder reference to `SQLiteCore/`; the package reference is enough, and a folder
+  reference exposes its `.build` directory in the navigator.
+
+### Swift style
+
+- Swift 6 language mode with complete strict concurrency. Don't silence concurrency diagnostics
+  with `@unchecked Sendable` or `nonisolated(unsafe)` without a comment explaining why it's safe.
+- Formatting is whatever `Scripts/format.sh` produces (swift-format, settings in
+  `.swift-format`). It ships with Xcode, so there's nothing to install.
+- The formatting-only commit is listed in `.git-blame-ignore-revs`. Locally, run
+  `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
+
+### The engine
+
+- Tablet opens user databases **read-only** and never changes them: no `DatabasePool` (it
+  switches files to WAL), no writes, no `PRAGMA`s that persist.
+- Build SQL only inside `SQLiteCore`. Quote identifiers with `String.sqlIdentifier`, never GRDB's
+  `quotedDatabaseIdentifier`, and always bind values.
+- Browse user databases with GRDB directly. Don't use SQLiteData or StructuredQueries for them:
+  their schemas aren't known at compile time.
+- Keep pages bounded: never load a whole table, a whole TEXT value or a whole BLOB to show a cell.
+- Throw `SQLiteCoreError` or `CancellationError` only, and keep the public API to what
+  [docs/decisions](docs/decisions/README.md) lists. If your change alters a decision, update its
+  record in the same pull request.
+
+## Where code lives
+
+| Path | What's there |
+|---|---|
+| `Tablet/App/` | App entry point, launch options, telemetry |
+| `Tablet/Document/` | SwiftUI document API adoption: reading a database without loading it |
+| `Tablet/Model/` | Per-window session state |
+| `Tablet/Grid/` | The `NSTableView` grid: model, custom-drawn cells, scroll benchmark |
+| `Tablet/Views/` | SwiftUI windows, sidebar, inspector |
+| `SQLiteCore/` | The engine package: opening, schema, keyset paging, values, sidecars, errors |
+| `Config/` | `.xcconfig` build settings, Info.plist, export options |
+| `Scripts/` | Project-format check, formatter, test-corpus generator |
+| `Perf/` | Performance fixtures, benchmark harness and regression check |
+| `Probes/` | Throwaway spike experiments kept as evidence; not built or linted |
+| `docs/` | Spike results, CI notes and decision records |
+
+## Pull requests
+
+- Keep each pull request focused, and describe how you tested it; the template has a checklist.
+- Mechanical changes (formatting, renames) go in their own commits.
+- CI must pass. If a check fails for reasons outside your change, say so in the pull request.
+
+## Reporting bugs
+
+Use the bug report form. Please don't attach databases that contain personal data. The schema
+(`sqlite3 your.db .schema`) and the journal mode are usually enough, and the smallest database
+that reproduces the problem is ideal.
