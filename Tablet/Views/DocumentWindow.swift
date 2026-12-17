@@ -4,6 +4,7 @@ import SwiftUI
 /// The document window: tables on the left, rows in the middle, details on the right.
 struct DocumentWindow: View {
     var document: DatabaseDocument
+    @Environment(\.openDocument) private var openDocument
 
     var body: some View {
         Group {
@@ -27,18 +28,24 @@ struct DocumentWindow: View {
             }
         }
         .frame(minWidth: 720, minHeight: 420)
+        .background {
+            WindowReader { window in
+                TabOpener.shared.windowDidAppear(window, showing: document.configuration.fileURL)
+            }
+        }
+        .onAppear { TabOpener.shared.openDocument = openDocument }
     }
 }
 
 private struct SessionView: View {
     @Bindable var session: DatabaseSession
-    @State private var columnVisibility = NavigationSplitViewVisibility.all
+    @SceneStorage("ShowsSidebar") private var showsSidebar = true
     @FocusState private var filterFocused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var colorSchemeContrast
 
     var body: some View {
-        NavigationSplitView(columnVisibility: $columnVisibility) {
+        NavigationSplitView(columnVisibility: columnVisibility) {
             SidebarView(session: session)
                 .navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 360)
         } detail: {
@@ -84,9 +91,18 @@ private struct SessionView: View {
             }
         }
         .animation(reduceMotion ? nil : .snappy(duration: 0.18), value: session.showsCommandPalette)
+        .background { WindowStateKeeper(session: session) }
         .focusedSceneValue(\.session, session)
         .onChange(of: session.filterFocusRequests) { filterFocused = true }
         .onDisappear { session.close() }
+    }
+
+    private var columnVisibility: Binding<NavigationSplitViewVisibility> {
+        Binding {
+            showsSidebar ? .all : .detailOnly
+        } set: {
+            showsSidebar = $0 != .detailOnly
+        }
     }
 
     private var subtitle: String {
@@ -97,5 +113,23 @@ private struct SessionView: View {
             parts.append(size.formatted(.byteCount(style: .file)))
         }
         return parts.joined(separator: " · ")
+    }
+}
+
+/// Saves what the window shows with its scene, and shows it again when macOS restores the window.
+private struct WindowStateKeeper: View {
+    var session: DatabaseSession
+    @SceneStorage("WindowState") private var saved: Data?
+
+    var body: some View {
+        Color.clear
+            .onAppear {
+                if let saved, let state = try? JSONDecoder().decode(WindowState.self, from: saved) {
+                    session.restore(state)
+                }
+            }
+            .onChange(of: session.windowState) { _, state in
+                saved = try? JSONEncoder().encode(state)
+            }
     }
 }

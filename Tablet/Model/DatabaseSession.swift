@@ -167,6 +167,8 @@ final class DatabaseSession {
         pendingSpec = nil
         if let pending, pending.id == prepared.description.summary.id {
             if let destination = pending.make(prepared.description) {
+                // Applying the spec the grid already has changes nothing, so start it here.
+                if destination.spec == model.spec { model.start() }
                 apply(destination, to: model)
                 return
             }
@@ -306,7 +308,7 @@ final class DatabaseSession {
     /// What to show after a jump: a sort and filter, and the row to select once it loads.
     typealias Destination = (spec: QuerySpec, selection: (row: Int, column: String?)?)
 
-    private func show(_ id: TableSummary.ID, make: @escaping (TableDescription) -> Destination?) {
+    func show(_ id: TableSummary.ID, make: @escaping (TableDescription) -> Destination?) {
         if selection == id, let grid {
             if let destination = make(grid.description) {
                 apply(destination, to: grid)

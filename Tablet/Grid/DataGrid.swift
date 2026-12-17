@@ -145,9 +145,11 @@ struct DataGrid: NSViewRepresentable {
             return Int(raw.dropFirst())
         }
 
-        /// Sizes columns to their header and first page of content, once per table.
+        /// Sizes columns to their header and first page of content, once per table. A grid that
+        /// arrives with a sort or filter (a jump, a restored window) has no rows yet, so this
+        /// waits for its first page.
         private func autosizeColumns() {
-            guard !didAutosize, let tableView, let model else { return }
+            guard !didAutosize, let tableView, let model, model.isPageLoaded(containing: 0) else { return }
             didAutosize = true
             // Measure the rows likely on screen; typesetting is lazy and cached, so these are
             // the lines the first frame draws anyway.
@@ -276,7 +278,9 @@ struct DataGrid: NSViewRepresentable {
         }
 
         func gridModelDidRequestSelection(_ model: GridModel) {
-            guard model === self.model, let pending = model.pendingSelection, model.isPageLoaded(containing: pending.row) else { return }
+            // Once the query's first page is in, the row count is known; selecting a row further
+            // down scrolls there and loads its page.
+            guard model === self.model, model.pendingSelection != nil, model.isPageLoaded(containing: 0) else { return }
             selectPending()
         }
 

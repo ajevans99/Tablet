@@ -31,6 +31,9 @@ in the App Sandbox. It's built with SwiftUI's 2027 document API, `NSTableView`, 
   property lists, a hex dump for other BLOBs, and readings such as hexadecimal, Unix and Julian
   dates, ISO dates and links. Below it are all of the row's values; pick one to focus it. Move
   the focused cell with ← and →, and Esc clears the selection.
+- **Tabs**: File ▸ Open in New Tab… (⌘T) or the + in the tab bar opens databases as tabs of the
+  current window; Window ▸ Merge All Windows gathers them. Windows come back after a relaunch as
+  they were left: the table, its sort and filter, the focused cell, and the sidebar and inspector.
 - **Jump To** (⌘K) finds any table, view or column by a few of its letters. Type `orders.tot` to
   narrow columns to a table; choosing a column selects a row and focuses that column.
 - **Foreign keys**: ⌘-click a foreign-key cell, or use Open in the inspector, to show the row it

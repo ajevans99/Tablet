@@ -10,6 +10,13 @@ struct TabletCommands: Commands {
     @FocusedValue(\.session) private var session
 
     var body: some Commands {
+        // In the macOS 27 SDK `.saveItem` starts at Open Recent, so this lands just after Open….
+        CommandGroup(before: .saveItem) {
+            Button("Open in New Tab…") {
+                TabOpener.shared.chooseDatabases(tabbingWith: NSApp.keyWindow)
+            }
+            .keyboardShortcut("t")
+        }
         CommandGroup(before: .sidebar) {
             Section {
                 Button("Data") { session?.detailMode = .data }
