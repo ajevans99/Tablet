@@ -96,6 +96,7 @@ Or open `Tablet.xcodeproj` in Xcode and run the **Tablet** scheme.
 | Path | What's there |
 |---|---|
 | `Tablet/` | The app: `App/`, `Document/` (document API adoption), `Model/`, `Grid/` (the `NSTableView` grid), `Views/` (SwiftUI). This is a synchronized folder, so new files don't touch the project file. |
+| `Tablet/AppIcon.icon` | The app icon in Icon Composer's layered format: a table sheet and a glass selected row over a green field, as SVG layers. Open it in Icon Composer (it ships with Xcode) to edit; the system derives the dark, clear and tinted styles from the layers. |
 | `SQLiteCore/` | Swift package with the database engine: read-only opening, schema introspection, keyset paging, cancellation. Depends only on GRDB, so App Intents and extensions can reuse it. |
 | `Config/` | Build settings as `.xcconfig` files, the Info.plist (document types) and export options. |
 | `Scripts/` | Project-format check, formatter, test-corpus generator. |
