@@ -47,7 +47,13 @@ jobs:
           sw_vers
           xcodebuild -version
           swift --version
+      # The sqlite3 tool builds the test corpus; its build can differ from the library the app
+      # links (which the SQLiteLibraryTests output reports).
+      - name: Show the sqlite3 tool's build
+        run: |
           sqlite3 --version
+          sqlite3 :memory: "SELECT group_concat(compile_options, ' ') FROM pragma_compile_options"
+          sqlite3 :memory: "SELECT group_concat(name, ' ') FROM (SELECT name FROM pragma_module_list ORDER BY name)"
       - name: Test SQLiteCore
         working-directory: SQLiteCore
         run: swift test --force-resolved-versions

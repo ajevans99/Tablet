@@ -268,7 +268,18 @@ CREATE TABLE damaged (id INTEGER PRIMARY KEY, v TEXT);
 WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < 2000)
 INSERT INTO damaged SELECT x, printf('%.100c', char(65 + x % 26)) FROM c;
 SQL
-page=$("$SQLITE" corrupt.sqlite "SELECT pageno FROM dbstat WHERE name = 'damaged' AND pagetype = 'leaf' ORDER BY path LIMIT 1 OFFSET 27")
+# Pages after the two roots belong to `damaged`. Take the first table leaf (type byte 0x0D) from
+# the middle of the file on, so the damage comes ~1000 rows in. (dbstat would say this directly,
+# but not every sqlite3 build has it.)
+pages=$("$SQLITE" corrupt.sqlite "PRAGMA page_count")
+page=$((pages / 2))
+while [ "$(od -An -tx1 -j $(((page - 1) * 4096)) -N1 corrupt.sqlite | tr -d ' ')" != 0d ]; do
+    page=$((page + 1))
+    if [ "$page" -gt "$pages" ]; then
+        echo "generate-corpus.sh: no table leaf page to corrupt in corrupt.sqlite" >&2
+        exit 1
+    fi
+done
 dd if=/dev/zero bs=4096 count=1 2>/dev/null | LC_ALL=C tr '\000' '\377' |
     dd of=corrupt.sqlite bs=4096 seek=$((page - 1)) conv=notrunc 2>/dev/null
 

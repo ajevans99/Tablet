@@ -53,7 +53,9 @@ Or open `Tablet.xcodeproj` in Xcode and run the **Tablet** scheme.
   **test corpus**: [`Scripts/generate-corpus.sh`](Scripts/generate-corpus.sh) writes small,
   deterministic databases (WAL, STRICT, `WITHOUT ROWID`, views, FTS5, generated columns, foreign
   keys, invalid UTF-8, UTF-16, Core Data, empty, zero-byte and corrupt files). The tests run it
-  once per run into a temporary directory, so there's nothing to set up.
+  once per run into a temporary directory, so there's nothing to set up. Fixtures that need a
+  module your `sqlite3` lacks (macOS 27.0's has no FTS5 or R*Tree) are left out, and their tests
+  are reported as skipped.
 - To add a case, add it to the script (keep it deterministic, no `random()` or dates), then add a
   test in `CorpusTests.swift` for the behavior it shows. `everyRelationBrowsesOrFailsCleanlyAndNoFileChanges`
   browses every relation of every corpus file, so a new file is covered by that test at once.

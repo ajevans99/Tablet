@@ -25,7 +25,8 @@ enum Corpus {
         let directory = try makeTemporaryDirectory("Corpus")
         let process = Process()
         process.executableURL = URL(filePath: "/bin/sh")
-        process.arguments = [script.path(percentEncoded: false), directory.path(percentEncoded: false)]
+        // -x traces each command to the output, which is shown only if generation fails.
+        process.arguments = ["-x", script.path(percentEncoded: false), directory.path(percentEncoded: false)]
         let output = Pipe()
         process.standardOutput = output
         process.standardError = output
