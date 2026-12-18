@@ -14,6 +14,8 @@ in the App Sandbox. It's built with SwiftUI's 2027 document API, `NSTableView`, 
 
 ## Browsing
 
+- **Row numbers** stay pinned at the leading edge while you scroll sideways. Click the corner
+  above them to go back to the table's natural order.
 - **Sort** by clicking a column header. Sorting a million-row table by a column without an index
   takes about half a second in the background; the status bar says "not indexed" until then, and
   rows are browsable meanwhile.
@@ -154,6 +156,16 @@ log show --last 5m --predicate 'subsystem == "io.github.ajevans99.Tablet"' --sty
 
 Sorted and filtered scrolling: add `--sort "note desc"` or `--filter "amount > 10"` to
 `bench.swift scroll`.
+
+**Comparing two builds.** One 8 s run is too short to compare builds: a single dropped frame
+is 2.08 ms/s, so two or three chance drops fail the gate, and the same build ranged from 0 to
+6.35 ms/s in one evening. Alternate the two builds, at least 5 runs each, in both steady and
+`--jump 0.25` mode, and fix the rule before looking: a regression is a median more than one
+frame (2.08 ms/s) worse **and** a page latency p50 at least 3 ms higher. Page latency is the
+steadier signal. When it moves, take a Time Profiler trace of one jump run
+(`xcrun xctrace record --template 'Time Profiler' --attach <pid> --time-limit 9s`) rather than
+counting hitches. Not done yet: runs at 120 Hz, longer (20–30 s) runs, and an A/B script in
+`Perf/`.
 
 Launch arguments for experiments: `-TabletSelectTable <name>`, `-TabletSort "<column> [desc]"`,
 `-TabletFilter <text>`, `-TabletScrollBenchmark <seconds>`,

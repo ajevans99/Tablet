@@ -21,11 +21,28 @@ protocol GridTableViewDelegate: AnyObject {
 /// focus for the inspector, moved with ← and → or by clicking.
 final class GridTableView: NSTableView {
     weak var gridDelegate: GridTableViewDelegate?
+    /// The pinned row numbers drawn over the first column.
+    weak var gutter: RowGutterView?
+    var frameSizeDidChange: (() -> Void)?
+
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        frameSizeDidChange?()
+    }
+
+    /// The column under `point`, counting the pinned row numbers as the first column wherever
+    /// they're scrolled to.
+    private func displayedColumn(at point: NSPoint) -> Int {
+        if let gutter, numberOfColumns > 0, point.x < visibleRect.minX + gutter.frame.width {
+            return 0
+        }
+        return column(at: point)
+    }
 
     override func mouseDown(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
         let row = row(at: point)
-        let column = column(at: point)
+        let column = displayedColumn(at: point)
         if event.modifierFlags.contains(.command), row >= 0, column >= 0,
             gridDelegate?.gridTableView(self, commandClickedRow: row, column: column) == true
         {
@@ -87,7 +104,7 @@ final class GridTableView: NSTableView {
     override func menu(for event: NSEvent) -> NSMenu? {
         let point = convert(event.locationInWindow, from: nil)
         let row = row(at: point)
-        let column = column(at: point)
+        let column = displayedColumn(at: point)
         guard row >= 0, column >= 0 else { return super.menu(for: event) }
         if !isRowSelected(row) {
             selectRowIndexes([row], byExtendingSelection: false)

@@ -214,10 +214,17 @@ The user asked for Xcode's JSON project format, so the project uses it.
    `SEARCH`, or trimming the hop.
 4. **Grid gaps for the next milestone:**
    - the row-number gutter scrolls away horizontally (`NSTableView` has no frozen columns);
+     *Phase 2: done. `RowGutterView` floats over the first column and draws the numbers in
+     32-row `CALayer` tiles. NSView tiles didn't work: AppKit's floating-subview container
+     redraws the newly exposed strip of each tile on every frame, and a view as tall as the
+     table (22M points) draws but never updates on screen. The empty row-number cells still
+     need a `draw(_:)` override, or AppKit stops flattening each row into one layer and every
+     cell gets its own, which made each long jump about 5 ms slower;*
    - copy and export aren't implemented (the earlier copy action would have copied truncated
-     text);
+     text); *Phase 2: done, see [decision 0005](decisions/0005-copy-and-export.md);*
    - column widths aren't remembered;
-   - there's no cell detail popover for long text or BLOBs.
+   - there's no cell detail popover for long text or BLOBs. *Phase 2: the inspector shows the
+     focused cell in full.*
 5. **Document API is in beta.** File the swallowed-reader-error issue, and keep the
    value-returning workaround until it's fixed.
 6. **Sidecar access relies partly on undocumented behavior,** as noted in the sandbox section.

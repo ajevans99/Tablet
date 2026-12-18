@@ -26,8 +26,9 @@ struct DataGrid: NSViewRepresentable {
         tableView.allowsEmptySelection = true
         tableView.selectionHighlightStyle = .regular
         tableView.setAccessibilityLabel("Rows")
+        tableView.headerView = GridHeaderView(frame: tableView.headerView?.frame ?? .zero)
 
-        let scrollView = NSScrollView()
+        let scrollView = GridScrollView()
         scrollView.documentView = tableView
         scrollView.hasVerticalScroller = true
         scrollView.hasHorizontalScroller = true
@@ -35,6 +36,11 @@ struct DataGrid: NSViewRepresentable {
         scrollView.borderType = .noBorder
         scrollView.drawsBackground = true
         scrollView.contentView.postsBoundsChangedNotifications = true
+
+        let gutter = RowGutterView()
+        gutter.tableView = tableView
+        tableView.gutter = gutter
+        scrollView.addFloatingSubview(gutter, for: .horizontal)
 
         context.coordinator.actions = actions
         context.coordinator.attach(tableView: tableView, scrollView: scrollView)
@@ -60,6 +66,8 @@ struct DataGrid: NSViewRepresentable {
         private(set) var model: GridModel?
         private var boundsObserver: NSObjectProtocol?
         private var didAutosize = false
+        /// The horizontal scroll offset the header was last drawn at.
+        private var drawnHeaderOffset: CGFloat = 0
         private var benchmark: ScrollBenchmark?
         private static let rowNumberColumn = NSUserInterfaceItemIdentifier("__row")
 
@@ -69,6 +77,11 @@ struct DataGrid: NSViewRepresentable {
             tableView.dataSource = self
             tableView.delegate = self
             tableView.gridDelegate = self
+            tableView.gutter?.label = { [weak self] row in
+                self?.model?.isRowApproximate(row) == true ? "≈\(row + 1)" : String(row + 1)
+            }
+            tableView.frameSizeDidChange = { [weak self] in self?.layoutGutter() }
+            (scrollView as? GridScrollView)?.didTile = { [weak self] in self?.layoutGutter() }
             boundsObserver = NotificationCenter.default.addObserver(
                 forName: NSView.boundsDidChangeNotification,
                 object: scrollView.contentView,
@@ -94,6 +107,7 @@ struct DataGrid: NSViewRepresentable {
             rebuildColumns()
             autosizeColumns()
             tableView.reloadData()
+            layoutGutter()
             // Unlike scroll(.zero), this respects the top inset under the toolbar.
             if tableView.numberOfRows > 0 { tableView.scrollRowToVisible(0) }
             visibleRowsChanged()
@@ -138,6 +152,28 @@ struct DataGrid: NSViewRepresentable {
         private func rowNumberWidth(for count: Int) -> CGFloat {
             let digits = max(3, String(max(count, 1)).count + 1)
             return CGFloat(digits) * 7 + 14
+        }
+
+        /// Sizes the pinned row numbers to the row-number column and the table's height.
+        private func layoutGutter() {
+            guard let tableView, let gutter = tableView.gutter, let rowNumbers = tableView.tableColumns.first else { return }
+            var frame = NSRect(x: 0, y: gutter.frame.minY, width: rowNumbers.width, height: tableView.frame.height)
+            // Floating subviews live in a container whose bounds follow the clip view's but whose
+            // frame starts below the header and toolbar, so document coordinates come out shifted
+            // by that inset. Measure the shift instead of assuming it.
+            let shift = gutter.convert(NSPoint(x: 0, y: -gutter.frame.minY), to: tableView).y
+            frame.origin.y = -shift
+            if gutter.frame != frame {
+                gutter.frame = frame
+            }
+            gutter.layoutTiles()
+            (scrollView as? GridScrollView)?.layoutGutterHeader()
+        }
+
+        private func redrawGutter() {
+            guard let gutter = tableView?.gutter else { return }
+            gutter.layoutTiles()
+            gutter.setNeedsDisplayAllRows()
         }
 
         private func columnIndex(_ tableColumn: NSTableColumn?) -> Int? {
@@ -222,6 +258,7 @@ struct DataGrid: NSViewRepresentable {
             let row = tableView.selectedRow
             model.select(rows: tableView.selectedRowIndexes, focusRow: row >= 0 ? row : nil, column: nil)
             redrawFocus()
+            redrawGutter()
         }
 
         func gridTableView(_ tableView: GridTableView, didClickRow row: Int, column: Int) {
@@ -334,7 +371,14 @@ struct DataGrid: NSViewRepresentable {
 
         private func visibleRowsChanged() {
             guard let tableView, let model else { return }
-            let visible = tableView.rows(in: tableView.visibleRect)
+            let visibleRect = tableView.visibleRect
+            if visibleRect.minX != drawnHeaderOffset, let headerView = tableView.headerView {
+                // The header leaves the pinned corner blank wherever it is now.
+                drawnHeaderOffset = visibleRect.minX
+                headerView.setNeedsDisplay(headerView.visibleRect)
+            }
+            tableView.gutter?.layoutTiles()
+            let visible = tableView.rows(in: visibleRect)
             model.prefetch(rows: visible.location..<visible.location + max(visible.length, 1))
         }
 
@@ -360,6 +404,7 @@ struct DataGrid: NSViewRepresentable {
             if rows.lowerBound == 0, !didAutosize {
                 autosizeColumns()
             }
+            tableView.gutter?.setNeedsDisplay(rows: update)
             selectPending()
         }
 
@@ -382,12 +427,15 @@ struct DataGrid: NSViewRepresentable {
             if let rowNumbers = tableView.tableColumn(withIdentifier: Self.rowNumberColumn) {
                 rowNumbers.width = rowNumberWidth(for: model.displayRowCount)
             }
+            layoutGutter()
+            redrawGutter()
             visibleRowsChanged()
         }
 
         func gridModelDidInvalidate(_ model: GridModel) {
             guard let tableView, model === self.model else { return }
             tableView.reloadData()
+            redrawGutter()
             visibleRowsChanged()
         }
 
@@ -402,6 +450,7 @@ struct DataGrid: NSViewRepresentable {
             tableView.deselectAll(nil)
             drawnFocus = nil
             tableView.reloadData()
+            redrawGutter()
             if tableView.numberOfRows > 0 { tableView.scrollRowToVisible(0) }
             visibleRowsChanged()
         }
