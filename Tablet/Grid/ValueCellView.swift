@@ -92,14 +92,11 @@ final class ValueCellView: NSTableCellView {
         }
 
         switch state {
-        case .missing:
+        case .missing, .loading:
+            // A loading cell stays blank: it usually lasts one frame, and a flash of skeleton bars
+            // (worst beside centered glyphs such as booleans) reads worse than a blank cell. The
+            // status bar shows progress for longer loads such as a sort.
             return
-        case .loading:
-            let width = min(bounds.width - inset * 2, max(24, bounds.width * 0.55))
-            let x = alignsTrailing ? bounds.maxX - inset - width : inset
-            let bar = CGRect(x: x, y: floor((bounds.height - 8) / 2), width: max(0, width), height: 8)
-            NSColor.quaternaryLabelColor.withAlphaComponent(0.35).setFill()
-            NSBezierPath(roundedRect: bar, xRadius: 4, yRadius: 4).fill()
         case .loaded(let content):
             let primary: NSColor = selected ? .alternateSelectedControlTextColor : .labelColor
             let secondary: NSColor = selected ? .alternateSelectedControlTextColor.withAlphaComponent(0.75) : .secondaryLabelColor

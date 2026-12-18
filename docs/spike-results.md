@@ -211,7 +211,10 @@ The user asked for Xcode's JSON project format, so the project uses it.
    [decision 0004](decisions/0004-queryspec-and-snapshot-paging.md).*
 3. **Random jumps show placeholders for about one frame** (P50 9 ms per page, mostly the
    main-actor hop). Consider fetching small pages synchronously when the query plan is a
-   `SEARCH`, or trimming the hop.
+   `SEARCH`, or trimming the hop. *Phase 2: loading cells are now blank rather than skeleton
+   bars, so a long jump shows empty cells beside the pinned row numbers for about one frame.
+   Fetching on the main thread would block it for the page query (about 1 ms) plus formatting
+   (1–2 ms) on every jump, so it stays asynchronous.*
 4. **Grid gaps for the next milestone:**
    - the row-number gutter scrolls away horizontally (`NSTableView` has no frozen columns);
      *Phase 2: done. `RowGutterView` floats over the first column and draws the numbers in
