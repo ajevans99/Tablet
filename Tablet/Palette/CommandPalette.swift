@@ -19,6 +19,7 @@ struct CommandPalette: View {
                 Image(systemName: "magnifyingglass")
                     .font(.title3)
                     .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
                 PaletteField(
                     text: $query,
                     prompt: "Jump to a table, view or column",

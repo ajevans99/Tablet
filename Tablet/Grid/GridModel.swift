@@ -234,6 +234,37 @@ final class GridModel {
 
     func isPageLoaded(containing row: Int) -> Bool { pages[row / pageSize] != nil }
 
+    // MARK: Type-select
+
+    /// The text of `row`'s value in `column` if its page is loaded. Never starts a load.
+    func loadedText(row: Int, column: Int) -> String? {
+        guard row >= 0, let page = pages[row / pageSize] else { return nil }
+        let offset = row % pageSize
+        guard offset < page.rows.count, column < page.rows[offset].count else { return nil }
+        return page.rows[offset][column].text
+    }
+
+    /// The first row in `rows` whose value in `column` starts with `prefix`, ignoring case and
+    /// diacritics. Only pages already fetched are searched, so typing never waits on the database.
+    func firstLoadedRow(in rows: Range<Int>, column: Int, startingWith prefix: String) -> Int? {
+        guard !rows.isEmpty, !prefix.isEmpty, columns.indices.contains(column) else { return nil }
+        let pageRange = rows.lowerBound / pageSize...(rows.upperBound - 1) / pageSize
+        for index in pages.keys.sorted() where pageRange.contains(index) {
+            guard let page = pages[index] else { continue }
+            let base = index * pageSize
+            let start = max(rows.lowerBound - base, 0)
+            let end = min(rows.upperBound - base, page.rows.count)
+            guard start < end else { continue }
+            for offset in start..<end where column < page.rows[offset].count {
+                let text = page.rows[offset][column].text
+                if text.range(of: prefix, options: [.anchored, .caseInsensitive, .diacriticInsensitive]) != nil {
+                    return base + offset
+                }
+            }
+        }
+        return nil
+    }
+
     /// A row to select once its page loads, for example the target of a foreign-key jump.
     @ObservationIgnored private(set) var pendingSelection: (row: Int, column: Int)?
 

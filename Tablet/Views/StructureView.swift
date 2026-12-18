@@ -175,6 +175,7 @@ private struct StructureSection<Content: View>: View {
                         .monospacedDigit()
                 }
             }
+            .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
             content
         }
@@ -185,9 +186,24 @@ private struct StructureSection<Content: View>: View {
 private struct RuledGrid<Row: Identifiable, Cells: View>: View {
     var headers: [String]
     var rows: [Row]
+    /// One sentence per row for VoiceOver, which otherwise reads the grid as loose words. Leave it
+    /// out when rows contain controls, which synthesized elements would hide.
+    var accessibilityRow: ((Row) -> String)?
     @ViewBuilder var cells: (Row) -> Cells
 
-    var body: some View {
+    @ViewBuilder var body: some View {
+        if let accessibilityRow {
+            grid
+                .accessibilityElement(children: .contain)
+                .accessibilityChildren {
+                    ForEach(rows) { row in Text(accessibilityRow(row)) }
+                }
+        } else {
+            grid
+        }
+    }
+
+    private var grid: some View {
         Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 0) {
             GridRow {
                 ForEach(headers, id: \.self) { header in
@@ -210,7 +226,7 @@ private struct ColumnsGrid: View {
     var table: TableDescription
 
     var body: some View {
-        RuledGrid(headers: ["Name", "Type", "Constraints", "Default"], rows: table.columns) { column in
+        RuledGrid(headers: ["Name", "Type", "Constraints", "Default"], rows: table.columns, accessibilityRow: summary) { column in
             HStack(spacing: 6) {
                 Image(systemName: ColumnHeader.symbolName(for: column.presentation))
                     .foregroundStyle(.secondary)
@@ -230,6 +246,13 @@ private struct ColumnsGrid: View {
         }
     }
 
+    private func summary(_ column: ColumnInfo) -> String {
+        var parts = [column.name, column.declaredType.isEmpty ? "no declared type" : column.declaredType]
+        parts += constraints(for: column).map { $0.spokenText ?? $0.text }
+        if let defaultValue = column.defaultValueSQL { parts.append("default \(defaultValue)") }
+        return parts.joined(separator: ", ")
+    }
+
     private func constraints(for column: ColumnInfo) -> [ConstraintBadges.Badge] {
         var badges: [ConstraintBadges.Badge] = []
         if column.primaryKeyPosition > 0 {
@@ -246,7 +269,12 @@ private struct ColumnsGrid: View {
         default: break
         }
         for fk in table.foreignKeys where fk.originColumns.contains(column.name) {
-            badges.append(.init(text: fk.destinationTable, systemImage: "arrow.right", tint: .accentColor))
+            badges.append(
+                .init(
+                    text: fk.destinationTable, systemImage: "arrow.right", tint: .accentColor,
+                    spokenText: "references \(fk.destinationTable)"
+                )
+            )
         }
         return badges
     }
@@ -257,6 +285,8 @@ private struct ConstraintBadges: View {
         var text: String
         var systemImage: String?
         var tint: Color = .secondary
+        /// What VoiceOver says, when the text alone relies on the icon.
+        var spokenText: String?
     }
 
     var badges: [Badge]
@@ -284,7 +314,7 @@ private struct IndexesGrid: View {
     var indexes: [IndexInfo]
 
     var body: some View {
-        RuledGrid(headers: ["Name", "Columns", "Kind"], rows: indexes) { index in
+        RuledGrid(headers: ["Name", "Columns", "Kind"], rows: indexes, accessibilityRow: summary) { index in
             Text(index.name)
                 .help(index.sql ?? "Created by SQLite for a \(index.origin == "pk" ? "PRIMARY KEY" : "UNIQUE") constraint")
             Text(index.columns.joined(separator: ", "))
@@ -293,6 +323,10 @@ private struct IndexesGrid: View {
             Text(kind(index))
                 .foregroundStyle(.secondary)
         }
+    }
+
+    private func summary(_ index: IndexInfo) -> String {
+        "\(index.name), on \(index.columns.joined(separator: ", ")), \(kind(index))"
     }
 
     private func kind(_ index: IndexInfo) -> String {

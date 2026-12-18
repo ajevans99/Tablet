@@ -199,6 +199,31 @@ The user asked for Xcode's JSON project format, so the project uses it.
 - **Gotcha:** don't add a folder reference to a local package's directory. A folder reference to
   `SQLiteCore/` exposed `.build/checkouts` in the navigator; the package reference alone is enough.
 
+## Accessibility
+
+*Added in Phase 2.* The grid draws its own cells, so each cell sets an explicit accessibility
+label ("Row 19", "True", "Empty text", "Binary data, PNG · 80 bytes", and so on). Everything else
+uses standard SwiftUI and AppKit controls.
+
+What was checked: the accessibility tree of the Data tab, the Structure tab, the inspector and
+the ⌘K palette, read through the macOS Accessibility API (the same tree VoiceOver walks), plus
+keyboard use with the arrow keys, Return, Esc and type-select. That review led to these fixes:
+
+- Structure tables read one sentence per row ("id, INTEGER, PRIMARY KEY") instead of loose
+  words, and section headings include their count ("Columns, 9").
+- Decorative symbols are hidden (storage-class and type icons in the inspector, the palette's
+  magnifying glass). The inspector's value list is labeled "Values", the primary-key symbol
+  reads "Primary key", and the palette's field reads "Jump to".
+- The inspector ignores a row or value load that finishes after the focus has moved on, so a
+  slow read can't show an earlier row under the current row's header (seen once, not reproduced).
+
+Not verified: real use with VoiceOver, an Accessibility Inspector audit (its window couldn't be
+driven from the test tooling), and XCTest accessibility audits (the project has no UI test target
+yet). The palette skips its animation under Reduce Motion and darkens its backdrop more under
+Increase Contrast, and the glass chrome relies on the system for Reduce Transparency, but none of
+the three settings was turned on and looked at. The only unlabeled elements left are the scroll
+bars' arrow buttons, which AppKit provides.
+
 ## Risks and recommended changes to the plan
 
 1. **120 Hz is untested.** All hitch numbers are at 60 Hz, and ProMotion halves the frame budget

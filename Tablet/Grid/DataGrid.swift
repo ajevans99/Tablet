@@ -254,6 +254,41 @@ struct DataGrid: NSViewRepresentable {
             columnIndex != 0 && newColumnIndex != 0
         }
 
+        // MARK: Type-select
+
+        /// Typing selects the next row whose value starts with the typed text: in the focused
+        /// column, else the sorted one, else the first. Only rows already loaded around the
+        /// visible ones are searched; jumping further would mean a query per keystroke.
+        private var typeSelectColumn: Int? {
+            guard let model, !model.columns.isEmpty else { return nil }
+            if let focus = model.focus { return focus.column }
+            if let sort = model.sort, let index = model.columns.firstIndex(where: { $0.name == sort.column }) {
+                return index
+            }
+            return 0
+        }
+
+        func tableView(_ tableView: NSTableView, typeSelectStringFor tableColumn: NSTableColumn?, row: Int) -> String? {
+            guard let model, let column = typeSelectColumn else { return nil }
+            return model.loadedText(row: row, column: column)
+        }
+
+        func tableView(
+            _ tableView: NSTableView, nextTypeSelectMatchFromRow startRow: Int, toRow endRow: Int, for searchString: String
+        ) -> Int {
+            guard let model, let column = typeSelectColumn else { return -1 }
+            // The search wraps when it starts after where it ends.
+            let count = tableView.numberOfRows
+            let ranges =
+                startRow < endRow
+                ? [startRow..<endRow]
+                : [min(startRow, count)..<count, 0..<min(max(endRow, 0), count)]
+            for range in ranges {
+                if let row = model.firstLoadedRow(in: range, column: column, startingWith: searchString) { return row }
+            }
+            return -1
+        }
+
         // MARK: Selection and focus
 
         func tableViewSelectionDidChange(_ notification: Notification) {

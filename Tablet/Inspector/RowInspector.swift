@@ -107,6 +107,8 @@ struct RowInspector: View {
         let database = session.database
         do {
             let cells = try await database.fetchRow(grid.query, at: locator)
+            // A load for a row the focus has already left can finish after the current one.
+            try Task.checkCancellation()
             row = cells.map { .loaded($0) } ?? .gone
         } catch is CancellationError {
         } catch {
@@ -124,7 +126,9 @@ struct RowInspector: View {
         let column = self.column
         do {
             let limit = whole ? nil : InspectedValue.initialLimit
-            guard var cell = try await database.fetchCell(query, column: column.name, at: locator, limit: limit) else {
+            let fetched = try await database.fetchCell(query, column: column.name, at: locator, limit: limit)
+            try Task.checkCancellation()
+            guard var cell = fetched else {
                 value = .gone
                 return
             }
@@ -206,6 +210,7 @@ private struct ColumnTitle: View {
             Image(systemName: ColumnHeader.symbolName(for: column.presentation))
                 .foregroundStyle(.secondary)
                 .frame(width: 16)
+                .accessibilityHidden(true)
             Text(column.name)
                 .font(.title3.weight(.semibold))
                 .lineLimit(1)
@@ -216,6 +221,7 @@ private struct ColumnTitle: View {
                     .foregroundStyle(.orange)
                     .imageScale(.small)
                     .help("Primary key")
+                    .accessibilityLabel("Primary key")
             }
             Spacer(minLength: 4)
             if let target = column.foreignKeyTarget {
@@ -280,6 +286,7 @@ private struct RowFields: View {
         }
         .listStyle(.inset)
         .scrollContentBackground(.hidden)
+        .accessibilityLabel("Values")
     }
 
     private var selection: Binding<Int?> {
@@ -299,6 +306,7 @@ private struct RowFields: View {
                 .foregroundStyle(.secondary)
                 .frame(width: 16)
                 .help(cell?.storageClass.rawValue ?? "")
+                .accessibilityHidden(true)
             Text(column.name)
                 .lineLimit(1)
             Spacer(minLength: 8)

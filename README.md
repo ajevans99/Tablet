@@ -33,6 +33,11 @@ in the App Sandbox. It's built with SwiftUI's 2027 document API, `NSTableView`, 
   property lists, a hex dump for other BLOBs, and readings such as hexadecimal, Unix and Julian
   dates, ISO dates and links. Below it are all of the row's values; pick one to focus it. Move
   the focused cell with ← and →, and Esc clears the selection.
+- **Keyboard**: the arrow keys move the selection and the focused cell, and typing the start of a
+  value jumps to the next row whose focused column (or, with no cell focused, sort column) begins
+  with it. Type-select only looks through rows already loaded (those near where you've scrolled,
+  up to about 24,000). Every cell, the structure tables and the inspector have VoiceOver labels; see
+  [Accessibility](docs/spike-results.md#accessibility) for what has and hasn't been checked.
 - **Tabs**: File ▸ Open in New Tab… (⌘T) or the + in the tab bar opens databases as tabs of the
   current window; Window ▸ Merge All Windows gathers them. Windows come back after a relaunch as
   they were left: the table, its sort and filter, the focused cell, and the sidebar and inspector.
