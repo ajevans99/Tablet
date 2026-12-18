@@ -1,6 +1,7 @@
 import Foundation
 import GRDB
 import Testing
+
 @testable import SQLiteCore
 
 /// A throwaway database file built with a normal read-write GRDB connection.

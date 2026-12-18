@@ -2,6 +2,7 @@ import CryptoKit
 import Foundation
 import GRDB
 import Testing
+
 @testable import SQLiteCore
 
 @Suite struct OpenModeTests {
@@ -30,7 +31,7 @@ import Testing
         #expect(try digest(fixture.url) == before)
         #expect(try fixture.url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate == modified)
         let siblings = try FileManager.default.contentsOfDirectory(atPath: fixture.directory.path)
-        #expect(siblings == [fixture.url.lastPathComponent]) // no -wal/-shm/-journal created
+        #expect(siblings == [fixture.url.lastPathComponent])  // no -wal/-shm/-journal created
     }
 
     @Test func immutableModeIgnoresUncheckpointedWALContent() async throws {
@@ -55,7 +56,7 @@ import Testing
         let readOnly = try SQLiteDatabase(url: url, mode: .readOnly)
         let immutable = try SQLiteDatabase(url: url, mode: .immutable)
         #expect(try await readOnly.exactRowCount(TableRef(name: "t")) == 150)
-        #expect(try await immutable.exactRowCount(TableRef(name: "t")) == 100) // stale: WAL ignored
+        #expect(try await immutable.exactRowCount(TableRef(name: "t")) == 100)  // stale: WAL ignored
         #expect(try await readOnly.info().journalMode == "wal")
         try writer.close()
     }
@@ -77,10 +78,11 @@ import Testing
     @Test func cancellingTheTaskInterruptsARunningQuery() async throws {
         let fixture = try Fixture { db in
             // Counting this view never finishes on its own.
-            try db.execute(sql: """
-                CREATE VIEW forever AS
-                WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c) SELECT x FROM c
-                """)
+            try db.execute(
+                sql: """
+                    CREATE VIEW forever AS
+                    WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c) SELECT x FROM c
+                    """)
         }
         defer { fixture.remove() }
         let database = try fixture.open()
@@ -91,14 +93,15 @@ import Testing
         task.cancel()
         let result = await task.result
         #expect(clock.now - start < .seconds(1))
-        #expect(throws: (any Error).self) { try result.get() }
+        #expect(throws: CancellationError.self) { try result.get() }
 
-        // The connection is usable afterwards, and interrupt() works without a task.
+        // The connection is usable afterwards, and interrupt() works without a task. Both
+        // surface as CancellationError, never as GRDB's SQLITE_INTERRUPT.
         #expect(try await database.exactRowCount(TableRef(name: "sqlite_schema")) == 1)
         let second = Task { try await database.exactRowCount(TableRef(name: "forever")) }
         try await Task.sleep(for: .milliseconds(100))
         database.interrupt()
-        await #expect(throws: DatabaseError.self) { try await second.value }
+        await #expect(throws: CancellationError.self) { try await second.value }
     }
 
     @Test func headerRejectsNonDatabases() throws {
@@ -112,7 +115,7 @@ import Testing
             try db.execute(sql: "CREATE TABLE t(v); CREATE INDEX t_v ON t(v)")
             for i in 0..<300 { try db.execute(sql: "INSERT INTO t VALUES (?)", arguments: [i % 10]) }
             try db.execute(sql: "ANALYZE")
-            try db.execute(sql: "INSERT INTO t VALUES (1)") // stats are now stale by one row
+            try db.execute(sql: "INSERT INTO t VALUES (1)")  // stats are now stale by one row
         }
         defer { fixture.remove() }
         let database = try fixture.open()

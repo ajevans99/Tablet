@@ -1,5 +1,4 @@
 import Foundation
-import GRDB
 import Observation
 import SQLiteCore
 
@@ -190,7 +189,7 @@ final class GridModel {
                 guard let self, token == self.orderToken else { return }
                 self.inFlight[index] = nil
                 self.requestedAt[index] = nil
-                if !(error is CancellationError), !Self.isInterrupt(error) {
+                if !(error is CancellationError) {
                     self.loadError = error.localizedDescription
                 }
             }
@@ -200,10 +199,6 @@ final class GridModel {
     @concurrent
     private static func format(_ rows: [[Cell]], columns: [GridColumn]) async -> [[CellContent]] {
         CellFormatter.format(rows, columns: columns)
-    }
-
-    private static func isInterrupt(_ error: any Error) -> Bool {
-        (error as? DatabaseError)?.resultCode == .SQLITE_INTERRUPT
     }
 
     private func apply(_ loaded: TableBrowser.LoadedPage, contents: [[CellContent]]) {
@@ -222,7 +217,7 @@ final class GridModel {
             view?.gridModelDidChangeRowCount(self)
             if rowCount.isExact { session?.noteRowCount(rowCount, for: description.summary.id) }
         }
-        view?.gridModel(self, didLoadRows: index * pageSize ..< index * pageSize + max(contents.count, 1))
+        view?.gridModel(self, didLoadRows: index * pageSize..<index * pageSize + max(contents.count, 1))
     }
 
     private func evictDistantPages() {
@@ -281,18 +276,20 @@ final class GridModel {
                         let elapsed = ContinuousClock.now - started
                         self.indexing = .done(elapsed)
                         self.finishScan(count: count, generation: generation)
-                        Telemetry.report("INDEX", [
-                            "table": table,
-                            "rows": batch.rowsScanned,
-                            "ms": Telemetry.milliseconds(elapsed),
-                            "sorted": query.sort != nil,
-                        ])
+                        Telemetry.report(
+                            "INDEX",
+                            [
+                                "table": table,
+                                "rows": batch.rowsScanned,
+                                "ms": Telemetry.milliseconds(elapsed),
+                                "sorted": query.sort != nil,
+                            ])
                     } else {
                         self.indexing = .running(scanned: batch.rowsScanned, estimate: estimate)
                     }
                 }
             } catch {
-                guard let self, token == self.orderToken, !(error is CancellationError), !Self.isInterrupt(error) else { return }
+                guard let self, token == self.orderToken, !(error is CancellationError) else { return }
                 self.indexing = .failed(error.localizedDescription)
             }
         }

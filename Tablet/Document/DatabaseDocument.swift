@@ -41,11 +41,13 @@ nonisolated final class DatabaseDocument: ReadableDocument {
             session?.close()
             session = DatabaseSession(opened: opened, documentCreatedAt: createdAt, reselect: reselect)
             openFailure = nil
-            Telemetry.report("APPLIED", [
-                "file": opened.database.url.lastPathComponent,
-                "isReload": previous != nil,
-                "sinceDocumentCreatedMs": Telemetry.milliseconds(ContinuousClock.now - createdAt),
-            ])
+            Telemetry.report(
+                "APPLIED",
+                [
+                    "file": opened.database.url.lastPathComponent,
+                    "isReload": previous != nil,
+                    "sinceDocumentCreatedMs": Telemetry.milliseconds(ContinuousClock.now - createdAt),
+                ])
         case .failed(let failure):
             openFailure = failure
         }
@@ -67,13 +69,14 @@ nonisolated struct OpenFailure: Sendable, Hashable {
 
     init(_ error: any Error, url: URL) {
         detail = String(describing: error)
-        if let error = error as? SQLiteCoreError, error == .notADatabase {
+        switch error as? SQLiteCoreError {
+        case .notADatabase:
             title = "Not a SQLite Database"
             message = "\(url.lastPathComponent) doesn't start with the SQLite file header."
-        } else if detail.contains("SQLite error 23") {
+        case .accessDenied:
             title = "Couldn't Read the Write-Ahead Log"
             message = "macOS didn't give Tablet access to the files next to \(url.lastPathComponent) that hold its recent changes (-wal and -shm)."
-        } else {
+        default:
             title = "Couldn't Open \(url.lastPathComponent)"
             message = error.localizedDescription
         }
@@ -181,24 +184,26 @@ nonisolated struct DatabaseFileReader: DocumentReader {
         reporter.complete(count: 1)
 
         let after = SidecarStatus.inspectAll(databaseURL: source)
-        Telemetry.report("OPEN", [
-            "file": source.lastPathComponent,
-            "requestedMode": mode.rawValue,
-            "openedMode": openedMode.rawValue,
-            "fallbackReason": fallbackReason ?? NSNull(),
-            "isWAL": header.isWAL,
-            "hadWALContent": Self.walHasContent(source),
-            "journalMode": info.journalMode,
-            "fileSize": info.fileSize ?? -1,
-            "tables": schema.tables.count,
-            "sidecarAccessRequested": requestsSidecarAccess && needsSidecars,
-            "grants": grants.map { "\($0.kind.rawValue):\($0.succeeded ? "ok" : "failed \($0.error ?? "")")" }.joined(separator: " "),
-            "sidecarsBefore": before.map(Self.describe).joined(separator: " "),
-            "sidecarsAfter": after.map(Self.describe).joined(separator: " "),
-            "stepsMs": Dictionary(uniqueKeysWithValues: steps.map { ($0.name, $0.milliseconds) }),
-            "initialTable": initialTable?.description.ref.name ?? "",
-            "initialTableRows": initialTable?.firstPage.rowCount.value ?? -1,
-        ])
+        Telemetry.report(
+            "OPEN",
+            [
+                "file": source.lastPathComponent,
+                "requestedMode": mode.rawValue,
+                "openedMode": openedMode.rawValue,
+                "fallbackReason": fallbackReason ?? NSNull(),
+                "isWAL": header.isWAL,
+                "hadWALContent": Self.walHasContent(source),
+                "journalMode": info.journalMode,
+                "fileSize": info.fileSize ?? -1,
+                "tables": schema.tables.count,
+                "sidecarAccessRequested": requestsSidecarAccess && needsSidecars,
+                "grants": grants.map { "\($0.kind.rawValue):\($0.succeeded ? "ok" : "failed \($0.error ?? "")")" }.joined(separator: " "),
+                "sidecarsBefore": before.map(Self.describe).joined(separator: " "),
+                "sidecarsAfter": after.map(Self.describe).joined(separator: " "),
+                "stepsMs": Dictionary(uniqueKeysWithValues: steps.map { ($0.name, $0.milliseconds) }),
+                "initialTable": initialTable?.description.ref.name ?? "",
+                "initialTableRows": initialTable?.firstPage.rowCount.value ?? -1,
+            ])
 
         return OpenedDatabase(
             database: database,

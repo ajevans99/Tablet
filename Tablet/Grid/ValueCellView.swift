@@ -108,12 +108,13 @@ final class ValueCellView: NSTableCellView {
             case .emptyText:
                 drawLine(Self.emptyLine, in: context, color: tertiary, trailing: alignsTrailing, available: bounds.width - inset * 2)
             case .boolean(let value):
-                let image = switch (value, selected) {
-                case (true, false): Glyphs.trueImage
-                case (false, false): Glyphs.falseImage
-                case (true, true): Glyphs.trueSelected
-                case (false, true): Glyphs.falseSelected
-                }
+                let image =
+                    switch (value, selected) {
+                    case (true, false): Glyphs.trueImage
+                    case (false, false): Glyphs.falseImage
+                    case (true, true): Glyphs.trueSelected
+                    case (false, true): Glyphs.falseSelected
+                    }
                 let size: CGFloat = 14
                 image?.draw(in: CGRect(x: floor((bounds.width - size) / 2), y: floor((bounds.height - size) / 2), width: size, height: size))
             case .blob:
@@ -191,7 +192,8 @@ final class RowNumberCellView: NSTableCellView {
 
     override func draw(_ dirtyRect: NSRect) {
         guard let line, let context = NSGraphicsContext.current?.cgContext else { return }
-        let color: NSColor = backgroundStyle == .emphasized
+        let color: NSColor =
+            backgroundStyle == .emphasized
             ? .alternateSelectedControlTextColor.withAlphaComponent(0.7)
             : .tertiaryLabelColor
         var ascent: CGFloat = 0

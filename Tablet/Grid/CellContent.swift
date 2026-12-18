@@ -35,11 +35,12 @@ nonisolated struct CellContent: Sendable {
     @MainActor var line: TextLine? {
         guard let cache else { return nil }
         if let line = cache.line { return line }
-        let font = switch kind {
-        case .number: GridFonts.number
-        case .blob: GridFonts.badge
-        default: GridFonts.text
-        }
+        let font =
+            switch kind {
+            case .number: GridFonts.number
+            case .blob: GridFonts.badge
+            default: GridFonts.text
+            }
         let line = TextLine(text, font: font)
         cache.line = line
         return line
@@ -61,10 +62,12 @@ nonisolated struct TextLine: @unchecked Sendable {
     let width: CGFloat
 
     init(_ string: String, font: NSFont) {
-        let attributed = NSAttributedString(string: string, attributes: [
-            .font: font,
-            NSAttributedString.Key(kCTForegroundColorFromContextAttributeName as String): true,
-        ])
+        let attributed = NSAttributedString(
+            string: string,
+            attributes: [
+                .font: font,
+                NSAttributedString.Key(kCTForegroundColorFromContextAttributeName as String): true,
+            ])
         line = CTLineCreateWithAttributedString(attributed)
         width = CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
     }
@@ -89,10 +92,12 @@ nonisolated enum GridFonts {
     }()
     nonisolated(unsafe) static let rowNumber = NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .regular)
     nonisolated(unsafe) static let ellipsis: CTLine = {
-        let attributed = NSAttributedString(string: "…", attributes: [
-            .font: text,
-            NSAttributedString.Key(kCTForegroundColorFromContextAttributeName as String): true,
-        ])
+        let attributed = NSAttributedString(
+            string: "…",
+            attributes: [
+                .font: text,
+                NSAttributedString.Key(kCTForegroundColorFromContextAttributeName as String): true,
+            ])
         return CTLineCreateWithAttributedString(attributed)
     }()
 }

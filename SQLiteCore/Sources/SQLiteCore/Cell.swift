@@ -1,5 +1,5 @@
-public import GRDB
 import Foundation
+public import GRDB
 
 /// SQLite's five storage classes.
 public enum StorageClass: String, Sendable, Hashable, CaseIterable {

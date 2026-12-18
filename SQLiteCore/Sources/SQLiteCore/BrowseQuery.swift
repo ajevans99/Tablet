@@ -1,5 +1,5 @@
-public import GRDB
 import Foundation
+public import GRDB
 
 public struct SortSpec: Sendable, Hashable {
     public var column: String
@@ -35,11 +35,11 @@ public enum PageStart: Sendable, Hashable {
     case offset(Int)
 }
 
-public struct PageQuery: Sendable, Hashable {
-    public var sql: String
-    public var arguments: StatementArguments
+struct PageQuery: Sendable, Hashable {
+    var sql: String
+    var arguments: StatementArguments
     /// Backward pages are fetched in reverse order; callers must reverse the rows.
-    public var isReversed: Bool
+    var isReversed: Bool
 }
 
 /// Builds the SQL for browsing one table or view in pages.
@@ -103,7 +103,8 @@ public struct BrowseQuery: Sendable, Hashable {
             for column in columns {
                 let c = column.sqlIdentifier
                 // `typeof()` and `length()` on a bare column don't load TEXT/BLOB payloads.
-                items.append("""
+                items.append(
+                    """
                     CASE typeof(\(c)) WHEN 'text' THEN substr(\(c), 1, \(textPreviewLength)) \
                     WHEN 'blob' THEN CASE WHEN length(\(c)) <= \(blobInlineLimit) THEN \(c) ELSE x'' END \
                     ELSE \(c) END
@@ -163,7 +164,7 @@ public struct BrowseQuery: Sendable, Hashable {
     }
 
     /// SQL for one page of at most `limit` rows.
-    public func page(_ start: PageStart, limit: Int) -> PageQuery {
+    func page(_ start: PageStart, limit: Int) -> PageQuery {
         let baseAscending = sort?.ascending ?? true
         var whereClause = ""
         var arguments: StatementArguments = []
@@ -203,7 +204,7 @@ public struct BrowseQuery: Sendable, Hashable {
     /// SQL that walks every row's cursor in browse order, for building page anchors and an
     /// exact count in the background. Rowid order reads the table b-tree directly
     /// (`NOT INDEXED`) instead of letting the planner sort a covering index.
-    public func cursorScan() -> String {
+    func cursorScan() -> String {
         var from = table.quoted
         if sort == nil, case .rowid = rowKey {
             from += " NOT INDEXED"

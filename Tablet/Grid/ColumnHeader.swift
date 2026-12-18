@@ -31,18 +31,23 @@ enum ColumnHeader {
             result.append(NSAttributedString(string: " "))
         }
         result.append(glyph(symbolName(for: column.presentation), color: glyphColor))
-        result.append(NSAttributedString(string: " " + column.name, attributes: [
-            .font: font,
-            .foregroundColor: NSColor.headerTextColor,
-        ]))
+        result.append(
+            NSAttributedString(
+                string: " " + column.name,
+                attributes: [
+                    .font: font,
+                    .foregroundColor: NSColor.headerTextColor,
+                ]))
         return result
     }
 
     private static func glyph(_ name: String, color: NSColor) -> NSAttributedString {
         let configuration = NSImage.SymbolConfiguration(pointSize: 9, weight: .semibold)
             .applying(.init(paletteColors: [color]))
-        guard let image = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
-            .withSymbolConfiguration(configuration) else { return NSAttributedString() }
+        guard
+            let image = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+                .withSymbolConfiguration(configuration)
+        else { return NSAttributedString() }
         let attachment = NSTextAttachment()
         attachment.image = image
         attachment.bounds = CGRect(x: 0, y: -1, width: image.size.width, height: image.size.height)

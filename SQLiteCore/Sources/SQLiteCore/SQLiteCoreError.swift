@@ -1,0 +1,77 @@
+public import Foundation
+import GRDB
+
+/// The errors SQLiteCore throws.
+///
+/// Every throwing API in SQLiteCore throws either a `SQLiteCoreError` or, when the work was
+/// cancelled, a `CancellationError`. GRDB's `DatabaseError` never escapes the package, so callers
+/// don't import GRDB to classify failures. See `docs/decisions/0003-cancellation-and-errors.md`.
+public enum SQLiteCoreError: Error, Sendable, Hashable, LocalizedError {
+    /// The file doesn't start with the SQLite header, or SQLite rejected it (`SQLITE_NOTADB`).
+    case notADatabase
+    /// The file couldn't be read before SQLite was involved.
+    case cannotRead(url: URL, underlying: String)
+    /// The table or view no longer exists.
+    case unknownTable(String)
+    /// SQLite found a damaged page (`SQLITE_CORRUPT`). Other tables, or other rows of the same
+    /// table, may still be readable.
+    case corrupt(message: String)
+    /// SQLite couldn't open a file it needs (`SQLITE_CANTOPEN`). For a WAL database this is
+    /// usually a missing `-shm` that a read-only connection isn't allowed to create.
+    case cannotOpen(message: String)
+    /// Access to a file was refused (`SQLITE_AUTH`, `SQLITE_PERM`). Inside the App Sandbox this
+    /// is usually a `-wal` or `-shm` sidecar the app wasn't granted.
+    case accessDenied(message: String)
+    /// Another connection holds a conflicting lock (`SQLITE_BUSY`, `SQLITE_LOCKED`).
+    case busy(message: String)
+    /// Any other SQLite failure, with SQLite's primary result code and message. For example
+    /// "no such module: vec0" for a virtual table whose extension isn't available, or
+    /// "no such table: main.gone" for a view that references a dropped table.
+    case sqlite(code: Int32, message: String)
+
+    public var errorDescription: String? {
+        switch self {
+        case .notADatabase:
+            "The file is not an SQLite database."
+        case .cannotRead(let url, let underlying):
+            "“\(url.lastPathComponent)” couldn’t be read. \(underlying)"
+        case .unknownTable(let name):
+            "The table “\(name)” no longer exists."
+        case .corrupt(let message):
+            "The database is damaged (\(message))."
+        case .cannotOpen(let message):
+            "SQLite couldn’t open a file the database needs (\(message))."
+        case .accessDenied(let message):
+            "Access to a file the database needs was denied (\(message))."
+        case .busy(let message):
+            "Another app is using the database (\(message))."
+        case .sqlite(_, let message):
+            "SQLite error: \(message)."
+        }
+    }
+
+    /// Translates an error raised inside SQLiteCore into the package's error model.
+    ///
+    /// `SQLITE_INTERRUPT` becomes `CancellationError`: it only happens when a caller cancelled the
+    /// task or called ``SQLiteDatabase/interrupt()``. Errors that aren't GRDB's pass through.
+    static func normalize(_ error: any Error) -> any Error {
+        guard let error = error as? DatabaseError else { return error }
+        let message = error.message ?? "result code \(error.extendedResultCode.rawValue)"
+        switch error.resultCode {
+        case .SQLITE_INTERRUPT:
+            return CancellationError()
+        case .SQLITE_NOTADB:
+            return SQLiteCoreError.notADatabase
+        case .SQLITE_CORRUPT:
+            return SQLiteCoreError.corrupt(message: message)
+        case .SQLITE_CANTOPEN:
+            return SQLiteCoreError.cannotOpen(message: message)
+        case .SQLITE_AUTH, .SQLITE_PERM:
+            return SQLiteCoreError.accessDenied(message: message)
+        case .SQLITE_BUSY, .SQLITE_LOCKED:
+            return SQLiteCoreError.busy(message: message)
+        default:
+            return SQLiteCoreError.sqlite(code: error.resultCode.rawValue, message: message)
+        }
+    }
+}
