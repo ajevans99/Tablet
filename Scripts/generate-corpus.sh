@@ -38,10 +38,14 @@ SQLITE=${SQLITE3:-sqlite3}
 mkdir -p "$OUT"
 cd "$OUT"
 
-# Creates database $1 from the SQL on stdin, removing any previous copy and its sidecars.
+# Creates database $1 from the SQL on stdin, removing any previous copy and its sidecars. On
+# failure, shows everything sqlite3 printed, since some builds report errors on stdout.
 create() {
     rm -f "$1" "$1-wal" "$1-shm" "$1-journal"
-    "$SQLITE" -bail "$1" >/dev/null
+    if ! output=$("$SQLITE" -bail "$1" 2>&1); then
+        printf 'generate-corpus.sh: sqlite3 failed creating %s:\n%s\n' "$1" "$output" >&2
+        exit 1
+    fi
 }
 
 # Whether sqlite3 has virtual-table module $1; if not, records it in SKIPPED-MODULES.
@@ -146,6 +150,8 @@ SQL
     fi
     cat <<'SQL'
 -- A table made by an extension Tablet can't load (sqlite-vec), as found in real databases.
+-- Some sqlite3 builds turn on defensive mode, which forbids writing the schema.
+.dbconfig defensive off
 PRAGMA writable_schema = ON;
 INSERT INTO sqlite_schema (type, name, tbl_name, rootpage, sql) VALUES
     ('table', 'embeddings', 'embeddings', 0, 'CREATE VIRTUAL TABLE embeddings USING vec0(embedding float[4])');
