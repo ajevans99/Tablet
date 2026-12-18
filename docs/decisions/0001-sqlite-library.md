@@ -9,7 +9,10 @@ doesn't bundle its own SQLite build and doesn't load SQLite extensions.
 
 ## What the system library provides
 
-Measured on macOS 27.3 (26C5047e) with `PRAGMA compile_options` and the 27.3 SDK:
+Measured on macOS 27.3 (26C5047e) with `PRAGMA compile_options` and the 27.3 SDK, and on
+macOS 27.0.1 (26A434, the GitHub-hosted CI image) from `SQLiteLibraryTests`, which prints the
+linked library's version, compile options and modules on every CI run. Both report the same
+build:
 
 - **SQLite 3.54.0** (`2026-04-09 … aapl`). The Xcode 27.0, 27.1 and 27.3 SDK headers all declare
   3.54.0.
@@ -20,6 +23,12 @@ Measured on macOS 27.3 (26C5047e) with `PRAGMA compile_options` and the 27.3 SDK
   generated columns and views that use JSON can be browsed.
 - **No loadable extensions:** the library is built with `SQLITE_OMIT_LOAD_EXTENSION`, and
   `sqlite3_enable_load_extension` isn't even available to Swift from the macOS SDK.
+- **This is measured, not guaranteed.** The library is whatever the user's macOS ships, so its
+  version and modules (FTS5 and R\*Tree included) can differ between OS versions. The
+  `sqlite3` *command-line tool* already does: on macOS 27.0.1 it is 3.53.4 with no FTS5, no
+  R\*Tree and no `PRAGMA compile_options` output, and it only wrote `sqlite_schema` after
+  `.dbconfig defensive off`, while the library beside
+  it is the full 3.54.0 build. Don't infer the library from the tool.
 - Limits worth knowing: `MAX_COLUMN=2000`, `MAX_ATTACHED=10`. `ENABLE_UNKNOWN_SQL_FUNCTION`
   lets a view that calls an app-defined function be prepared; it fails only when run.
 
@@ -55,8 +64,14 @@ Loadable extensions aren't an option worth pursuing even with a custom build:
   say which module is missing rather than treat the database as broken.
 - SQLCipher and other encrypted databases fail the header check and report
   `SQLiteCoreError.notADatabase`.
-- The SQLite version follows the user's macOS. Query plans can change between OS releases; the
-  tests that assert plans run in CI on the hosted image's macOS.
+- The SQLite version and module set follow the user's macOS. Neither the engine nor the app
+  assumes any optional module: `SQLiteCore` never creates or queries FTS5 or R\*Tree tables
+  itself, and a table whose module is missing fails on its own with `no such module`, like
+  `vec0` above. Features that would use FTS5 for Tablet's own purposes (for example search)
+  must check `pragma_module_list` first and degrade without it. Query plans can also change
+  between OS releases; the tests that assert plans run in CI on the hosted image's macOS.
+- The test corpus is built with the `sqlite3` tool, so on a Mac whose tool lacks FTS5 or
+  R\*Tree (CI today) those fixtures are left out and their tests are skipped.
 
 ## Revisit when
 
