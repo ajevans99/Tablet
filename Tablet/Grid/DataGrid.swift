@@ -156,8 +156,11 @@ struct DataGrid: NSViewRepresentable {
 
         /// Sizes the pinned row numbers to the row-number column and the table's height.
         private func layoutGutter() {
-            guard let tableView, let gutter = tableView.gutter, let rowNumbers = tableView.tableColumns.first else { return }
-            var frame = NSRect(x: 0, y: gutter.frame.minY, width: rowNumbers.width, height: tableView.frame.height)
+            guard let tableView, let gutter = tableView.gutter, tableView.numberOfColumns > 0 else { return }
+            // The column's rect, not its width: the full-width style pads the first column by 6 pt,
+            // and the gutter has to cover that too so its edge meets the column's grid line.
+            let width = tableView.rect(ofColumn: 0).maxX
+            var frame = NSRect(x: 0, y: gutter.frame.minY, width: width, height: tableView.frame.height)
             // Floating subviews live in a container whose bounds follow the clip view's but whose
             // frame starts below the header and toolbar, so document coordinates come out shifted
             // by that inset. Measure the shift instead of assuming it.

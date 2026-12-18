@@ -336,7 +336,7 @@ final class GridScrollView: NSScrollView {
 
     func layoutGutterHeader() {
         guard let tableView = documentView as? NSTableView, let headerClip = tableView.headerView?.superview,
-            headerClip.superview === self, let column = tableView.tableColumns.first
+            headerClip.superview === self, tableView.numberOfColumns > 0
         else {
             gutterHeader.isHidden = true
             return
@@ -348,7 +348,9 @@ final class GridScrollView: NSScrollView {
         }
         gutterHeader.tableView = tableView
         gutterHeader.isHidden = false
-        let frame = NSRect(x: headerClip.frame.minX, y: headerClip.frame.minY, width: column.width, height: headerClip.frame.height)
+        // The column's rect, not its width: the full-width style pads the first column.
+        let width = tableView.rect(ofColumn: 0).maxX
+        let frame = NSRect(x: headerClip.frame.minX, y: headerClip.frame.minY, width: width, height: headerClip.frame.height)
         if gutterHeader.frame != frame { gutterHeader.frame = frame }
     }
 }
