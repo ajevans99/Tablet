@@ -18,7 +18,7 @@
 # | strict.sqlite             | STRICT tables, including STRICT + WITHOUT ROWID and an ANY column |
 # | without-rowid.sqlite      | WITHOUT ROWID keys with a NOCASE collation and a DESC key column |
 # | views.sqlite              | Views: filtered, duplicate column names, and one referencing a dropped table |
-# | virtual-tables.sqlite     | FTS5, R*Tree, and a vec0 table whose module isn't available |
+# | virtual-tables.sqlite     | FTS5, R*Tree (each only if sqlite3 has it), and a vec0 table whose module isn't available |
 # | generated-columns.sqlite  | VIRTUAL and STORED generated columns, one indexed |
 # | foreign-keys.sqlite       | Composite, self-referencing, implicit-key and deferred foreign keys, plus an orphan row |
 # | text-and-blobs.sqlite     | Invalid UTF-8, embedded NUL, empty TEXT vs empty BLOB vs NULL, BLOBs at the inline limit |
@@ -27,6 +27,10 @@
 # | empty.sqlite              | A valid database with no tables |
 # | zero-bytes.sqlite         | A zero-length file |
 # | corrupt.sqlite            | An intact table next to one with a leaf page overwritten by garbage |
+#
+# The sqlite3 tool's build varies with macOS (macOS 27.0's has no FTS5). Fixtures that need a
+# module the tool lacks are left out, with a notice on stderr, and the module is listed in
+# SKIPPED-MODULES so the tests that need it are skipped rather than failed.
 set -eu
 
 OUT=${1:-"$(dirname "$0")/../Corpus"}
@@ -39,6 +43,17 @@ create() {
     rm -f "$1" "$1-wal" "$1-shm" "$1-journal"
     "$SQLITE" -bail "$1" >/dev/null
 }
+
+# Whether sqlite3 has virtual-table module $1; if not, records it in SKIPPED-MODULES.
+has_module() {
+    if echo "CREATE VIRTUAL TABLE temp.probe USING $1($2);" | "$SQLITE" -bail :memory: >/dev/null 2>&1; then
+        return 0
+    fi
+    echo "generate-corpus.sh: $("$SQLITE" --version | cut -d' ' -f1) has no $1 module; leaving it out of virtual-tables.sqlite" >&2
+    echo "$1" >>SKIPPED-MODULES
+    return 1
+}
+rm -f SKIPPED-MODULES
 
 # WAL mode. 100 rows are checkpointed into the main file; 50 more rows and the `late` table
 # exist only in the -wal file. Readers that ignore the log (immutable=1) see neither.
@@ -113,20 +128,30 @@ CREATE VIEW broken AS SELECT x FROM gone;
 DROP TABLE gone;
 SQL
 
-create virtual-tables.sqlite <<'SQL'
+{
+    if has_module fts5 x; then
+        cat <<'SQL'
 CREATE VIRTUAL TABLE docs USING fts5(title, body);
 WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < 20)
 INSERT INTO docs SELECT 'Document ' || x, 'Body text number ' || x || ' about ' ||
     CASE x % 3 WHEN 0 THEN 'tables' WHEN 1 THEN 'views' ELSE 'indexes' END FROM c;
+SQL
+    fi
+    if has_module rtree id,a,b; then
+        cat <<'SQL'
 CREATE VIRTUAL TABLE places USING rtree(id, min_x, max_x, min_y, max_y);
 WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < 10)
 INSERT INTO places SELECT x, x, x + 1, x * 2, x * 2 + 1 FROM c;
+SQL
+    fi
+    cat <<'SQL'
 -- A table made by an extension Tablet can't load (sqlite-vec), as found in real databases.
 PRAGMA writable_schema = ON;
 INSERT INTO sqlite_schema (type, name, tbl_name, rootpage, sql) VALUES
     ('table', 'embeddings', 'embeddings', 0, 'CREATE VIRTUAL TABLE embeddings USING vec0(embedding float[4])');
 PRAGMA writable_schema = OFF;
 SQL
+} | create virtual-tables.sqlite
 
 create generated-columns.sqlite <<'SQL'
 CREATE TABLE people (

@@ -155,30 +155,46 @@ import Testing
         #expect(error == .sqlite(code: 1, message: "no such table: main.gone"))
     }
 
-    @Test func virtualTablesHideHiddenColumnsAndMissingModulesStayIsolated() async throws {
+    @Test(.enabled(if: Corpus.includes(module: "fts5"), "the sqlite3 tool that generated the corpus has no FTS5"))
+    func fts5TablesHideHiddenColumnsAndShadowTables() async throws {
         let database = try Corpus.open("virtual-tables.sqlite")
         let schema = try await database.schema()
-        #expect(schema.tables.map(\.name) == ["docs", "embeddings", "places"])
-        #expect(schema.tables.allSatisfy { $0.kind == .virtual })
-        let shadowTables = schema.system.filter { $0.kind == .shadow }.map(\.name)
-        #expect(
-            shadowTables.sorted() == [
-                "docs_config", "docs_content", "docs_data", "docs_docsize", "docs_idx",
-                "places_node", "places_parent", "places_rowid",
-            ])
+        let summary = try #require(schema.tables.first { $0.name == "docs" })
+        #expect(summary.kind == .virtual)
+        let shadowTables = schema.system.filter { $0.kind == .shadow && $0.name.hasPrefix("docs_") }.map(\.name)
+        #expect(shadowTables.sorted() == ["docs_config", "docs_content", "docs_data", "docs_docsize", "docs_idx"])
 
-        let docs = try await database.table("docs")
+        let docs = try await database.describe(summary)
         #expect(docs.columns.filter { $0.hidden == 1 }.map(\.name) == ["docs", "rank"])
         let query = BrowseQuery(docs)
         #expect(query.columns == ["title", "body"])
         #expect(try await database.browseAll(query, pageSize: 6).count == 20)
+    }
+
+    @Test(.enabled(if: Corpus.includes(module: "rtree"), "the sqlite3 tool that generated the corpus has no R*Tree"))
+    func rtreeTablesBrowseAndHideShadowTables() async throws {
+        let database = try Corpus.open("virtual-tables.sqlite")
+        let schema = try await database.schema()
+        #expect(schema.tables.first { $0.name == "places" }?.kind == .virtual)
+        let shadowTables = schema.system.filter { $0.kind == .shadow && $0.name.hasPrefix("places_") }.map(\.name)
+        #expect(shadowTables.sorted() == ["places_node", "places_parent", "places_rowid"])
+        #expect(try await database.exactRowCount(TableRef(name: "places")) == 10)
+        let places = try await database.table("places")
+        #expect(try await database.browseAll(BrowseQuery(places), pageSize: 4).count == 10)
+    }
+
+    @Test func tablesWithAMissingModuleFailAlone() async throws {
+        let database = try Corpus.open("virtual-tables.sqlite")
+        let schema = try await database.schema()
+        let embeddings = try #require(schema.tables.first { $0.name == "embeddings" })
+        #expect(embeddings.kind == .virtual)
 
         // The sqlite-vec table can't be described without its extension, which Tablet can't load
         // (see docs/decisions/0001-sqlite-library.md). Nothing else on the connection is affected.
-        let embeddings = try #require(schema.tables.first { $0.name == "embeddings" })
         let error = await #expect(throws: SQLiteCoreError.self) { try await database.describe(embeddings) }
         #expect(error == .sqlite(code: 1, message: "no such module: vec0"))
-        #expect(try await database.exactRowCount(TableRef(name: "places")) == 10)
+        #expect(try await database.schema().tables.contains { $0.name == "embeddings" })
+        #expect(try await database.info().pageSize > 0)
     }
 
     @Test func generatedColumnsAreBrowsedAndSortable() async throws {

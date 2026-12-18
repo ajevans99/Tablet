@@ -42,6 +42,15 @@ enum Corpus {
         get throws { try generated.get() }
     }
 
+    /// Whether the corpus has the fixtures that need virtual-table module `module`. The generator
+    /// leaves them out when its sqlite3 tool lacks the module, and lists it in `SKIPPED-MODULES`.
+    /// Returns true when generation failed, so the test runs and reports that failure.
+    static func includes(module: String) -> Bool {
+        guard let directory = try? directory else { return true }
+        let skipped = (try? String(contentsOf: directory.appending(path: "SKIPPED-MODULES"), encoding: .utf8)) ?? ""
+        return !skipped.split(separator: "\n").contains { $0 == module }
+    }
+
     static func url(_ name: String) throws -> URL {
         try directory.appending(path: name)
     }
