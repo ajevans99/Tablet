@@ -427,8 +427,24 @@ struct DataGrid: NSViewRepresentable {
             let visible = tableView.rows(in: tableView.visibleRect)
             let visibleRange = visible.location..<visible.location + visible.length
             let update = rows.clamped(to: visibleRange)
-            // Reconfigure the views already on screen instead of reloading rows: no view churn.
-            for row in update {
+            reconfigure(rows: update)
+            if rows.lowerBound == 0, !didAutosize {
+                autosizeColumns()
+            }
+            tableView.gutter?.setNeedsDisplay(rows: update)
+            selectPending()
+        }
+
+        func gridModel(_ model: GridModel, didChangeCellsIn rows: Range<Int>) {
+            guard let tableView, model === self.model else { return }
+            let visible = tableView.rows(in: tableView.visibleRect)
+            reconfigure(rows: rows.clamped(to: visible.location..<visible.location + visible.length))
+        }
+
+        /// Configures the views already on screen again instead of reloading rows: no view churn.
+        private func reconfigure(rows: Range<Int>) {
+            guard let tableView, let model else { return }
+            for row in rows {
                 for column in 0..<tableView.numberOfColumns {
                     guard let view = tableView.view(atColumn: column, row: row, makeIfNecessary: false) else { continue }
                     let tableColumn = tableView.tableColumns[column]
@@ -439,11 +455,6 @@ struct DataGrid: NSViewRepresentable {
                     }
                 }
             }
-            if rows.lowerBound == 0, !didAutosize {
-                autosizeColumns()
-            }
-            tableView.gutter?.setNeedsDisplay(rows: update)
-            selectPending()
         }
 
         /// Selects a row the session asked for (a foreign-key target, or the row Back returns to).

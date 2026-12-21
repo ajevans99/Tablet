@@ -18,7 +18,8 @@ in the App Sandbox. It's built with SwiftUI's 2027 document API, `NSTableView`, 
   above them to go back to the table's natural order.
 - **Sort** by clicking a column header. Sorting a million-row table by a column without an index
   takes about half a second in the background; the status bar says "not indexed" until then, and
-  rows are browsable meanwhile.
+  rows are browsable meanwhile. Until the first sorted rows arrive, the rows you were looking at
+  stay on screen, dimmed, rather than leaving the grid blank; the same goes for a filter.
 - **Filter** with the search field in the toolbar (⌘F). Type a value to find rows where any
   column contains it, or a condition on a column: `amount > 100`, `name contains smith`,
   `note is null`, `"Order Date" >= 2024-01-01`. Press Return to keep a filter as a token and add

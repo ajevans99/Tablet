@@ -14,6 +14,9 @@ protocol GridModelView: AnyObject {
     func gridModelDidChangeFocus(_ model: GridModel)
     /// The session asked for a row to be selected (``GridModel/requestSelection(row:column:)``).
     func gridModelDidRequestSelection(_ model: GridModel)
+    /// Cells in `rows` changed without a page load (rows kept from the previous sort or filter
+    /// were dimmed or dropped): configure the views on screen again.
+    func gridModel(_ model: GridModel, didChangeCellsIn rows: Range<Int>)
 }
 
 /// What the grid asks its window to do.
@@ -27,12 +30,16 @@ struct GridActions {
 /// Paged, cached rows of one table for the grid.
 ///
 /// The table view asks for cells synchronously; anything not cached comes back as `.loading`
-/// and the page is fetched in the background, formatted off the main thread, then reloaded
+/// (or, just after a re-sort or re-filter, as a row kept from before, `.stale`) and the page is
+/// fetched in the background, formatted off the main thread, then reloaded
 /// in place. Only pages near the viewport are kept.
 @Observable
 final class GridModel {
     enum CellState {
         case loaded(CellContent)
+        /// A row the grid showed before a re-sort or re-filter, kept on screen until the new
+        /// order's first page arrives. Dimmed once the wait is long enough to notice.
+        case stale(CellContent, dimmed: Bool)
         case loading
         /// The row lies past the end of the table (the row count was an overestimate).
         case missing
@@ -81,7 +88,7 @@ final class GridModel {
     private(set) var selectedRows = IndexSet()
     private(set) var focus: Focus?
 
-    var displayRowCount: Int { rowCount.value ?? pageSize }
+    var displayRowCount: Int { rowCount.value ?? (staleRows.isEmpty ? pageSize : staleRows.count) }
     var sort: SortSpec? { spec.sort.first }
     /// Whether a sort or filter is still being worked out in the background.
     var isApplyingQuery: Bool {
@@ -111,6 +118,16 @@ final class GridModel {
     @ObservationIgnored private var orderToken = 0
     @ObservationIgnored private let maxCachedPages = 96
     @ObservationIgnored private var centerPage = 0
+    /// The rows last reported visible by ``prefetch(rows:)``.
+    @ObservationIgnored private var visibleRows = 0..<0
+    /// The rows that were on screen before the last re-sort or re-filter, from row 0, shown in
+    /// place of the new order's first page until it loads. At most one page.
+    @ObservationIgnored private var staleRows: [[CellContent]] = []
+    @ObservationIgnored private var staleRowsDimmed = false
+    @ObservationIgnored private var staleDimTask: Task<Void, Never>?
+    /// A sort on an index usually has its first page within a frame; dimming the old rows for
+    /// that long would only flicker.
+    private static let staleDimDelay = Duration.milliseconds(150)
 
     // Measurements for the performance harness.
     @ObservationIgnored private(set) var pageLatencies: [Duration] = []
@@ -183,6 +200,9 @@ final class GridModel {
         guard let page = pages[index] else {
             loadingCellsServed += 1
             load(page: index)
+            if row < staleRows.count, column < staleRows[row].count {
+                return .stale(staleRows[row][column], dimmed: staleRowsDimmed)
+            }
             return .loading
         }
         let offset = row % pageSize
@@ -302,6 +322,7 @@ final class GridModel {
         let first = rows.lowerBound / pageSize
         let last = max(first, (rows.upperBound - 1) / pageSize)
         centerPage = (first + last) / 2
+        visibleRows = rows
         let lastPage = max(0, (displayRowCount - 1) / pageSize)
         // Until the background scan has the order, a page sorted without an index is a full
         // scan; don't run extra ones for pages nobody is looking at.
@@ -339,6 +360,7 @@ final class GridModel {
                 self.requestedAt[index] = nil
                 if !(error is CancellationError) {
                     self.loadError = error.localizedDescription
+                    if index == 0 { self.dropStaleRows() }
                 }
             }
         }
@@ -360,12 +382,18 @@ final class GridModel {
         lastFetch = FetchStat(page: index, milliseconds: Telemetry.milliseconds(loaded.elapsed), strategy: loaded.strategy)
         evictDistantPages()
 
+        let previousDisplayCount = displayRowCount
+        // The new order's first page replaces the rows kept from the old one.
+        let staleCount = index == 0 ? staleRows.count : 0
+        if staleCount > 0 { clearStaleRows() }
         if loaded.rowCount != rowCount {
             rowCount = loaded.rowCount
             view?.gridModelDidChangeRowCount(self)
             if rowCount.isExact { noteTableRowCount(rowCount) }
+        } else if displayRowCount != previousDisplayCount {
+            view?.gridModelDidChangeRowCount(self)
         }
-        let rows = index * pageSize..<index * pageSize + max(contents.count, 1)
+        let rows = index * pageSize..<index * pageSize + max(contents.count, staleCount, 1)
         refreshFocusLocator(loaded: rows)
         view?.gridModel(self, didLoadRows: rows)
     }
@@ -408,6 +436,7 @@ final class GridModel {
             loadError = error.localizedDescription
             return
         }
+        keepVisibleRowsAsStale()
         spec = newSpec
         orderToken += 1
         stop()
@@ -429,6 +458,50 @@ final class GridModel {
         }
         view?.gridModelDidChangeQuery(self)
         startAnchorScan()
+    }
+
+    /// Keeps the rows on screen to show, from row 0, until the new order's first page loads, so
+    /// a re-sort or re-filter doesn't blank the grid. If none of them are loaded (a second change
+    /// before the first one's rows arrived), the rows kept last time stay. A grid that hasn't
+    /// been on screen yet (one arriving with a jump's or a restored window's spec) keeps nothing:
+    /// its first page isn't anything the user saw.
+    private func keepVisibleRowsAsStale() {
+        guard !visibleRows.isEmpty else { return }
+        var rows: [[CellContent]] = []
+        var row = visibleRows.lowerBound
+        while rows.count < pageSize, let page = pages[row / pageSize], row % pageSize < page.rows.count {
+            rows.append(page.rows[row % pageSize])
+            row += 1
+        }
+        if !rows.isEmpty {
+            clearStaleRows()
+            staleRows = rows
+        }
+        // Typing a filter applies a spec per keystroke; keep the first timer so the rows still dim.
+        guard !staleRows.isEmpty, !staleRowsDimmed, staleDimTask == nil else { return }
+        staleDimTask = Task { [weak self] in
+            try? await Task.sleep(for: Self.staleDimDelay)
+            guard let self, !Task.isCancelled, !self.staleRows.isEmpty else { return }
+            self.staleRowsDimmed = true
+            self.view?.gridModel(self, didChangeCellsIn: 0..<self.staleRows.count)
+        }
+    }
+
+    private func clearStaleRows() {
+        staleRows = []
+        staleRowsDimmed = false
+        staleDimTask?.cancel()
+        staleDimTask = nil
+    }
+
+    /// Drops the kept rows when the new order's first page can't load, so they don't pretend
+    /// to be its result.
+    private func dropStaleRows() {
+        guard !staleRows.isEmpty else { return }
+        let count = staleRows.count
+        clearStaleRows()
+        view?.gridModelDidChangeRowCount(self)
+        view?.gridModel(self, didChangeCellsIn: 0..<count)
     }
 
     /// Whether sorting by `column` can use an index. Without one, every page is a full scan
