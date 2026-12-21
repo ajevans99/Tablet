@@ -26,7 +26,10 @@ final class ScrollBenchmark: NSObject {
     private var frameIntervals: [Double] = []
     private var hitchMilliseconds: Double = 0
     private var hitchCount = 0
-    private var hitchOffsets: [Double] = []
+    /// When the first hitches happened, in whole milliseconds from the start. Capped, because the
+    /// unified log cuts a message at about 1 KB and the harness can't parse a cut report.
+    private var hitchOffsets: [Int] = []
+    private static let maxReportedHitchOffsets = 16
     private var expectedInterval: Double = 1.0 / 120
     private var loadingAtStart = 0
     private var pagesAtStart = 0
@@ -77,7 +80,9 @@ final class ScrollBenchmark: NSObject {
             if delta > expectedInterval * 1.5 {
                 hitchCount += 1
                 hitchMilliseconds += (delta - expectedInterval) * 1_000
-                hitchOffsets.append((now - (startTime ?? now)).rounded(toPlaces: 3))
+                if hitchOffsets.count < Self.maxReportedHitchOffsets {
+                    hitchOffsets.append(Int(((now - (startTime ?? now)) * 1_000).rounded()))
+                }
             }
             // Distance follows wall-clock time, so a late frame jumps further, like a real fling.
             let clip = scrollView.contentView
@@ -132,7 +137,7 @@ final class ScrollBenchmark: NSObject {
                 "frames": frameIntervals.count,
                 "refreshHz": (1 / expectedInterval).rounded(toPlaces: 1),
                 "hitches": hitchCount,
-                "hitchOffsetsS": hitchOffsets,
+                "hitchOffsetsMs": hitchOffsets,
                 "hitchTimeRatioMsPerS": (hitchMilliseconds / elapsed).rounded(toPlaces: 2),
                 "frameP50Ms": percentile(0.5).rounded(toPlaces: 2),
                 "frameP99Ms": percentile(0.99).rounded(toPlaces: 2),
