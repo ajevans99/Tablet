@@ -82,10 +82,23 @@ final class ValueCellView: NSTableCellView {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
         let selected = backgroundStyle == .emphasized
         if isFocusedCell {
-            let ring = NSBezierPath(roundedRect: bounds.insetBy(dx: 1.5, dy: 1.5), xRadius: 4, yRadius: 4)
-            ring.lineWidth = 2
-            (selected ? NSColor.alternateSelectedControlTextColor.withAlphaComponent(0.85) : NSColor.controlAccentColor).setStroke()
-            ring.stroke()
+            if selected {
+                // A tint, not an outline: a white ring around a checkmark read as a control.
+                let tint = NSBezierPath(roundedRect: bounds.insetBy(dx: 2, dy: 2), xRadius: 4, yRadius: 4)
+                let increasedContrast = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
+                NSColor.white.withAlphaComponent(increasedContrast ? 0.3 : 0.2).setFill()
+                tint.fill()
+                if increasedContrast {
+                    tint.lineWidth = 1
+                    NSColor.alternateSelectedControlTextColor.withAlphaComponent(0.7).setStroke()
+                    tint.stroke()
+                }
+            } else {
+                let ring = NSBezierPath(roundedRect: bounds.insetBy(dx: 1.5, dy: 1.5), xRadius: 4, yRadius: 4)
+                ring.lineWidth = 2
+                NSColor.controlAccentColor.setStroke()
+                ring.stroke()
+            }
         }
 
         switch state {
