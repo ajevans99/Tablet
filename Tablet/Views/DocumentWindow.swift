@@ -33,7 +33,10 @@ struct DocumentWindow: View {
                 TabOpener.shared.windowDidAppear(window, showing: document.configuration.fileURL)
             }
         }
-        .onAppear { TabOpener.shared.openDocument = openDocument }
+        .onAppear {
+            TabOpener.shared.openDocument = openDocument
+            DocumentMenuCleanup.install()
+        }
     }
 }
 

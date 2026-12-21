@@ -46,6 +46,8 @@ in the App Sandbox. It's built with SwiftUI's 2027 document API, `NSTableView`, 
 - **Tabs**: File ▸ Open in New Tab… (⌘T) or the + in the tab bar opens databases as tabs of the
   current window; Window ▸ Merge All Windows gathers them. Windows come back after a relaunch as
   they were left: the table, its sort and filter, the focused cell, and the sidebar and inspector.
+  The File menu leaves out the document commands that don't apply to a read-only viewer (New, Save,
+  Duplicate, Rename, Move To, Revert To); Share is still there.
 - **Jump To** (⌘K) finds any table, view or column by a few of its letters. Type `orders.tot` to
   narrow columns to a table; choosing a column selects a row and focuses that column.
 - **Foreign keys**: ⌘-click a foreign-key cell, or use Open in the inspector, to show the row it
