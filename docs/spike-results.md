@@ -224,10 +224,24 @@ Increase Contrast, and the glass chrome relies on the system for Reduce Transpar
 the three settings was turned on and looked at. The only unlabeled elements left are the scroll
 bars' arrow buttons, which AppKit provides.
 
+*Phase 2 polish:* an accessibility client that reads the whole grid makes Tablet hang on very
+large tables. On the 30M-row `readings` table, a deep walk of the tree (as an automation tool
+did) left the main thread at 100% CPU in `_XCopyAttributeValue` → `cfArraySerialize`, because
+`NSTableView` hands over every row in its `AXRows` attribute. Untested with VoiceOver itself,
+which may only ask for visible rows. A likely fix is to report only the visible rows (and a row
+count) from the grid's accessibility rows; not done yet.
+
 ## Risks and recommended changes to the plan
 
 1. **120 Hz is untested.** All hitch numbers are at 60 Hz, and ProMotion halves the frame budget
    to 8.3 ms. Re-run `bench.swift scroll` on a ProMotion display before calling budget 2 done.
+   *Phase 2 polish: measured on the built-in 120 Hz display (the only one connected), quiet
+   harness, 1-min load about 4. `Perf/check.sh` at the polish branch's head: 3.13 ms/s median at
+   6,000 pt/s (pass) and 5.21 ms/s at 20,000 pt/s (fail, by a fraction of a frame). The Phase 2
+   head (7429cc3) measured 3.12 and 7.84 ms/s in interleaved runs, so this is the 120 Hz budget,
+   not a regression: at 120 Hz one late frame per 8 s run is 1.04 ms/s, and runs vary by 1–2 ms/s.
+   Still to do: find what the remaining 120 Hz hitches at 20,000 pt/s are (a Time Profiler or
+   Animation Hitches trace), and decide whether budget 2 should be stated per refresh rate.*
 2. **Sorting by an unindexed column costs one full scan per page:** 107 ms per page on 1M rows,
    so roughly 3 s per page on 30M, against 0.1 ms indexed. The status bar warns about it today.
    Next step: build a sorted rowid snapshot in the background, or cap sorting on large unindexed
