@@ -36,6 +36,10 @@ final class ScrollBenchmark: NSObject {
     private var startOffset: CGFloat = 0
     private var direction: CGFloat = 1
     private var signpostState: OSSignpostIntervalState?
+    /// Frames the window wasn't visible for. The harness rejects runs with any: an occluded
+    /// window's timings say nothing about scrolling.
+    private var occludedFrames = 0
+    private var wasActive = false
 
     init(scrollView: NSScrollView, model: GridModel, seconds: Double, speed: Double, jumpInterval: Double? = nil) {
         self.scrollView = scrollView
@@ -57,6 +61,7 @@ final class ScrollBenchmark: NSObject {
         loadingAtStart = model.loadingCellsServed
         pagesAtStart = model.pageLatencies.count
         startOffset = scrollView.contentView.bounds.origin.y
+        wasActive = NSApp.isActive
         signpostState = Telemetry.signposter.beginInterval("ScrollBenchmark")
         let link = scrollView.displayLink(target: self, selector: #selector(step(_:)))
         link.add(to: .main, forMode: .common)
@@ -73,6 +78,7 @@ final class ScrollBenchmark: NSObject {
         let now = link.timestamp
         let duration = link.targetTimestamp - link.timestamp
         if duration > 0 { expectedInterval = duration }
+        if scrollView.window?.occlusionState.contains(.visible) != true { occludedFrames += 1 }
 
         if let last = lastTimestamp {
             let delta = now - last
@@ -137,6 +143,10 @@ final class ScrollBenchmark: NSObject {
                 "rowsScrolledApprox": rowsScrolled,
                 "frames": frameIntervals.count,
                 "refreshHz": (1 / expectedInterval).rounded(toPlaces: 1),
+                "screenHz": scrollView?.window?.screen?.maximumFramesPerSecond ?? 0,
+                "occludedFrames": occludedFrames,
+                "quiet": LaunchOptions.isQuiet,
+                "active": wasActive,
                 "hitches": hitchCount,
                 "hitchOffsetsMs": hitchOffsets,
                 "hitchTimeRatioMsPerS": (hitchMilliseconds / elapsed).rounded(toPlaces: 2),

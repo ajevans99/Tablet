@@ -136,12 +136,17 @@ million-row table. Measured as:
   `events` table at 6,000 and 20,000 points/s for 8 s each. The median of 3 runs must stay
   under 5 ms per second of scrolling; single runs are noisy, so one bad run doesn't fail.
 
-Run the check on an idle Mac before merging changes to opening, paging, cell formatting or the
-grid. It isn't part of CI: it needs a display, an idle machine and a 10 GB fixture.
+Run the check before merging changes to opening, paging, cell formatting or the grid. It isn't
+part of CI: it needs a display and a 10 GB fixture. The app launches quietly: no Dock icon, no
+focus, and a nearly transparent window that ignores the mouse, so you can keep working. The
+window stays on screen because macOS stops rendering windows it can't see; a scroll run whose
+window was covered, or whose frames came slower than the screen's refresh rate, is rejected.
+Your own work still adds noise, so rerun on an idle Mac if a result is borderline.
 
 ```sh
-Perf/check.sh            # builds Release, generates fixtures once, runs both budgets
-Perf/check.sh --quick    # skips the 10 GB fixture: opens million.sqlite instead
+Perf/check.sh               # builds Release, generates fixtures once, runs both budgets
+Perf/check.sh --quick       # skips the 10 GB fixture: opens million.sqlite instead
+Perf/check.sh --foreground  # shows the app's windows normally (combines with --quick)
 APP=/path/to/Tablet.app Perf/check.sh   # check an existing build
 ```
 
@@ -166,7 +171,8 @@ log show --last 5m --predicate 'subsystem == "io.github.ajevans99.Tablet"' --sty
 ```
 
 Sorted and filtered scrolling: add `--sort "note desc"` or `--filter "amount > 10"` to
-`bench.swift scroll`.
+`bench.swift scroll`. Both `bench.swift` commands also take `--foreground` to show the window
+normally.
 
 **Comparing two builds.** One 8 s run is too short to compare builds: a single dropped frame
 is 2.08 ms/s, so two or three chance drops fail the gate, and the same build ranged from 0 to

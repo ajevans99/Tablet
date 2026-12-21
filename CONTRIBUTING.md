@@ -66,7 +66,8 @@ Or open `Tablet.xcodeproj` in Xcode and run the **Tablet** scheme.
 
 Changes to opening, paging, formatting cells or the grid must keep both budgets: open a 10 GB
 database in under a second, and no scroll hitches on a million rows. CI doesn't check them,
-because they need a display. On an idle Mac, run:
+because they need a display. The check runs the app quietly in the background, so you can keep
+using your Mac, though an idle Mac gives steadier numbers. Run:
 
 ```sh
 Perf/check.sh           # about 2 minutes plus a one-time ~10 GB fixture

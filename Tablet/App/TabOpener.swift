@@ -61,6 +61,10 @@ import SwiftUI
 
 /// Handles actions that need an object at the end of the responder chain.
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        QuietMode.applicationWillFinishLaunching()
+    }
+
     /// Implementing this shows the + button in window tab bars.
     @objc func newWindowForTab(_ sender: Any?) {
         TabOpener.shared.chooseDatabases(tabbingWith: NSApp.keyWindow)
@@ -87,6 +91,7 @@ struct WindowReader: NSViewRepresentable {
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             guard let window else { return }
+            QuietMode.prepare(window)
             // After SwiftUI finishes setting the window up.
             DispatchQueue.main.async { [weak self] in self?.onWindow?(window) }
         }

@@ -8,26 +8,31 @@
 #      million.sqlite. The median tolerates one run with an isolated dropped frame from system
 #      noise; a real regression (the spike's first grid measured 26.5 ms/s) fails every run.
 #
-#   Perf/check.sh            # build Release, generate missing fixtures, run both checks
-#   Perf/check.sh --quick    # open million.sqlite (431 MB) instead of the 10 GB file
+#   Perf/check.sh               # build Release, generate missing fixtures, run both checks
+#   Perf/check.sh --quick       # open million.sqlite (431 MB) instead of the 10 GB file
+#   Perf/check.sh --foreground  # show the app's windows normally (combines with --quick)
 #
 # This isn't a CI step: it launches the app on a real display, and the 10 GB fixture needs a few
-# minutes and ~11 GB of disk to generate (once). Run it on an otherwise idle Mac before merging
-# changes to opening, paging or the grid. Windows will open and close on their own; don't touch
-# the mouse while it runs. Set APP=/path/to/Tablet.app to skip the build. The output is also
-# saved in Perf/Results/. Exits 1 if a budget is missed.
+# minutes and ~11 GB of disk to generate (once). Run it before merging changes to opening, paging
+# or the grid. The app launches quietly, without taking focus or showing a visible window, so you
+# can keep working, but heavy work on the Mac adds noise; rerun on an idle Mac if a result is
+# borderline. Set APP=/path/to/Tablet.app to skip the build. The output is also saved in
+# Perf/Results/. Exits 1 if a budget is missed.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 quick=no
-case "${1:-}" in
---quick) quick=yes ;;
-"") ;;
-*)
-    echo "usage: Perf/check.sh [--quick]" >&2
-    exit 2
-    ;;
-esac
+bench_flags=()
+for argument in "$@"; do
+    case "$argument" in
+    --quick) quick=yes ;;
+    --foreground) bench_flags+=(--foreground) ;;
+    *)
+        echo "usage: Perf/check.sh [--quick] [--foreground]" >&2
+        exit 2
+        ;;
+    esac
+done
 
 if [ -z "${APP:-}" ]; then
     echo "Building Release…"
@@ -55,9 +60,10 @@ revision="$(git rev-parse --short HEAD)$(git diff --quiet HEAD -- || echo '+dirt
 } | tee "$log"
 
 status=0
-swift Perf/bench.swift open "$APP" "$open_database" --runs 5 --cold | tee -a "$log" || status=1
-swift Perf/bench.swift scroll "$APP" Perf/Fixtures/million.sqlite --table events --speeds 6000,20000 --seconds 8 --repeat 3 |
+swift Perf/bench.swift open "$APP" "$open_database" --runs 5 --cold ${bench_flags[@]+"${bench_flags[@]}"} |
     tee -a "$log" || status=1
+swift Perf/bench.swift scroll "$APP" Perf/Fixtures/million.sqlite --table events --speeds 6000,20000 --seconds 8 --repeat 3 \
+    ${bench_flags[@]+"${bench_flags[@]}"} | tee -a "$log" || status=1
 
 if [ "$status" -eq 0 ]; then
     echo "All budgets met. Results: $log" | tee -a "$log"
