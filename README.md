@@ -16,6 +16,8 @@ in the App Sandbox. It's built with SwiftUI's 2027 document API, `NSTableView`, 
 
 - **Row numbers** stay pinned at the leading edge while you scroll sideways. Click the corner
   above them to go back to the table's natural order.
+- **Rows** are separated by hairlines; View ▸ Alternating Row Colors switches to stripes, and
+  View ▸ Row Density picks compact, regular or comfortable rows.
 - **Sort** by clicking a column header. Sorting a million-row table by a column without an index
   takes about half a second in the background; the status bar says "not indexed" until then, and
   rows are browsable meanwhile. Until the first sorted rows arrive, the rows you were looking at

@@ -15,8 +15,8 @@ import AppKit
 ///
 /// Instead a few layers of ``rowsPerTile`` rows each sit over the visible rows and one tile
 /// either side, recycled as the grid scrolls, and redraw only when their rows, selection,
-/// labels or appearance change. They draw what the table draws there: the row backgrounds,
-/// the selection and the numbers.
+/// labels or appearance change. They draw what the table draws there: the row backgrounds or
+/// hairlines, the selection and the numbers.
 final class RowGutterView: NSView {
     static let rowsPerTile = 32
 
@@ -181,6 +181,8 @@ final class RowGutterTile: CALayer {
         let background = resolved(tableView.backgroundColor)
         let stripes =
             tableView.usesAlternatingRowBackgroundColors ? NSColor.alternatingContentBackgroundColors.map(resolved) : []
+        let grid = resolved(tableView.gridColor)
+        let rowLines = tableView.gridStyleMask.contains(.solidHorizontalGridLineMask)
         let selection = resolved(.selectedContentBackgroundColor)
         let unemphasizedSelection = resolved(.unemphasizedSelectedContentBackgroundColor)
         let number = resolved(.tertiaryLabelColor)
@@ -199,6 +201,13 @@ final class RowGutterTile: CALayer {
             context.setFillColor(stripe)
             for row in rows where row % stripes.count == phase { context.fill(rect(row)) }
         }
+        if rowLines {
+            // The table's hairline under each row, which a selected row covers.
+            context.setFillColor(grid)
+            for row in rows.clamped(to: 0..<rowCount) {
+                context.fill(CGRect(x: 0, y: rect(row).maxY - 1, width: bounds.width, height: 1))
+            }
+        }
         for row in rows.clamped(to: 0..<rowCount) {
             let selected = tableView.isRowSelected(row)
             let emphasized = selected && (tableView.rowView(atRow: row, makeIfNecessary: false)?.isEmphasized ?? tableHasFocus)
@@ -210,7 +219,7 @@ final class RowGutterTile: CALayer {
             glyphs.draw(gutter.label(row), trailingAt: bounds.width - 6, baseline: rect(row).maxY - baseline, in: context)
         }
         // The table's vertical grid line at the column's trailing edge.
-        context.setFillColor(resolved(tableView.gridColor))
+        context.setFillColor(grid)
         context.fill(CGRect(x: bounds.width - 1, y: 0, width: 1, height: bounds.height))
     }
 }

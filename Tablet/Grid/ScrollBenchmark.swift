@@ -126,7 +126,8 @@ final class ScrollBenchmark: NSObject {
         func percentile(_ values: [Double], _ p: Double) -> Double {
             values.isEmpty ? 0 : values[min(values.count - 1, Int(Double(values.count - 1) * p))]
         }
-        let rowsScrolled = Int(speed * elapsed / ValueCellView.rowHeight)
+        let rowHeight = (scrollView?.documentView as? NSTableView)?.rowHeight ?? GridDensity.regular.rowHeight
+        let rowsScrolled = Int(speed * elapsed / rowHeight)
         Telemetry.report(
             "SCROLL",
             [

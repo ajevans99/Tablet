@@ -6,7 +6,6 @@ import CoreText
 /// little more than assigning a value.
 final class ValueCellView: NSTableCellView {
     static let identifier = NSUserInterfaceItemIdentifier("ValueCell")
-    static let rowHeight: CGFloat = 22
     private static let inset: CGFloat = 6
 
     private enum Glyphs {

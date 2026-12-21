@@ -7,17 +7,20 @@ import SwiftUI
 struct DataGrid: NSViewRepresentable {
     var model: GridModel
     var actions: GridActions
+    @AppStorage(GridAppearance.densityKey) private var density = GridDensity.regular
+    @AppStorage(GridAppearance.alternatesRowsKey) private var alternatesRows = false
+
+    private var appearance: GridAppearance {
+        GridAppearance(density: density, alternatesRows: alternatesRows)
+    }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     func makeNSView(context: Context) -> NSScrollView {
         let tableView = GridTableView()
         tableView.style = .fullWidth
-        tableView.rowHeight = ValueCellView.rowHeight
         tableView.usesAutomaticRowHeights = false
         tableView.intercellSpacing = NSSize(width: 0, height: 0)
-        tableView.usesAlternatingRowBackgroundColors = true
-        tableView.gridStyleMask = [.solidVerticalGridLineMask]
         tableView.gridColor = NSColor.separatorColor.withAlphaComponent(0.35)
         tableView.columnAutoresizingStyle = .noColumnAutoresizing
         tableView.allowsColumnReordering = true
@@ -44,12 +47,14 @@ struct DataGrid: NSViewRepresentable {
 
         context.coordinator.actions = actions
         context.coordinator.attach(tableView: tableView, scrollView: scrollView)
+        context.coordinator.apply(appearance)
         context.coordinator.setModel(model)
         return scrollView
     }
 
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
         context.coordinator.actions = actions
+        context.coordinator.apply(appearance)
         context.coordinator.setModel(model)
     }
 
@@ -69,6 +74,7 @@ struct DataGrid: NSViewRepresentable {
         /// The horizontal scroll offset the header was last drawn at.
         private var drawnHeaderOffset: CGFloat = 0
         private var benchmark: ScrollBenchmark?
+        private var appearance: GridAppearance?
         private static let rowNumberColumn = NSUserInterfaceItemIdentifier("__row")
 
         func attach(tableView: GridTableView, scrollView: NSScrollView) {
@@ -113,6 +119,31 @@ struct DataGrid: NSViewRepresentable {
             visibleRowsChanged()
             if newModel.isPageLoaded(containing: 0) { selectPending() }
             startBenchmarkIfRequested()
+        }
+
+        // MARK: Appearance
+
+        func apply(_ newAppearance: GridAppearance) {
+            guard newAppearance != appearance, let tableView else { return }
+            appearance = newAppearance
+            tableView.usesAlternatingRowBackgroundColors = newAppearance.alternatesRows
+            tableView.gridStyleMask = newAppearance.gridStyle
+            setRowHeight(newAppearance.density.rowHeight)
+            redrawGutter()
+        }
+
+        /// Changes the row height, keeping the row at the top of the view where it is.
+        private func setRowHeight(_ height: CGFloat) {
+            guard let tableView, let scrollView, tableView.rowHeight != height else { return }
+            let clipView = scrollView.contentView
+            let inset = clipView.contentInsets.top
+            let topRow = tableView.row(at: NSPoint(x: 0, y: max(clipView.bounds.minY + inset, 0)))
+            tableView.rowHeight = height
+            if topRow > 0 {
+                clipView.scroll(to: NSPoint(x: clipView.bounds.minX, y: tableView.rect(ofRow: topRow).minY - inset))
+                scrollView.reflectScrolledClipView(clipView)
+            }
+            layoutGutter()
         }
 
         // MARK: Columns
