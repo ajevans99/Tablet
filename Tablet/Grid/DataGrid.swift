@@ -75,6 +75,11 @@ struct DataGrid: NSViewRepresentable {
         private var drawnHeaderOffset: CGFloat = 0
         private var benchmark: ScrollBenchmark?
         private var appearance: GridAppearance?
+        /// Columns whose width the user set, here or in an earlier session; autosizing leaves them.
+        private var userSizedColumns = Set<Int>()
+        /// Widths dragged since the last save, by column name.
+        private var unsavedWidths: [String: CGFloat] = [:]
+        private var widthSaveTask: Task<Void, Never>?
         private static let rowNumberColumn = NSUserInterfaceItemIdentifier("__row")
 
         func attach(tableView: GridTableView, scrollView: NSScrollView) {
@@ -98,6 +103,7 @@ struct DataGrid: NSViewRepresentable {
         }
 
         func detach() {
+            saveColumnWidths()
             if let boundsObserver { NotificationCenter.default.removeObserver(boundsObserver) }
             benchmark?.cancel()
             model?.view = nil
@@ -105,6 +111,7 @@ struct DataGrid: NSViewRepresentable {
 
         func setModel(_ newModel: GridModel) {
             guard newModel !== model, let tableView else { return }
+            saveColumnWidths()
             model?.view = nil
             model = newModel
             newModel.view = self
@@ -161,14 +168,21 @@ struct DataGrid: NSViewRepresentable {
             rowNumbers.headerCell.alignment = .right
             tableView.addTableColumn(rowNumbers)
 
+            let savedWidths = ColumnWidthStore.shared.widths(database: model.databaseURL, table: model.description.ref)
+            userSizedColumns = []
             for (index, column) in model.columns.enumerated() {
                 let tableColumn = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("c\(index)"))
                 tableColumn.headerCell.attributedStringValue = ColumnHeader.title(for: column)
                 tableColumn.headerCell.alignment = column.prefersTrailingAlignment ? .right : .left
                 tableColumn.headerToolTip = ColumnHeader.toolTip(for: column, sortIsCheap: model.isSortCheap(column.name))
-                tableColumn.width = ColumnHeader.initialWidth(for: column)
                 tableColumn.minWidth = 40
                 tableColumn.maxWidth = 1_000
+                if let width = savedWidths[column.name] {
+                    tableColumn.width = min(max(width, tableColumn.minWidth), tableColumn.maxWidth)
+                    userSizedColumns.insert(index)
+                } else {
+                    tableColumn.width = ColumnHeader.initialWidth(for: column)
+                }
                 tableColumn.resizingMask = .userResizingMask
                 tableColumn.sortDescriptorPrototype = NSSortDescriptor(key: column.name, ascending: true)
                 tableView.addTableColumn(tableColumn)
@@ -225,7 +239,7 @@ struct DataGrid: NSViewRepresentable {
             // the lines the first frame draws anyway.
             let sampleRows = min(model.displayRowCount, 60)
             for tableColumn in tableView.tableColumns {
-                guard let index = columnIndex(tableColumn) else { continue }
+                guard let index = columnIndex(tableColumn), !userSizedColumns.contains(index) else { continue }
                 let column = model.columns[index]
                 var width = ColumnHeader.title(for: column).size().width + 34
                 for row in 0..<sampleRows {
@@ -235,6 +249,33 @@ struct DataGrid: NSViewRepresentable {
                 }
                 tableColumn.width = min(max(width, 56), 320)
             }
+        }
+
+        // MARK: Column widths
+
+        func tableViewColumnDidResize(_ notification: Notification) {
+            // Only drags in the header count; autosizing and restored widths change widths too.
+            guard let tableView, let model, let resizing = tableView.headerView?.resizedColumn, resizing >= 0,
+                let tableColumn = notification.userInfo?["NSTableColumn"] as? NSTableColumn,
+                tableView.tableColumns.indices.contains(resizing), tableView.tableColumns[resizing] === tableColumn,
+                let index = columnIndex(tableColumn)
+            else { return }
+            userSizedColumns.insert(index)
+            unsavedWidths[model.columns[index].name] = tableColumn.width
+            widthSaveTask?.cancel()
+            widthSaveTask = Task { [weak self] in
+                try? await Task.sleep(for: .milliseconds(500))
+                guard !Task.isCancelled else { return }
+                self?.saveColumnWidths()
+            }
+        }
+
+        private func saveColumnWidths() {
+            widthSaveTask?.cancel()
+            widthSaveTask = nil
+            guard let model, !unsavedWidths.isEmpty else { return }
+            ColumnWidthStore.shared.save(unsavedWidths, database: model.databaseURL, table: model.description.ref)
+            unsavedWidths = [:]
         }
 
         // MARK: Data source

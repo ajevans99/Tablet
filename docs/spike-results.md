@@ -250,7 +250,8 @@ bars' arrow buttons, which AppKit provides.
      cell gets its own, which made each long jump about 5 ms slower;*
    - copy and export aren't implemented (the earlier copy action would have copied truncated
      text); *Phase 2: done, see [decision 0005](decisions/0005-copy-and-export.md);*
-   - column widths aren't remembered;
+   - column widths aren't remembered; *Phase 2 polish: done. Widths set by dragging are kept per
+     table in the app's user defaults, keyed by a digest of the file path and table name;*
    - there's no cell detail popover for long text or BLOBs. *Phase 2: the inspector shows the
      focused cell in full.*
 5. **Document API is in beta.** File the swallowed-reader-error issue, and keep the

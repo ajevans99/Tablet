@@ -217,6 +217,9 @@ final class GridModel {
     /// The query whose rows the grid shows, for fetching rows and values again.
     var query: BrowseQuery { browser.query }
 
+    /// The database file, which with the table identifies remembered column widths.
+    var databaseURL: URL { database.url }
+
     /// How to find `row` again: its key once its page has loaded, or its position for
     /// relations without a key.
     func locator(forRow row: Int) -> RowLocator? {
