@@ -62,7 +62,33 @@ import SwiftUI
 /// Handles actions that need an object at the end of the responder chain.
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillFinishLaunching(_ notification: Notification) {
+        // Otherwise AppKit shows an open panel when Tablet launches with nothing to open or
+        // restore. The welcome window takes its place, and File ▸ Open… still shows the panel.
+        UserDefaults.standard.register(defaults: ["NSShowAppCentricOpenPanelInsteadOfUntitledFile": false])
         QuietMode.applicationWillFinishLaunching()
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        DocumentMenuCleanup.install()
+        // A default launch is one that opens no files and restores no windows.
+        let isDefaultLaunch = notification.userInfo?[NSApplication.launchIsDefaultUserInfoKey] as? Bool ?? false
+        if isDefaultLaunch {
+            WelcomeWindow.show()
+        } else {
+            // Restored state can hold no windows (the welcome window isn't restored), and an
+            // opened file's window appears well within this.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                if !NSApp.windows.contains(where: \.isVisible) { WelcomeWindow.show() }
+            }
+        }
+    }
+
+    /// The Dock icon was clicked, or the app was opened again while running.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        // AppKit brings back a minimized window itself.
+        guard !hasVisibleWindows, !NSApp.windows.contains(where: \.isMiniaturized) else { return true }
+        WelcomeWindow.show()
+        return false
     }
 
     /// Implementing this shows the + button in window tab bars.

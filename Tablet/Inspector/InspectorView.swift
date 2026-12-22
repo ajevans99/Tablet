@@ -76,22 +76,19 @@ private struct DatabaseSection: View {
 
 private struct OpenDiagnosticsSection: View {
     var opened: OpenedDatabase
+    @AppStorage(Preferences.showsPerformanceDetailsKey) private var showsPerformanceDetails = false
 
     var body: some View {
-        Section("Open") {
+        Section("Access") {
             LabeledContent("Mode", value: opened.database.mode == .immutable ? "Immutable snapshot" : "Read-only")
             if let reason = opened.fallbackReason {
                 LabeledContent("Fallback reason") {
                     Text(reason).font(.caption).textSelection(.enabled)
                 }
             }
-            ForEach(opened.steps, id: \.name) { step in
-                LabeledContent(step.name) {
-                    Text("\(step.milliseconds, format: .number.precision(.fractionLength(2))) ms").monospacedDigit()
-                }
-            }
-            ForEach(opened.sidecarsAfterOpen, id: \.kind) { status in
-                LabeledContent(status.kind.rawValue) {
+            // Missing sidecars are the normal case for a rollback-journal database.
+            ForEach(opened.sidecarsAfterOpen.filter { $0.exists || showsPerformanceDetails }, id: \.kind) { status in
+                LabeledContent(Self.title(for: status.kind)) {
                     Text(sidecarDescription(status))
                 }
             }
@@ -101,6 +98,36 @@ private struct OpenDiagnosticsSection: View {
                     Text("\(granted) of \(opened.sidecarGrants.count) granted")
                 }
             }
+        }
+        if showsPerformanceDetails {
+            Section("Open Timings") {
+                ForEach(opened.steps, id: \.name) { step in
+                    LabeledContent(Self.title(forStep: step.name)) {
+                        Text("\(step.milliseconds, format: .number.precision(.fractionLength(2))) ms").monospacedDigit()
+                    }
+                }
+            }
+        }
+    }
+
+    private static func title(for kind: SidecarKind) -> String {
+        switch kind {
+        case .wal: "Write-ahead log (\(kind.rawValue))"
+        case .shm: "Shared memory (\(kind.rawValue))"
+        case .journal: "Rollback journal (\(kind.rawValue))"
+        }
+    }
+
+    /// The reader names its steps for the `TABLET_OPEN` log line; these are for people.
+    private static func title(forStep name: String) -> String {
+        switch name {
+        case "header": "File header"
+        case "sidecarAccess": "Sidecar access"
+        case "connect": "Connection"
+        case "schema": "Schema"
+        case "info": "Database details"
+        case "firstPage": "First rows"
+        default: name
         }
     }
 

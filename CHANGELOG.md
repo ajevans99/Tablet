@@ -1,0 +1,29 @@
+# Changelog
+
+All notable changes to Tablet are listed here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/). The release workflow uses the section for a tag's
+version as that GitHub Release's notes; see [docs/release.md](docs/release.md).
+
+## [0.1.0] - Unreleased
+
+The first public release: a read-only SQLite browser for macOS 27 on Apple silicon.
+
+### Added
+
+- Opens databases of any size read-only, in the App Sandbox, and shows the first rows of a 10 GB
+  file in under a second.
+- A virtualized grid that keeps each value's storage class visible (numbers, text, NULL, BLOBs),
+  with pinned row numbers, remembered column widths, row density and alternating row colors.
+- Sorting by any column, with or without an index, and filtering with values or conditions such as
+  `amount > 100` or `note is null`.
+- Structure view: columns, indexes, foreign keys, triggers and the `CREATE` statement.
+- An inspector for the focused cell (JSON, images, property lists, hex, dates) and the database;
+  double-click a cell or press Return to open it.
+- Jump To (⌘K) for tables, views and columns, and ⌘-click to follow foreign keys.
+- Copy as tab-separated text or JSON, and export to CSV, TSV or JSON.
+- Tabs, and windows that come back as they were left after a relaunch.
+- A welcome window with recent databases, a Settings window, and Help menu links.
+- Signed with Developer ID and notarized; also installable with Homebrew.
+
+[0.1.0]: https://github.com/ajevans99/Tablet/releases/tag/v0.1.0

@@ -5,6 +5,7 @@ import SwiftUI
 struct DocumentWindow: View {
     var document: DatabaseDocument
     @Environment(\.openDocument) private var openDocument
+    @Environment(\.dismissWindow) private var dismissWindow
 
     var body: some View {
         Group {
@@ -35,7 +36,9 @@ struct DocumentWindow: View {
         }
         .onAppear {
             TabOpener.shared.openDocument = openDocument
-            DocumentMenuCleanup.install()
+            // However the database was opened (Finder, Open Recent, the welcome window), the
+            // welcome window has done its job.
+            dismissWindow(id: WelcomeWindow.id)
         }
     }
 }

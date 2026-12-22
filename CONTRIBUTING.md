@@ -17,8 +17,8 @@ to follow the [Code of Conduct](CODE_OF_CONDUCT.md). Contributions are released 
   ```
 
 - **No Apple Developer account.** Builds are signed ad hoc and keep the App Sandbox and hardened
-  runtime, so you run what ships. Maintainers who sign for distribution use `Config/Local.xcconfig`
-  (see the [README](README.md#signing-for-distribution)).
+  runtime, so you run what ships. Releases are signed and notarized by the Release workflow; see
+  [docs/release.md](docs/release.md).
 
 Nothing else to install: the scripts use only Xcode, `/bin/sh` and the `sqlite3` that comes
 with macOS.
@@ -117,17 +117,18 @@ Paste the summary into your pull request. See [Performance](README.md#performanc
 
 | Path | What's there |
 |---|---|
-| `Tablet/App/` | App entry point, launch options, telemetry |
+| `Tablet/App/` | App entry point, menus, About and Help, launch options, telemetry |
 | `Tablet/Document/` | SwiftUI document API adoption: reading a database without loading it |
 | `Tablet/Model/` | Per-window session state |
 | `Tablet/Grid/` | The `NSTableView` grid: model, custom-drawn cells, scroll benchmark |
-| `Tablet/Views/` | SwiftUI windows, sidebar, inspector |
+| `Tablet/Views/` | SwiftUI windows (document, welcome, Settings), sidebar, inspector |
 | `SQLiteCore/` | The engine package: opening, schema, keyset paging, values, sidecars, errors |
 | `Config/` | `.xcconfig` build settings, Info.plist, export options |
-| `Scripts/` | Project-format check, formatter, test-corpus generator |
+| `Scripts/` | Project-format check, formatter, test-corpus generator; `release/` for signed releases |
+| `Packaging/` | Homebrew cask template |
 | `Perf/` | Performance fixtures, benchmark harness and regression check |
 | `Probes/` | Throwaway spike experiments kept as evidence; not built or linted |
-| `docs/` | Spike results, CI notes and decision records |
+| `docs/` | Spike results, CI and release notes, decision records |
 
 ## Pull requests
 

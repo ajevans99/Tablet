@@ -9,7 +9,7 @@ protocol GridTableViewDelegate: AnyObject {
     func gridTableView(_ tableView: GridTableView, commandClickedRow row: Int, column: Int) -> Bool
     /// ← or →: move the focused cell by `delta` columns.
     func gridTableView(_ tableView: GridTableView, moveFocusBy delta: Int)
-    /// Return or Enter on a selected row.
+    /// Return or Enter on a selected row, or a double-click on one: shows the inspector.
     func gridTableViewOpenSelection(_ tableView: GridTableView)
     /// Edit ▸ Copy, or a Copy item in the context menu.
     func gridTableView(_ tableView: GridTableView, copy format: CopyFormat)
@@ -51,6 +51,12 @@ final class GridTableView: NSTableView {
         super.mouseDown(with: event)
         if row >= 0, column >= 0 {
             gridDelegate?.gridTableView(self, didClickRow: row, column: column)
+            // A plain double-click shows the cell the first click focused, like Return. Shift and
+            // ⌘ double-clicks only extend or trim the selection.
+            let modifiers = event.modifierFlags.intersection([.shift, .command, .option, .control])
+            if event.clickCount == 2, modifiers.isEmpty, isRowSelected(row) {
+                gridDelegate?.gridTableViewOpenSelection(self)
+            }
         }
     }
 

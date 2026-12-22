@@ -60,16 +60,25 @@ struct RowInspector: View {
                 session.followForeignKey(grid: grid, row: focus.row, column: focus.column)
             }
             HStack(spacing: 6) {
-                Text(column.declaredType.isEmpty ? "No declared type" : column.declaredType)
-                    .font(.caption.monospaced())
-                    .foregroundStyle(.secondary)
                 if let inspected = value.value {
-                    StorageBadge(storageClass: inspected.cell.storageClass)
+                    let storageClass = inspected.cell.storageClass
+                    // A TEXT column holding text would otherwise read "TEXT TEXT".
+                    if !declares(storageClass) {
+                        Text(column.declaredType.isEmpty ? "No declared type, stored as" : "\(column.declaredType), stored as")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    StorageBadge(storageClass: storageClass)
                     if let size = sizeDescription(inspected.cell) {
                         Text(size).font(.caption).foregroundStyle(.secondary)
                     }
+                } else {
+                    Text(column.declaredType.isEmpty ? "No declared type" : column.declaredType)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
             }
+            .accessibilityElement(children: .combine)
             if let note = value.value?.affinityNote {
                 Label(note, systemImage: "exclamationmark.triangle.fill")
                     .font(.caption)
@@ -91,6 +100,11 @@ struct RowInspector: View {
             }
         }
         .padding(12)
+    }
+
+    /// Whether the column's declared type is spelled exactly as `storageClass` (`TEXT`, `INTEGER`…).
+    private func declares(_ storageClass: StorageClass) -> Bool {
+        column.declaredType.trimmingCharacters(in: .whitespaces).caseInsensitiveCompare(storageClass.rawValue) == .orderedSame
     }
 
     private func sizeDescription(_ cell: Cell) -> String? {

@@ -100,6 +100,7 @@ private struct SnapshotBanner: View {
 private struct StatusBar: View {
     var session: DatabaseSession
     var grid: GridModel
+    @AppStorage(Preferences.showsPerformanceDetailsKey) private var showsPerformanceDetails = false
 
     var body: some View {
         HStack(spacing: 14) {
@@ -131,7 +132,7 @@ private struct StatusBar: View {
                 ExportStatus(job: job)
             }
             progress
-            if let fetch = grid.lastFetch {
+            if showsPerformanceDetails, let fetch = grid.lastFetch {
                 Text("Page \(fetch.page + 1) in \(fetch.milliseconds, format: .number.precision(.fractionLength(1))) ms")
                     .monospacedDigit()
                     .help("Last page query, positioned by \(fetch.strategy)")

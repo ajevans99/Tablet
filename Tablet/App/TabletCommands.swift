@@ -10,8 +10,10 @@ struct TabletCommands: Commands {
     @FocusedValue(\.session) private var session
     @AppStorage(GridAppearance.densityKey) private var density = GridDensity.regular
     @AppStorage(GridAppearance.alternatesRowsKey) private var alternatesRows = false
+    @Environment(\.openWindow) private var openWindow
 
     var body: some Commands {
+        let _ = WelcomeWindow.register(openWindow)
         // In the macOS 27 SDK `.saveItem` starts at Open Recent, so this lands just after Open….
         CommandGroup(before: .saveItem) {
             Button("Open in New Tab…") {

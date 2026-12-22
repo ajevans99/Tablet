@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/icon-dark.png">
+    <img src="docs/images/icon.png" alt="Tablet's icon: a stone tablet engraved with a table, crossed by a violet selected row" width="128" height="128">
+  </picture>
+</p>
+
 # Tablet
 
 A native macOS SQLite browser. Open source under the [MIT License](LICENSE).
@@ -7,10 +14,27 @@ that keeps each value's SQLite storage class visible (numbers, text, NULL, BLOBs
 in the App Sandbox. It's built with SwiftUI's 2027 document API, `NSTableView`, and
 [GRDB](https://github.com/groue/GRDB.swift).
 
-> **Status:** Phase 2, the read-only browser. Browsing only: no SQL editor and no editing yet. Spike
-> measurements and findings are in [docs/spike-results.md](docs/spike-results.md), and engine
-> decisions in [docs/decisions](docs/decisions/README.md). To help, start with
-> [CONTRIBUTING.md](CONTRIBUTING.md).
+> **Status:** 0.1, the read-only browser. Browsing only: no SQL editor and no editing yet. What's
+> changed in each version is in [CHANGELOG.md](CHANGELOG.md). Spike measurements and findings are
+> in [docs/spike-results.md](docs/spike-results.md), and engine decisions in
+> [docs/decisions](docs/decisions/README.md). To help, start with [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Install
+
+Tablet needs macOS 27 on Apple silicon.
+
+- **Download** `Tablet-<version>.dmg` from [Releases](https://github.com/ajevans99/Tablet/releases),
+  open it and drag Tablet to Applications.
+- **Homebrew:** `brew install --cask ajevans99/tap/tablet`, and later
+  `brew upgrade --cask tablet`.
+
+Releases are signed with Developer ID and notarized by Apple, so they open without a Gatekeeper
+warning. Each has a SHA-256 checksum and a build attestation:
+`gh attestation verify Tablet-<version>.dmg --repo ajevans99/Tablet`.
+
+When Tablet opens with nothing to show, its welcome window lists recent databases; open one, click
+Open Database…, or drop a file on the window. Settings (⌘,) has row density, alternating rows and
+an option to show performance details (page and open timings).
 
 ## Browsing
 
@@ -34,7 +58,7 @@ in the App Sandbox. It's built with SwiftUI's 2027 document API, `NSTableView`, 
   declared types and constraints, indexes, foreign keys (click one to open the referenced
   table), triggers and the table's `CREATE` statement. Virtual tables that need a SQLite module
   macOS doesn't include, such as sqlite-vec's `vec0`, open here with a note naming the module.
-- **Inspector** (⌃⌘I, or Return on a selected row) shows the focused cell in full: its storage
+- **Inspector** (⌃⌘I, Return on a selected row, or double-click a cell) shows the focused cell in full: its storage
   class (and a warning when it doesn't match the column's affinity), JSON as an outline, images,
   property lists, a hex dump for other BLOBs, and readings such as hexadecimal, Unix and Julian
   dates, ISO dates and links. Below it are all of the row's values; pick one to focus it. Move
@@ -62,6 +86,32 @@ in the App Sandbox. It's built with SwiftUI's 2027 document API, `NSTableView`, 
   status bar (a million rows take about 1.5 s). NULL is an empty field and an empty string is
   `""`; BLOBs are hex in CSV and TSV and base64 in JSON. Details are in
   [0005](docs/decisions/0005-copy-and-export.md).
+
+## Keyboard shortcuts
+
+| Keys | Does |
+|---|---|
+| ⌘O | Open a database |
+| ⌘T | Open a database in a new tab of this window |
+| ⇧⌘1 | Show the welcome window (recent databases) |
+| ⌘1 / ⌘2 | Show the table's data / structure |
+| ⌃⌘S | Show or hide the sidebar |
+| ⌃⌘I | Show or hide the inspector |
+| ⌘K | Jump to a table, view or column |
+| ⌘F | Filter rows (Return keeps a filter as a token) |
+| ⌘. | Stop a running sort or filter and go back to the previous rows |
+| ⌘[ | Go back after following a foreign key |
+| Double-click | Show the cell in the inspector, opening it if it's closed |
+| ⌘-click | Follow the foreign key in a cell |
+| ↑ ↓ ← → | Move the selection and the focused cell |
+| Return | Show the selected row in the inspector |
+| Esc | Clear the selection |
+| Type letters | Jump to the next row whose focused (or sort) column starts with them |
+| ⌘C | Copy the selected rows as tab-separated text |
+| ⌥⌘C | Copy with column names |
+| ⇧⌘C | Copy the focused cell's value |
+| ⌘, | Settings |
+| ⌘? | Tablet Help (this page) |
 
 ## Requirements
 
@@ -109,13 +159,14 @@ Or open `Tablet.xcodeproj` in Xcode and run the **Tablet** scheme.
 | Path | What's there |
 |---|---|
 | `Tablet/` | The app: `App/`, `Document/` (document API adoption), `Model/`, `Grid/` (the `NSTableView` grid), `Views/` (SwiftUI). This is a synchronized folder, so new files don't touch the project file. |
-| `Tablet/AppIcon.icon` | The app icon in Icon Composer's layered format: a table sheet and a glass selected row over a green field, as SVG layers. Open it in Icon Composer (it ships with Xcode) to edit; the system derives the dark, clear and tinted styles from the layers. |
+| `Tablet/AppIcon.icon` | The app icon in Icon Composer's layered format: an arched stone tablet engraved with a table grid, crossed by a violet glass selected row, over a navy field, as SVG layers (with slate variants for Dark). Open it in Icon Composer (it ships with Xcode) to edit; the system derives the clear and tinted styles from the layers. `docs/images/` has rendered copies for this page. |
 | `SQLiteCore/` | Swift package with the database engine: read-only opening, schema introspection, keyset paging, cancellation. Depends only on GRDB, so App Intents and extensions can reuse it. |
 | `Config/` | Build settings as `.xcconfig` files, the Info.plist (document types) and export options. |
-| `Scripts/` | Project-format check, formatter, test-corpus generator. |
+| `Scripts/` | Project-format check, formatter, test-corpus generator; `Scripts/release/` builds, signs, notarizes and packages releases. |
+| `Packaging/` | The Homebrew cask template the release workflow fills in. |
 | `Perf/` | Fixture generator, benchmark harness and the performance check. |
 | `Probes/` | Throwaway experiments kept as evidence for the spike report. |
-| `docs/` | Spike results, CI notes, decision records. |
+| `docs/` | Spike results, CI and release notes, decision records, images for this page. |
 | `.github/` | CI workflow, issue and pull request templates. |
 
 Build settings live in `Config/*.xcconfig` rather than in the project file, so changes are
@@ -123,10 +174,15 @@ reviewable as plain text.
 
 ## Signing for distribution
 
-The same sandboxed target produces both the Mac App Store and the Developer ID build. To sign
-with your team, copy `Config/Local.xcconfig.example` to `Config/Local.xcconfig` (gitignored)
-and set `DEVELOPMENT_TEAM`, then archive and export with
-`Config/ExportOptions-AppStore.plist` or `Config/ExportOptions-DeveloperID.plist`.
+Releases are built by the Release workflow: pushing a `vX.Y.Z` tag that matches
+`MARKETING_VERSION` builds the sandboxed target, signs it with Developer ID, notarizes it and
+creates a draft GitHub release; publishing the draft updates the Homebrew cask. One-time setup,
+cutting a release, dry runs and building a signed copy locally with `Scripts/release/` are in
+[docs/release.md](docs/release.md).
+
+The same target also produces the Mac App Store build: copy `Config/Local.xcconfig.example` to
+`Config/Local.xcconfig` (gitignored), set `DEVELOPMENT_TEAM`, then archive and export with
+`Config/ExportOptions-AppStore.plist`.
 
 ## Performance
 
