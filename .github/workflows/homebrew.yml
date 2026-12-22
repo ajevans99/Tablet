@@ -1,0 +1,98 @@
+name: Homebrew
+
+# Updates the tablet cask in ajevans99/homebrew-tap when a release is published, so
+# `brew upgrade --cask tablet` picks it up. Prereleases are skipped (`released` fires for full
+# releases, including a prerelease promoted to one). Run it by hand with a tag to redo an update.
+# See docs/release.md.
+
+on:
+  release:
+    types: [released]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to publish to the tap, such as v0.1.0
+        type: string
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: homebrew
+  cancel-in-progress: false
+
+env:
+  TAP_REPOSITORY: ajevans99/homebrew-tap
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  cask:
+    name: Update the cask
+    if: github.event_name == 'workflow_dispatch' || !github.event.release.prerelease
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Holds HOMEBREW_TAP_TOKEN. Unlike `release`, it needs no reviewer: publishing the release
+    # was the approval.
+    environment: homebrew
+    permissions:
+      contents: read
+    env:
+      TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || inputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the secret
+        env:
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: Scripts/release/require-secrets.sh homebrew HOMEBREW_TAP_TOKEN
+      - name: Check the release is published and not a prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          state=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease \
+            --jq '"draft=\(.isDraft) prerelease=\(.isPrerelease)"')
+          if [ "$state" != "draft=false prerelease=false" ]; then
+            echo "::error::Release $TAG has $state; Homebrew only gets published, full releases."
+            exit 1
+          fi
+      - name: Download the disk image and check its checksum
+        run: |
+          version=${TAG#v}
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG"
+          mkdir dist
+          cd dist
+          curl -fsSL --retry 3 -O "$url/Tablet-$version.dmg" -O "$url/Tablet-$version.dmg.sha256"
+          sha256sum --check "Tablet-$version.dmg.sha256"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "SHA256=$(sha256sum "Tablet-$version.dmg" | cut -d ' ' -f 1)" >> "$GITHUB_ENV"
+      - name: Render the cask
+        run: |
+          Scripts/release/render-cask.sh "$VERSION" "$SHA256" > "$RUNNER_TEMP/tablet.rb"
+          ruby -c "$RUNNER_TEMP/tablet.rb"
+          cat "$RUNNER_TEMP/tablet.rb"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ env.TAP_REPOSITORY }}
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          path: homebrew-tap
+      - name: Commit and push to the tap
+        working-directory: homebrew-tap
+        run: |
+          mkdir -p Casks
+          cp "$RUNNER_TEMP/tablet.rb" Casks/tablet.rb
+          git add Casks/tablet.rb
+          if git diff --cached --quiet; then
+            echo "Casks/tablet.rb is already at $VERSION."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --quiet -m "Update Tablet to $VERSION"
+          # Another cask may have been updated meanwhile.
+          git pull --rebase --quiet
+          git push --quiet
+          echo "Updated $TAP_REPOSITORY: Tablet $VERSION ($SHA256)." >> "$GITHUB_STEP_SUMMARY"

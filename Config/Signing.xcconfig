@@ -1,8 +1,9 @@
 // Default signing: ad-hoc ("Sign to Run Locally"). No Apple Developer account needed,
 // and the App Sandbox is still enforced, so contributors exercise the shipping sandbox.
 //
-// Maintainers producing App Store / Developer ID builds: copy Local.xcconfig.example to
-// Local.xcconfig (gitignored) and set your team there.
+// Developer ID releases override these on the command line (Scripts/release/archive.sh, see
+// docs/release.md). For App Store builds, copy Local.xcconfig.example to Local.xcconfig
+// (gitignored) and set your team there.
 CODE_SIGN_STYLE = Manual
 CODE_SIGN_IDENTITY = -
 DEVELOPMENT_TEAM =

@@ -1,6 +1,9 @@
 // Copy to Config/Local.xcconfig (gitignored) to override signing or the bundle ID locally.
+//
+// Developer ID releases don't need this file: Scripts/release/archive.sh passes the signing
+// settings on the command line, overriding the ones here (see docs/release.md).
 
-// Sign with your own team (needed for App Store / Developer ID archives):
+// Sign with your own team (for running with your team or App Store archives):
 // CODE_SIGN_STYLE = Automatic
 // CODE_SIGN_IDENTITY = Apple Development
 // DEVELOPMENT_TEAM = ABCDE12345
