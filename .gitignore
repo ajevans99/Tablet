@@ -1,0 +1,20 @@
+# Build products
+.build/
+DerivedData/
+SQLiteCore/.build/
+SQLiteCore/.swiftpm/
+*.xcresult
+*.trace
+
+# Xcode per-user state
+xcuserdata/
+*.xcuserstate
+
+# Local signing overrides (see Config/Local.xcconfig.example)
+Config/Local.xcconfig
+
+# Generated performance fixtures (Perf/generate.sh); the large one is ~10 GB
+Perf/Fixtures/
+Perf/Results/
+
+.DS_Store

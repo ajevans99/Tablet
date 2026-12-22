@@ -1,0 +1,9 @@
+// Copy to Config/Local.xcconfig (gitignored) to override signing or the bundle ID locally.
+
+// Sign with your own team (needed for App Store / Developer ID archives):
+// CODE_SIGN_STYLE = Automatic
+// CODE_SIGN_IDENTITY = Apple Development
+// DEVELOPMENT_TEAM = ABCDE12345
+
+// Use your own bundle ID if you sign with a personal team:
+// PRODUCT_BUNDLE_IDENTIFIER = com.example.Tablet
