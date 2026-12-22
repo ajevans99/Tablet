@@ -71,6 +71,8 @@ struct DataGrid: NSViewRepresentable {
         private(set) var model: GridModel?
         private var boundsObserver: NSObjectProtocol?
         private var didAutosize = false
+        /// A sort or filter changed after autosizing: widen the columns to the new first page.
+        private var refitsColumnsOnFirstPage = false
         /// The horizontal scroll offset the header was last drawn at.
         private var drawnHeaderOffset: CGFloat = 0
         private var benchmark: ScrollBenchmark?
@@ -116,6 +118,7 @@ struct DataGrid: NSViewRepresentable {
             model = newModel
             newModel.view = self
             didAutosize = false
+            refitsColumnsOnFirstPage = false
             drawnFocus = nil
             rebuildColumns()
             autosizeColumns()
@@ -233,8 +236,17 @@ struct DataGrid: NSViewRepresentable {
         /// arrives with a sort or filter (a jump, a restored window) has no rows yet, so this
         /// waits for its first page.
         private func autosizeColumns() {
-            guard !didAutosize, let tableView, let model, model.isPageLoaded(containing: 0) else { return }
+            guard !didAutosize, let model, model.isPageLoaded(containing: 0) else { return }
             didAutosize = true
+            fitColumns(growOnly: false)
+        }
+
+        /// Fits the columns autosizing manages (not ones the user sized) to their header and the
+        /// rows at the top. With `growOnly`, used when a re-sort or re-filter brings wider values
+        /// to the top (8-digit ids after sorting by value), columns only widen, so the grid
+        /// doesn't jump narrower.
+        private func fitColumns(growOnly: Bool) {
+            guard let tableView, let model else { return }
             // Measure the rows likely on screen; typesetting is lazy and cached, so these are
             // the lines the first frame draws anyway.
             let sampleRows = min(model.displayRowCount, 60)
@@ -247,7 +259,10 @@ struct DataGrid: NSViewRepresentable {
                     width = max(width, ColumnHeader.contentWidth(content))
                     if width >= 320 { break }
                 }
-                tableColumn.width = min(max(width, 56), 320)
+                let fitted = min(max(width, 56), 320)
+                if !growOnly || fitted > tableColumn.width {
+                    tableColumn.width = fitted
+                }
             }
         }
 
@@ -502,6 +517,9 @@ struct DataGrid: NSViewRepresentable {
             reconfigure(rows: update)
             if rows.lowerBound == 0, !didAutosize {
                 autosizeColumns()
+            } else if rows.lowerBound == 0, refitsColumnsOnFirstPage {
+                refitsColumnsOnFirstPage = false
+                fitColumns(growOnly: true)
             }
             tableView.gutter?.setNeedsDisplay(rows: update)
             selectPending()
@@ -570,6 +588,7 @@ struct DataGrid: NSViewRepresentable {
             }
             tableView.deselectAll(nil)
             drawnFocus = nil
+            refitsColumnsOnFirstPage = didAutosize
             tableView.reloadData()
             redrawGutter()
             if tableView.numberOfRows > 0 { tableView.scrollRowToVisible(0) }
