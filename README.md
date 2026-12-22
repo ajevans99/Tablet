@@ -97,6 +97,10 @@ an option to show performance details (page and open timings).
   Queries and a History menu of the statements you've run are kept per database in Tablet's own
   storage, never in the database; rename, duplicate or delete a query from its context menu.
   Details are in [0006](docs/decisions/0006-sql-queries.md).
+- **Changes** another app makes to an open database appear within about a second: the rows on
+  screen are read again in place, keeping the sort, filter, selection and scroll position, and
+  new or dropped tables and columns show up. "Updated" appears briefly in the status bar. Turn
+  it off in Settings. Details are in [0007](docs/decisions/0007-live-changes.md).
 - **Export** with File ▸ Export Rows: CSV, TSV or JSON of the current table, view or query
   result, with its filter and sort, every row in full. It runs in the background with progress
   and Stop in the status bar (a million rows take about 1.5 s). NULL is an empty field and an

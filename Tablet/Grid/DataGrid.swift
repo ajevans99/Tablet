@@ -83,6 +83,9 @@ struct DataGrid: NSViewRepresentable {
         private var unsavedWidths: [String: CGFloat] = [:]
         private var widthSaveTask: Task<Void, Never>?
         private static let rowNumberColumn = NSUserInterfaceItemIdentifier("__row")
+        /// Removing a sorted column clears the table view's sort descriptors, which would clear
+        /// the sort of the model just attached; ignore sort changes while columns are rebuilt.
+        private var isRebuildingColumns = false
 
         func attach(tableView: GridTableView, scrollView: NSScrollView) {
             self.tableView = tableView
@@ -160,6 +163,8 @@ struct DataGrid: NSViewRepresentable {
 
         private func rebuildColumns() {
             guard let tableView, let model else { return }
+            isRebuildingColumns = true
+            defer { isRebuildingColumns = false }
             for column in tableView.tableColumns { tableView.removeTableColumn(column) }
 
             let rowNumbers = GridTableColumn(identifier: Self.rowNumberColumn)
@@ -337,7 +342,7 @@ struct DataGrid: NSViewRepresentable {
         }
 
         func tableView(_ tableView: NSTableView, sortDescriptorsDidChange oldDescriptors: [NSSortDescriptor]) {
-            guard let model else { return }
+            guard let model, !isRebuildingColumns else { return }
             let sort = tableView.sortDescriptors.first.flatMap { descriptor in
                 descriptor.key.map { SortSpec(column: $0, ascending: descriptor.ascending) }
             }

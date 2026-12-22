@@ -46,6 +46,7 @@ extension DatabaseSession {
         guard activeQueryID != nil else { return }
         pauseShownQuery()
         activeQueryID = nil
+        tableGrid?.reloadIfNeeded()
         filterBar.attach(tableGrid)
     }
 
@@ -109,6 +110,12 @@ extension DatabaseSession {
         clearNotice()
         let statement = query.statementToRun()
         if !SQLScript.statements(in: statement).isEmpty { recordHistory(statement) }
+        run(statement, in: query)
+    }
+
+    /// Runs `statement` and shows its rows as `query`'s result. `keeping` is a sort and filter to
+    /// apply to the new rows, if they still fit, as when a result is read again.
+    private func run(_ statement: String, in query: QueryEditor, keeping kept: QuerySpec? = nil) {
         let database = self.database
         let name = query.name
         let started = ContinuousClock.now
@@ -119,17 +126,39 @@ extension DatabaseSession {
                     let table = try await PreparedTable.prepare(prepared.description, database: database)
                     try Task.checkCancellation()
                     guard let self, let query else { return }
+                    // The document opened the file again while this ran: run it on the new connection.
+                    guard database === self.database else { return self.run(statement, in: query, keeping: kept) }
                     let grid = GridModel(prepared: table, database: database, backgroundDatabase: self.backgroundDatabase, session: self)
                     query.finish(.init(grid: grid, prepared: prepared, elapsed: ContinuousClock.now - started))
-                    if self.activeQueryID == query.id {
-                        grid.start()
-                        self.filterBar.attach(grid)
+                    guard self.activeQueryID == query.id else { return }
+                    if var kept, kept != QuerySpec(table: kept.table) {
+                        kept.table = table.description.ref
+                        if (try? BrowseQuery(table.description, spec: kept)) != nil {
+                            return self.apply((kept, nil), to: grid)
+                        }
                     }
+                    grid.start()
+                    self.attachFilterBar(grid)
                 } catch is CancellationError {
                 } catch {
                     query?.fail(error.localizedDescription)
                 }
             })
+    }
+
+    /// Reads query results again after the database changed. The shown one updates in place, or
+    /// runs again if its rows were a snapshot or the schema changed; the others update when shown.
+    func refreshQueries(schemaChanged: Bool) {
+        for query in queries {
+            guard let result = query.result, !query.isRunning else { continue }
+            if query.id != activeQueryID {
+                result.grid.markNeedsReload()
+            } else if schemaChanged || result.prepared.isSnapshot {
+                run(result.prepared.statement, in: query, keeping: result.grid.spec)
+            } else {
+                result.grid.databaseDidChange()
+            }
+        }
     }
 
     /// Stops what Stop (⌘.) stops: a query that's running, or else a sort or filter.

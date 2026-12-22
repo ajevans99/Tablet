@@ -36,10 +36,15 @@ nonisolated final class DatabaseDocument: ReadableDocument {
     func apply(snapshot: sending DatabaseOpenResult, previous: sending DatabaseOpenResult?) async throws {
         switch snapshot {
         case .opened(let opened):
-            // `previous` is non-nil when SwiftUI re-reads the file after another process changed it.
-            let reselect = session?.selectedTableName
-            session?.close()
-            session = DatabaseSession(opened: opened, documentCreatedAt: createdAt, reselect: reselect)
+            // `previous` is non-nil when SwiftUI re-reads the file after another process changed
+            // or replaced it. The window keeps its queries, table, sort, filter and scroll
+            // position, and reads through the new connection.
+            if previous != nil, let session {
+                session.reopen(opened)
+            } else {
+                session?.close()
+                session = DatabaseSession(opened: opened, documentCreatedAt: createdAt)
+            }
             openFailure = nil
             Telemetry.report(
                 "APPLIED",

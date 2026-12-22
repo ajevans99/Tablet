@@ -11,11 +11,14 @@ enum DetailMode: String, CaseIterable, Codable {
 /// Browsing state for one open database window.
 @Observable
 final class DatabaseSession {
-    let opened: OpenedDatabase
+    /// The connection and what was learned opening it; replaced when the document reads the file
+    /// again (``reopen(_:)``).
+    private(set) var opened: OpenedDatabase
     let documentCreatedAt: ContinuousClock.Instant
 
     var database: SQLiteDatabase { opened.database }
-    var schema: DatabaseSchema { opened.schema }
+    /// The tables and views, read again when the database's schema changes.
+    private(set) var schema: DatabaseSchema
     var openMode: OpenMode { opened.fallbackReason == nil ? opened.requestedMode : .immutable }
 
     var selection: TableSummary.ID? {
@@ -93,7 +96,7 @@ final class DatabaseSession {
         var message: String
     }
 
-    /// Descriptions of tables a foreign key refers to, which don't change while the database is open.
+    /// Descriptions of tables a foreign key refers to, kept until the schema changes.
     @ObservationIgnored private var describedTables: [TableSummary.ID: TableDescription] = [:]
 
     /// The queries in the sidebar, in order, and the one showing instead of a table.
@@ -113,7 +116,20 @@ final class DatabaseSession {
     /// The export in progress, or the last one for a few seconds after it finishes.
     var export: ExportJob?
     /// Long scans (anchors, counts) run here so they never block page fetches.
-    @ObservationIgnored let backgroundDatabase: SQLiteDatabase?
+    @ObservationIgnored private(set) var backgroundDatabase: SQLiteDatabase?
+    /// Checks for changes made by other connections and processes; see ``startWatching()``.
+    @ObservationIgnored private var watchTask: Task<Void, Never>?
+    /// The watcher's connection, also used to read what changed, so a refresh never waits behind
+    /// a page being read on the main connection.
+    @ObservationIgnored private var watcher: SQLiteDatabase?
+    @ObservationIgnored private var refreshTask: Task<Void, Never>?
+    /// Whether the refresh running checks the schema too.
+    @ObservationIgnored private var refreshingSchema = false
+    /// A change seen while a refresh was running, to refresh for once it finishes; `true` if the
+    /// schema changed. Merged rather than replaced, so a schema change is never lost.
+    @ObservationIgnored private var queuedRefresh: Bool?
+    /// When the database last changed under the window and what's on screen was read again.
+    private(set) var lastRefresh: Date?
     @ObservationIgnored private var reportedFirstRows = false
     @ObservationIgnored private var consumedInitialTable = false
     @ObservationIgnored private var appliedLaunchSpec = false
@@ -125,18 +141,20 @@ final class DatabaseSession {
         schema.all.first { $0.id == selection }?.name
     }
 
-    init(opened: OpenedDatabase, documentCreatedAt: ContinuousClock.Instant, reselect: String?) {
+    init(opened: OpenedDatabase, documentCreatedAt: ContinuousClock.Instant) {
         self.opened = opened
+        self.schema = opened.schema
         self.documentCreatedAt = documentCreatedAt
         self.backgroundDatabase = try? opened.database.makeBackgroundConnection()
         self.queryStore = QueryStore(database: opened.database.url)
-        let preferred = reselect ?? LaunchOptions.initialTable
+        let preferred = LaunchOptions.initialTable
         let initial = opened.schema.all.first { $0.name == preferred } ?? opened.schema.tables.first ?? opened.schema.views.first
         self.selection = initial?.id
         filterBar.onApply = { [weak self] in self?.detailMode = .data }
         loadSelection()
         loadBadges()
         loadQueries()
+        startWatching()
     }
 
     func summary(for id: TableSummary.ID?) -> TableSummary? {
@@ -250,17 +268,21 @@ final class DatabaseSession {
         return spec == model.spec ? nil : spec
     }
 
-    /// Fills the sidebar's row counts with cheap estimates, without scanning any table.
-    private func loadBadges() {
-        let database = self.database
+    /// Fills the sidebar's row counts with cheap estimates, without scanning any table. After
+    /// another app `changed` the database, exact counts are out of date too, except the one the
+    /// table on screen is about to count again.
+    private func loadBadges(changed: Bool = false) {
+        badgeTask?.cancel()
+        let database = watcher ?? self.database
         let tables = Array(schema.tables.prefix(500))
+        let recounting = activeQueryID == nil && tableGrid?.spec.isFiltered == false ? tableGrid?.description.summary.id : nil
         badgeTask = Task {
             for summary in tables {
                 guard !Task.isCancelled else { return }
                 guard let description = try? await database.describe(summary),
                     let count = try? await database.estimatedRowCount(description)
                 else { continue }
-                if rowCountBadges[summary.id]?.isExact != true {
+                if changed ? summary.id != recounting : rowCountBadges[summary.id]?.isExact != true {
                     rowCountBadges[summary.id] = count
                 }
             }
@@ -559,7 +581,160 @@ final class DatabaseSession {
         }
     }
 
+    // MARK: Changes
+
+    /// How often an open database is checked for changes.
+    static let watchInterval = Duration.seconds(1)
+
+    /// Checks every second whether another connection or process changed the database (its
+    /// `PRAGMA data_version` and `schema_version`), and if so reads what's on screen again. Runs on
+    /// a connection of its own, so a long scan never delays it. An immutable snapshot can't see
+    /// changes, so it isn't watched.
+    private func startWatching() {
+        watchTask?.cancel()
+        watcher = nil
+        guard database.mode != .immutable, let watcher = try? database.makeBackgroundConnection() else { return }
+        self.watcher = watcher
+        watchTask = Task { [weak self] in
+            var last = try? await watcher.version()
+            while !Task.isCancelled {
+                try? await Task.sleep(for: Self.watchInterval)
+                // While turned off, `last` stays put, so turning it on again catches up at once.
+                guard Preferences.refreshesOnChange, let version = try? await watcher.version(), !Task.isCancelled
+                else { continue }
+                let previous = last
+                last = version
+                if let previous, previous != version {
+                    self?.databaseDidChange(schemaChanged: previous.schema != version.schema)
+                }
+            }
+        }
+    }
+
+    /// Adopts the connection the document opened when it read the file again (another process
+    /// wrote to it, or replaced it), keeping the queries, the table, its sort and filter, and the
+    /// scroll position, rather than starting the window over. With changes turned off, the rows
+    /// on screen stay unless the schema changed under them.
+    func reopen(_ opened: OpenedDatabase) {
+        var schemaChanged = opened.schema != schema
+        // A refresh reading through the old connection starts over on the new one.
+        let wasRefreshing = refreshTask != nil
+        if wasRefreshing {
+            refreshTask?.cancel()
+            refreshTask = nil
+            schemaChanged = schemaChanged || refreshingSchema || queuedRefresh == true
+            queuedRefresh = nil
+        }
+        self.opened = opened
+        backgroundDatabase = try? opened.database.makeBackgroundConnection()
+        tableGrid?.reconnect(database: database, backgroundDatabase: backgroundDatabase)
+        for query in queries {
+            query.result?.grid.reconnect(database: database, backgroundDatabase: backgroundDatabase)
+        }
+        // A table still being prepared on the old connection is prepared again on the new one.
+        if let selection, tableGrid?.description.summary.id != selection {
+            loadedSelection = nil
+            loadSelection()
+        }
+        // Queries still running on the old connection run again when they finish; see `run`.
+        startWatching()
+        if schemaChanged || wasRefreshing || Preferences.refreshesOnChange {
+            databaseDidChange(schemaChanged: schemaChanged)
+        }
+    }
+
+    /// Reads again what depends on the database's contents after someone else changed it: the
+    /// rows on screen (keeping their sort, filter, selection and scroll position), row counts and
+    /// file details, and when `schemaChanged`, the tables and the selected table's columns.
+    func databaseDidChange(schemaChanged: Bool) {
+        // One refresh at a time: cancelling a slow one for each new change could starve it, and
+        // drop a schema change it was reading.
+        guard refreshTask == nil else {
+            queuedRefresh = queuedRefresh == true || schemaChanged
+            return
+        }
+        refreshingSchema = schemaChanged
+        let database = watcher ?? self.database
+        let selected = summary(for: selection)
+        refreshTask = Task { [weak self] in
+            let info = try? await database.info()
+            var newSchema: DatabaseSchema?
+            var selectedDescription: TableDescription?
+            if schemaChanged {
+                newSchema = try? await database.schema()
+                if let selected, newSchema?.all.contains(where: { $0.id == selected.id }) == true {
+                    selectedDescription = try? await database.describe(selected)
+                }
+            }
+            guard let self, !Task.isCancelled else { return }
+            refreshTask = nil
+            lastRefresh = .now
+            if let info { opened.info = info }
+            if let newSchema, newSchema != schema { adopt(newSchema) }
+            if let grid = tableGrid, selection == grid.description.summary.id {
+                if schemaChanged, let selectedDescription, selectedDescription.summary.id == grid.description.summary.id,
+                    selectedDescription != grid.description
+                {
+                    reloadSelection(keeping: grid)
+                } else if activeQueryID != nil {
+                    // Out of sight behind a query; read again when the table is shown.
+                    grid.markNeedsReload()
+                } else {
+                    grid.databaseDidChange()
+                }
+            }
+            if schemaChanged, detailMode == .structure { loadStructure() }
+            refreshQueries(schemaChanged: schemaChanged)
+            loadBadges(changed: true)
+            if let queued = queuedRefresh {
+                queuedRefresh = nil
+                databaseDidChange(schemaChanged: queued)
+            }
+        }
+    }
+
+    /// Switches to a schema read again: tables that are gone leave the sidebar (and the window
+    /// shows another if the selected one went), and names and columns are looked up afresh.
+    private func adopt(_ newSchema: DatabaseSchema) {
+        schema = newSchema
+        describedTables = [:]
+        paletteColumnsTask?.cancel()
+        paletteColumnsTask = nil
+        paletteItems = []
+        if showsCommandPalette { showCommandPalette() }
+        completionTask?.cancel()
+        completionTask = nil
+        if activeQuery != nil { loadCompletionCatalog() }
+        let ids = Set(newSchema.all.map(\.id))
+        rowCountBadges = rowCountBadges.filter { ids.contains($0.key) }
+        if let selection, !ids.contains(selection) {
+            self.selection = newSchema.tables.first?.id ?? newSchema.views.first?.id
+        }
+    }
+
+    /// Prepares the selected table again, because its columns or indexes changed, keeping the
+    /// grid's sort, filter and focused cell where they still fit.
+    private func reloadSelection(keeping grid: GridModel) {
+        guard let id = selection else { return }
+        let spec = grid.spec
+        let focus = grid.focus.map { (row: $0.row, column: Optional(grid.columns[$0.column].name)) }
+        pendingSpec = (
+            id,
+            { description in
+                var kept = spec
+                kept.table = description.ref
+                guard (try? BrowseQuery(description, spec: kept)) != nil else { return nil }
+                return (kept, focus)
+            }
+        )
+        loadedSelection = nil
+        loadSelection()
+    }
+
     func close() {
+        watchTask?.cancel()
+        refreshTask?.cancel()
+        refreshTask = nil
         copyTask?.cancel()
         export?.cancel()
         selectionTask?.cancel()

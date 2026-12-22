@@ -100,8 +100,8 @@ final class GridModel {
 
     @ObservationIgnored weak var view: GridModelView?
     @ObservationIgnored private weak var session: DatabaseSession?
-    @ObservationIgnored private let database: SQLiteDatabase
-    @ObservationIgnored private let backgroundDatabase: SQLiteDatabase?
+    @ObservationIgnored private var database: SQLiteDatabase
+    @ObservationIgnored private var backgroundDatabase: SQLiteDatabase?
     @ObservationIgnored private var browser: TableBrowser
     @ObservationIgnored private var rowidRange: ClosedRange<Int64>?
 
@@ -112,9 +112,16 @@ final class GridModel {
     }
 
     @ObservationIgnored private var pages: [Int: GridPage] = [:]
+    /// Pages kept on screen from before the database changed, shown until they're read again.
+    @ObservationIgnored private var outdatedPages: Set<Int> = []
     @ObservationIgnored private var inFlight: [Int: Task<Void, Never>] = [:]
     @ObservationIgnored private var requestedAt: [Int: ContinuousClock.Instant] = [:]
     @ObservationIgnored private var scanTask: Task<Void, Never>?
+    @ObservationIgnored private var reloadTask: Task<Void, Never>?
+    /// The database changed while the grid was out of sight; ``resume()`` reads it again.
+    @ObservationIgnored private var needsReload = false
+    /// The database changed during the background scan; the rows are read again once it ends.
+    @ObservationIgnored private var reloadsAfterScan = false
     /// Changes whenever the row order changes, so late results from an old order are dropped.
     @ObservationIgnored private var orderToken = 0
     @ObservationIgnored private let maxCachedPages = 96
@@ -190,15 +197,89 @@ final class GridModel {
 
     func stop() {
         scanTask?.cancel()
+        if let reloadTask {
+            // Its pages and scan haven't started; ``resume()`` reloads instead.
+            reloadTask.cancel()
+            self.reloadTask = nil
+            needsReload = true
+        }
         for task in inFlight.values { task.cancel() }
         inFlight.removeAll()
     }
 
-    /// Starts the background scan again after ``stop()``, unless it had finished.
+    /// Starts the background scan again after ``stop()``, unless it had finished, and reads the
+    /// rows again if the database changed meanwhile.
     func resume() {
+        if needsReload { return reload() }
         switch indexing {
         case .done, .failed: break
         case .idle, .running: startAnchorScan()
+        }
+    }
+
+    // MARK: Changes
+
+    /// Reads the rows again because another connection or process changed the database, keeping
+    /// the sort, filter, selection and scroll position. The rows on screen stay until their new
+    /// contents arrive. While the background scan runs, waits for it to finish, so a database
+    /// that changes every second can't keep a slow sort from ever completing.
+    func databaseDidChange() {
+        if case .running = indexing {
+            reloadsAfterScan = true
+        } else {
+            reload()
+        }
+    }
+
+    /// Notes a change for a grid that's out of sight, to read again when ``resume()`` or
+    /// ``reloadIfNeeded()`` shows it.
+    func markNeedsReload() {
+        needsReload = true
+    }
+
+    /// Reads the rows again if the database changed while the grid was out of sight, without
+    /// restarting a scan that's still running.
+    func reloadIfNeeded() {
+        if needsReload { reload() }
+    }
+
+    /// Reads through new connections to the same file, for when the document opened it again.
+    /// The rows are read again on the next ``databaseDidChange()`` or ``resume()``.
+    func reconnect(database: SQLiteDatabase, backgroundDatabase: SQLiteDatabase?) {
+        self.database = database
+        self.backgroundDatabase = backgroundDatabase
+        needsReload = true
+    }
+
+    private func reload() {
+        let query = browser.query
+        orderToken += 1
+        stop()
+        needsReload = false
+        reloadsAfterScan = false
+        requestedAt.removeAll()
+        let shown =
+            visibleRows.isEmpty ? [] : Set(visibleRows.lowerBound / pageSize...(visibleRows.upperBound - 1) / pageSize)
+        pages = pages.filter { shown.contains($0.key) }
+        outdatedPages = Set(pages.keys)
+        hasApproximatePages = pages.values.contains { $0.isApproximate }
+        hasSnapshot = false
+        appliedGeneration = 0
+        loadError = nil
+        let browser = TableBrowser(database: database, query: query, pageSize: pageSize, rowCount: tableRowCount)
+        self.browser = browser
+        let database = self.database
+        let description = self.description
+        let token = orderToken
+        reloadTask = Task { [weak self] in
+            // Rows added or deleted move the rowid range that unsorted pages are placed by.
+            let range = try? await database.rowidRange(description)
+            if query.sort.isEmpty, !query.isFiltered { await browser.setRowidRange(range) }
+            guard let self, token == self.orderToken, !Task.isCancelled else { return }
+            self.reloadTask = nil
+            self.rowidRange = range
+            for index in shown.sorted() { self.load(page: index) }
+            self.startAnchorScan()
         }
     }
 
@@ -214,6 +295,7 @@ final class GridModel {
             }
             return .loading
         }
+        if outdatedPages.contains(index) { load(page: index) }
         let offset = row % pageSize
         guard offset < page.rows.count, column < page.rows[offset].count else { return .missing }
         return .loaded(page.rows[offset][column])
@@ -355,8 +437,9 @@ final class GridModel {
         }
     }
 
+    /// Fetches a page that isn't loaded, or whose rows are out of date.
     private func load(page index: Int) {
-        guard pages[index] == nil, inFlight[index] == nil, index >= 0 else { return }
+        guard pages[index] == nil || outdatedPages.contains(index), inFlight[index] == nil, index >= 0 else { return }
         let browser = self.browser
         let columns = self.columns
         let token = orderToken
@@ -391,6 +474,7 @@ final class GridModel {
     private func apply(_ loaded: TableBrowser.LoadedPage, contents: [[CellContent]]) {
         let index = loaded.index
         pages[index] = GridPage(rows: contents, keys: loaded.rowKeys, isApproximate: loaded.isApproximate)
+        outdatedPages.remove(index)
         hasApproximatePages = pages.values.contains { $0.isApproximate }
         if let requested = requestedAt.removeValue(forKey: index) {
             pageLatencies.append(.now - requested)
@@ -422,6 +506,7 @@ final class GridModel {
         let byDistance = pages.keys.sorted { abs($0 - centerPage) > abs($1 - centerPage) }
         for index in byDistance.prefix(pages.count - maxCachedPages) {
             pages[index] = nil
+            outdatedPages.remove(index)
         }
     }
 
@@ -459,7 +544,10 @@ final class GridModel {
         spec = newSpec
         orderToken += 1
         stop()
+        needsReload = false
+        reloadsAfterScan = false
         pages.removeAll()
+        outdatedPages = []
         requestedAt.removeAll()
         hasApproximatePages = false
         loadError = nil
@@ -586,6 +674,7 @@ final class GridModel {
             } catch {
                 guard let self, token == self.orderToken, !(error is CancellationError) else { return }
                 self.indexing = .failed(error.localizedDescription)
+                if self.reloadsAfterScan { self.reload() }
             }
         }
     }
@@ -593,6 +682,7 @@ final class GridModel {
     @ObservationIgnored private var appliedGeneration = 0
 
     private func finishScan(count: RowCount, generation: Int) {
+        defer { if reloadsAfterScan { reload() } }
         let countChanged = count != rowCount
         rowCount = count
         settledSpec = spec

@@ -178,6 +178,30 @@ private struct SnapshotBanner: View {
     }
 }
 
+/// "Updated" for a few seconds after the database changed under the window and its rows were
+/// read again.
+private struct RefreshStatus: View {
+    var date: Date?
+    @State private var isShowing = false
+
+    var body: some View {
+        ZStack {
+            if isShowing, let date {
+                Label("Updated", systemImage: "arrow.clockwise")
+                    .help("Another app changed this database at \(date.formatted(date: .omitted, time: .standard)); Tablet read it again.")
+                    .transition(.opacity)
+            }
+        }
+        .task(id: date) {
+            guard date != nil else { return }
+            withAnimation(.easeOut(duration: 0.15)) { isShowing = true }
+            // A newer change restarts the task; leave the label showing for it.
+            guard (try? await Task.sleep(for: .seconds(3))) != nil else { return }
+            withAnimation(.easeIn(duration: 0.6)) { isShowing = false }
+        }
+    }
+}
+
 struct StatusBar: View {
     var session: DatabaseSession
     var grid: GridModel
@@ -226,6 +250,7 @@ struct StatusBar: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 8)
+            RefreshStatus(date: session.lastRefresh)
             if let job = session.export {
                 ExportStatus(job: job)
             }

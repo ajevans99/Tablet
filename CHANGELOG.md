@@ -29,6 +29,8 @@ The first public release: a read-only SQLite browser for macOS 27 on Apple silic
   statement at the cursor (⌘Return), results in the same grid with sorting, filters, export and
   followable foreign keys, `PRAGMA` and `EXPLAIN` output, and saved queries and history per
   database.
+- Changes other apps make to an open database appear within about a second, in place, keeping
+  the sort, filter, selection and scroll position. New, altered and dropped tables update too.
 - Tabs, and windows that come back as they were left after a relaunch.
 - A welcome window with recent databases, a Settings window, and Help menu links.
 - Signed with Developer ID and notarized; also installable with Homebrew.
