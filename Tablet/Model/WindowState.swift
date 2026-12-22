@@ -1,9 +1,13 @@
+import Foundation
 import SQLiteCore
 
 /// What a window shows, saved with the window so it comes back the same when macOS restores it:
-/// the table, its sort and filter, the focused cell, and which panes are open.
+/// the table, its sort and filter, the focused cell, the query showing, and which panes are open.
 struct WindowState: Codable, Equatable {
     var table: String?
+    /// The query showing in place of the table, if any. Its rows aren't saved: it runs again
+    /// when asked.
+    var query: UUID?
     /// `nil` when the table is unsorted and unfiltered.
     var spec: QuerySpec?
     var focusRow: Int?
@@ -14,8 +18,8 @@ struct WindowState: Codable, Equatable {
 
 extension DatabaseSession {
     var windowState: WindowState {
-        var state = WindowState(table: selectedTableName, detailMode: detailMode, showsInspector: showsInspector)
-        if let grid {
+        var state = WindowState(table: selectedTableName, query: activeQueryID, detailMode: detailMode, showsInspector: showsInspector)
+        if let grid = tableGrid {
             if grid.spec != QuerySpec(table: grid.description.ref) { state.spec = grid.spec }
             if let focus = grid.focus {
                 state.focusRow = focus.row
@@ -32,6 +36,9 @@ extension DatabaseSession {
         guard LaunchOptions.initialTable == nil else { return }
         detailMode = state.detailMode
         showsInspector = state.showsInspector
+        defer {
+            if let id = state.query, queries.contains(where: { $0.id == id }) { showQuery(id) }
+        }
         guard let name = state.table, let summary = summary(named: name) else { return }
         let focus = state.focusRow.map { (row: $0, column: state.focusColumn) }
         show(summary.id) { description in

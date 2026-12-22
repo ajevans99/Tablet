@@ -55,12 +55,22 @@ private struct SessionView: View {
             SidebarView(session: session)
                 .navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 360)
         } detail: {
-            TableDetailView(session: session)
-                .modifier(FilterField(model: session.filterBar, isFocused: $filterFocused))
-                .inspector(isPresented: $session.showsInspector) {
-                    InspectorView(session: session)
-                        .inspectorColumnWidth(min: 260, ideal: 300, max: 420)
+            // The table's grid stays in the hierarchy while a query shows, so coming back to it
+            // keeps its scroll position.
+            ZStack {
+                TableDetailView(session: session)
+                    .opacity(session.activeQuery == nil ? 1 : 0)
+                    .allowsHitTesting(session.activeQuery == nil)
+                    .accessibilityHidden(session.activeQuery != nil)
+                if let query = session.activeQuery {
+                    QueryDetailView(session: session, query: query)
                 }
+            }
+            .modifier(FilterField(model: session.filterBar, isFocused: $filterFocused))
+            .inspector(isPresented: $session.showsInspector) {
+                InspectorView(session: session)
+                    .inspectorColumnWidth(min: 260, ideal: 300, max: 420)
+            }
         }
         .navigationSubtitle(subtitle)
         .toolbar {
@@ -76,13 +86,15 @@ private struct SessionView: View {
                 .controlGroupStyle(.navigation)
             }
             ToolbarItem(placement: .principal) {
-                Picker("Show", selection: $session.detailMode) {
-                    Label("Data", systemImage: "tablecells").tag(DetailMode.data)
-                    Label("Structure", systemImage: "list.bullet.rectangle").tag(DetailMode.structure)
+                if session.activeQuery == nil {
+                    Picker("Show", selection: $session.detailMode) {
+                        Label("Data", systemImage: "tablecells").tag(DetailMode.data)
+                        Label("Structure", systemImage: "list.bullet.rectangle").tag(DetailMode.structure)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelStyle(.titleOnly)
+                    .help("Show the table’s rows or its structure")
                 }
-                .pickerStyle(.segmented)
-                .labelStyle(.titleOnly)
-                .help("Show the table’s rows or its structure")
             }
             // In a narrow window the toolbar drops low-priority items into its overflow menu
             // first; the inspector also has ⌃⌘I and a View menu item.
@@ -128,7 +140,11 @@ private struct SessionView: View {
 
     private var subtitle: String {
         var parts: [String] = []
-        if let table = session.selectedTableName { parts.append(table) }
+        if let query = session.activeQuery {
+            parts.append(query.name)
+        } else if let table = session.selectedTableName {
+            parts.append(table)
+        }
         parts.append(session.openMode == .immutable ? "Read-only snapshot" : "Read-only")
         if let size = session.opened.info.fileSize {
             parts.append(size.formatted(.byteCount(style: .file)))

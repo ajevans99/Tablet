@@ -99,6 +99,7 @@ private struct StructurePage: View {
             case .view: ["View"]
             case .virtual: ["Virtual table"]
             case .shadow: ["Shadow table"]
+            case .query: ["Query"]
             }
         if let module = structure.module { badges.append(module) }
         if summary.isWithoutRowID { badges.append("WITHOUT ROWID") }

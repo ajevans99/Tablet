@@ -46,7 +46,7 @@ struct TabletCommands: Commands {
                 Button("Structure") { session?.detailMode = .structure }
                     .keyboardShortcut("2")
             }
-            .disabled(session == nil)
+            .disabled(session == nil || session?.activeQuery != nil)
         }
         CommandGroup(after: .sidebar) {
             Button(session?.showsInspector == true ? "Hide Inspector" : "Show Inspector") {
@@ -74,6 +74,18 @@ struct TabletCommands: Commands {
             Button("Forward") { session?.goForward() }
                 .keyboardShortcut("]")
                 .disabled(!(session?.canGoForward ?? false))
+        }
+        CommandMenu("Query") {
+            Button("New Query") { session?.newQuery() }
+                .keyboardShortcut("n", modifiers: [.command, .option])
+                .disabled(session == nil)
+            Divider()
+            Button("Run") { session?.runQuery() }
+                .keyboardShortcut(.return, modifiers: .command)
+                .disabled(session?.activeQuery == nil || session?.isRunningQuery == true)
+            Button("Stop") { session?.stop() }
+                .keyboardShortcut(".")
+                .disabled(!(session?.canStop ?? false))
         }
         CommandGroup(after: .textEditing) {
             Section {

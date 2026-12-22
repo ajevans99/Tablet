@@ -95,5 +95,5 @@ These update the table in [0002](0002-sqlitecore-public-api.md):
 
 - Exports need other formats (SQL `INSERT` statements, Excel, Parquet) or options (delimiter,
   header, NULL text). `RowWriter` is the place for them.
-- The SQL editor arrives: exporting a query result will need its own statement, because user SQL
-  must not be wrapped as a subquery.
+- ~~The SQL editor arrives.~~ Query results export through the same path, because a query is a
+  relation; see [0006](0006-sql-queries.md).

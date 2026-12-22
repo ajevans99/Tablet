@@ -32,7 +32,13 @@ final class DatabaseSession {
     var showsCommandPalette = false
     /// Tables, views and (once loaded) their columns, for the command palette.
     private(set) var paletteItems: [PaletteItem] = []
-    private(set) var grid: GridModel?
+    /// The selected table's rows, kept while a query is showing.
+    private(set) var tableGrid: GridModel?
+    /// The rows on screen: the selected query's, or the selected table's.
+    var grid: GridModel? {
+        if let activeQuery { return activeQuery.result?.grid }
+        return tableGrid
+    }
     private(set) var structure: TableStructure?
     private(set) var structureError: String?
     /// The toolbar's filter field, showing the grid's filters.
@@ -58,10 +64,16 @@ final class DatabaseSession {
     var canGoBack: Bool { !backStack.isEmpty }
     var canGoForward: Bool { !forwardStack.isEmpty }
 
-    /// A table with a sort and filter, as Back and Forward return to it.
+    /// A table or query with a sort and filter, as Back and Forward return to it.
     struct Place {
-        var id: TableSummary.ID
-        var spec: QuerySpec
+        enum Target: Equatable {
+            case table(TableSummary.ID)
+            case query(QueryEditor.ID)
+        }
+
+        var target: Target
+        /// `nil` for a query that hasn't run.
+        var spec: QuerySpec?
         /// The focused row and column, selected again on return.
         var focus: (row: Int, column: String)?
         var arrival: Arrival?
@@ -83,6 +95,16 @@ final class DatabaseSession {
 
     /// Descriptions of tables a foreign key refers to, which don't change while the database is open.
     @ObservationIgnored private var describedTables: [TableSummary.ID: TableDescription] = [:]
+
+    /// The queries in the sidebar, in order, and the one showing instead of a table.
+    var queries: [QueryEditor] = []
+    var activeQueryID: QueryEditor.ID?
+    /// Statements run in this database, newest first.
+    var queryHistory: [QueryHistoryEntry] = []
+    var completionCatalog = SQLCompletionCatalog()
+    @ObservationIgnored let queryStore: QueryStore
+    @ObservationIgnored var querySaveTask: Task<Void, Never>?
+    @ObservationIgnored var completionTask: Task<Void, Never>?
     /// A sort and filter for a table that's still loading, applied when its grid is installed.
     @ObservationIgnored private var pendingSpec: (id: TableSummary.ID, make: (TableDescription) -> Destination?)?
     @ObservationIgnored private var badgeTask: Task<Void, Never>?
@@ -91,7 +113,7 @@ final class DatabaseSession {
     /// The export in progress, or the last one for a few seconds after it finishes.
     var export: ExportJob?
     /// Long scans (anchors, counts) run here so they never block page fetches.
-    @ObservationIgnored private let backgroundDatabase: SQLiteDatabase?
+    @ObservationIgnored let backgroundDatabase: SQLiteDatabase?
     @ObservationIgnored private var reportedFirstRows = false
     @ObservationIgnored private var consumedInitialTable = false
     @ObservationIgnored private var appliedLaunchSpec = false
@@ -107,12 +129,14 @@ final class DatabaseSession {
         self.opened = opened
         self.documentCreatedAt = documentCreatedAt
         self.backgroundDatabase = try? opened.database.makeBackgroundConnection()
+        self.queryStore = QueryStore(database: opened.database.url)
         let preferred = reselect ?? LaunchOptions.initialTable
         let initial = opened.schema.all.first { $0.name == preferred } ?? opened.schema.tables.first ?? opened.schema.views.first
         self.selection = initial?.id
         filterBar.onApply = { [weak self] in self?.detailMode = .data }
         loadSelection()
         loadBadges()
+        loadQueries()
     }
 
     func summary(for id: TableSummary.ID?) -> TableSummary? {
@@ -179,11 +203,11 @@ final class DatabaseSession {
     }
 
     private func install(_ prepared: PreparedTable?) {
-        grid?.stop()
+        tableGrid?.stop()
         guard let prepared else {
-            grid = nil
+            tableGrid = nil
             selectedDescription = nil
-            filterBar.attach(nil)
+            attachFilterBar(nil)
             return
         }
         let model = GridModel(prepared: prepared, database: database, backgroundDatabase: backgroundDatabase, session: self)
@@ -193,8 +217,8 @@ final class DatabaseSession {
             model.onFirstRows = { [weak self] stages in self?.reportFirstRows(table: table, stages: stages) }
         }
         selectedDescription = prepared.description
-        grid = model
-        filterBar.attach(model)
+        tableGrid = model
+        attachFilterBar(model)
         // A jump's destination applies only to the table it was for, even if another was chosen since.
         let pending = pendingSpec
         pendingSpec = nil
@@ -208,7 +232,7 @@ final class DatabaseSession {
         }
         if let spec = launchSpec(for: model) {
             model.apply(spec)
-            filterBar.attach(model)
+            attachFilterBar(model)
         } else {
             model.start()
         }
@@ -268,15 +292,15 @@ final class DatabaseSession {
         showsCommandPalette = false
         detailMode = .data
         if item.kind == .column {
-            if selection == item.tableID, let grid {
+            if activeQuery == nil, selection == item.tableID, let grid = tableGrid {
                 grid.requestSelection(row: grid.focus?.row ?? 0, column: item.name)
                 return
             }
             remember()
             show(item.tableID) { description in (QuerySpec(table: description.ref), (row: 0, column: item.name)) }
-        } else if selection != item.tableID {
+        } else if activeQuery != nil || selection != item.tableID {
             remember()
-            selection = item.tableID
+            showTable(item.tableID)
         }
     }
 
@@ -288,9 +312,14 @@ final class DatabaseSession {
     }
 
     private func currentPlace() -> Place? {
-        guard let grid, let selection else { return nil }
+        if let activeQuery {
+            let grid = activeQuery.result?.grid
+            let focus = grid?.focus.map { (row: $0.row, column: grid!.columns[$0.column].name) }
+            return Place(target: .query(activeQuery.id), spec: grid?.spec, focus: focus, arrival: nil)
+        }
+        guard let grid = tableGrid, let selection else { return nil }
         let focus = grid.focus.map { (row: $0.row, column: grid.columns[$0.column].name) }
-        return Place(id: selection, spec: grid.spec, focus: focus, arrival: arrival)
+        return Place(target: .table(selection), spec: grid.spec, focus: focus, arrival: arrival)
     }
 
     func goBack() {
@@ -308,7 +337,18 @@ final class DatabaseSession {
     private func go(to place: Place) {
         detailMode = .data
         arrival = place.arrival
-        show(place.id) { _ in (place.spec, place.focus.map { (row: $0.row, column: Optional($0.column)) }) }
+        let selection = place.focus.map { (row: $0.row, column: Optional($0.column)) }
+        switch place.target {
+        case .table(let id):
+            guard let spec = place.spec else { return }
+            show(id) { _ in (spec, selection) }
+        case .query(let id):
+            guard queries.contains(where: { $0.id == id }) else { return }
+            showQuery(id)
+            if let grid = activeQuery?.result?.grid, let spec = place.spec, spec.table == grid.spec.table {
+                apply((spec, selection), to: grid)
+            }
+        }
     }
 
     // MARK: Notices
@@ -325,6 +365,8 @@ final class DatabaseSession {
     func dismissNotice(_ id: Notice.ID) {
         if notice?.id == id { notice = nil }
     }
+
+    func clearNotice() { notice = nil }
 
     // MARK: Foreign keys
 
@@ -458,7 +500,8 @@ final class DatabaseSession {
 
     func show(_ id: TableSummary.ID, make: @escaping (TableDescription) -> Destination?) {
         notice = nil
-        if selection == id, let grid {
+        leaveQuery()
+        if selection == id, let grid = tableGrid {
             if let destination = make(grid.description) {
                 apply(destination, to: grid)
             }
@@ -468,12 +511,18 @@ final class DatabaseSession {
         }
     }
 
-    private func apply(_ destination: Destination, to grid: GridModel) {
+    func apply(_ destination: Destination, to grid: GridModel) {
         grid.apply(destination.spec)
-        filterBar.attach(grid)
+        attachFilterBar(grid)
         if let selection = destination.selection {
             grid.requestSelection(row: selection.row, column: selection.column)
         }
+    }
+
+    /// Points the toolbar's filter field at `grid` if it's the grid on screen, and not, say, a
+    /// table that finished loading while a query is showing.
+    func attachFilterBar(_ grid: GridModel?) {
+        if grid === self.grid { filterBar.attach(grid) }
     }
 
     /// Stops a sort or filter that's still running and goes back to the last finished one.
@@ -485,6 +534,7 @@ final class DatabaseSession {
 
     /// Called when a grid learns the exact count of its table.
     func noteRowCount(_ count: RowCount, for id: TableSummary.ID) {
+        guard summary(for: id) != nil else { return }
         if count.isExact || rowCountBadges[id] == nil {
             rowCountBadges[id] = count
         }
@@ -515,6 +565,9 @@ final class DatabaseSession {
         selectionTask?.cancel()
         structureTask?.cancel()
         badgeTask?.cancel()
-        grid?.stop()
+        completionTask?.cancel()
+        tableGrid?.stop()
+        for query in queries { query.close() }
+        if querySaveTask != nil { saveQueries() }
     }
 }

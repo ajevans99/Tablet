@@ -3,7 +3,6 @@ import SwiftUI
 
 struct TableDetailView: View {
     var session: DatabaseSession
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         // A VStack rather than safeAreaInset: the grid ignores the top safe area so rows scroll
@@ -28,37 +27,13 @@ struct TableDetailView: View {
                 StructureView(session: session)
             }
         }
-        .overlay(alignment: .bottom) {
-            if let notice = session.notice {
-                NoticeView(notice: notice) { session.dismissNotice(notice.id) }
-                    // Above the status bar.
-                    .padding(.bottom, 38)
-                    .padding(.horizontal, 16)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-                    .task(id: notice.id) {
-                        try? await Task.sleep(for: .seconds(6))
-                        session.dismissNotice(notice.id)
-                    }
-            }
-        }
-        .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: session.notice)
-    }
-
-    private func gridActions(for grid: GridModel) -> GridActions {
-        GridActions(
-            followForeignKey: { [weak session, weak grid] row, column, key in
-                guard let session, let grid else { return }
-                session.followForeignKey(grid: grid, row: row, column: column, key: key)
-            },
-            showInspector: { [weak session] in session?.showsInspector = true },
-            copy: { [weak session] format in session?.copy(format) }
-        )
+        .modifier(NoticeOverlay(session: session))
     }
 
     @ViewBuilder private var data: some View {
         Group {
-            if let grid = session.grid {
-                DataGrid(model: grid, actions: gridActions(for: grid))
+            if let grid = session.tableGrid {
+                DataGrid(model: grid, actions: session.gridActions(for: grid))
                     .ignoresSafeArea(.container, edges: .top)
                     .overlay {
                         if let arrival = session.arrival(for: grid), grid.rowCount == .exact(0) {
@@ -83,6 +58,43 @@ struct TableDetailView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+    }
+}
+
+extension DatabaseSession {
+    func gridActions(for grid: GridModel) -> GridActions {
+        GridActions(
+            followForeignKey: { [weak self, weak grid] row, column, key in
+                guard let self, let grid else { return }
+                followForeignKey(grid: grid, row: row, column: column, key: key)
+            },
+            showInspector: { [weak self] in self?.showsInspector = true },
+            copy: { [weak self] format in self?.copy(format) }
+        )
+    }
+}
+
+/// The session's notice, over the bottom of the rows.
+struct NoticeOverlay: ViewModifier {
+    var session: DatabaseSession
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .overlay(alignment: .bottom) {
+                if let notice = session.notice {
+                    NoticeView(notice: notice) { session.dismissNotice(notice.id) }
+                        // Above the status bar.
+                        .padding(.bottom, 38)
+                        .padding(.horizontal, 16)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .task(id: notice.id) {
+                            try? await Task.sleep(for: .seconds(6))
+                            session.dismissNotice(notice.id)
+                        }
+                }
+            }
+            .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: session.notice)
     }
 }
 
@@ -166,13 +178,18 @@ private struct SnapshotBanner: View {
     }
 }
 
-private struct StatusBar: View {
+struct StatusBar: View {
     var session: DatabaseSession
     var grid: GridModel
+    /// Shown before the row count, such as how long a query took.
+    var leading: String?
     @AppStorage(Preferences.showsPerformanceDetailsKey) private var showsPerformanceDetails = false
 
     var body: some View {
         HStack(spacing: 14) {
+            if let leading {
+                Text(leading).monospacedDigit()
+            }
             Text(rowCountText)
                 .monospacedDigit()
                 .contentTransition(.numericText())
@@ -267,7 +284,9 @@ private struct StatusBar: View {
                         .labelStyle(.iconOnly)
                         .buttonStyle(.borderless)
                         .help("Stop, and go back to the previous rows (⌘.)")
-                        .keyboardShortcut(".", modifiers: .command)
+                } else if grid.query.rowKey == .none {
+                    Text("Counting rows")
+                        .help("Reading every row in the background to count them. Browsing works meanwhile.")
                 } else {
                     Text("Indexing pages")
                         .help("Reading the table in the background so any row can be reached directly. Browsing works meanwhile.")

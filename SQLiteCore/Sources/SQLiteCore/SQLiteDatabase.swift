@@ -285,6 +285,7 @@ public final class SQLiteDatabase: Sendable {
     /// Uses `sqlite_stat1` when `ANALYZE` has run, otherwise `max(rowid) - min(rowid) + 1`
     /// (two b-tree descents; exact for dense rowids, an overestimate when rows were deleted).
     public func estimatedRowCount(_ table: TableDescription) async throws -> RowCount {
+        guard table.summary.kind != .query else { return .unknown }
         let pageCount = Int(header.isPageCountValid ? header.pageCount : 0)
         let pageSize = header.pageSize
         return try await read { db in

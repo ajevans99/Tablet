@@ -35,6 +35,16 @@ public enum SQLiteCoreError: Error, Sendable, Hashable, LocalizedError {
     /// Any other SQLite failure, with SQLite's primary result code and message. For example
     /// "no such table: main.gone" for a view that references a dropped table.
     case sqlite(code: Int32, message: String)
+    /// A query to run has no statement, only whitespace or comments.
+    case emptyQuery
+    /// A query to run has more than one statement.
+    case multipleStatements
+    /// A query would change the database. The payload is its first keyword, such as `DELETE`.
+    case notReadOnly(String)
+    /// A query doesn't return rows (`BEGIN`, `ATTACH`, `ANALYZE`). The payload is its first keyword.
+    case noRows(String)
+    /// A `PRAGMA` that sets something, or has no table-valued form to read it with.
+    case pragmaUnavailable(name: String, reason: String)
 
     public var errorDescription: String? {
         switch self {
@@ -60,6 +70,16 @@ public enum SQLiteCoreError: Error, Sendable, Hashable, LocalizedError {
             "“\(url.lastPathComponent)” couldn’t be saved. \(underlying)"
         case .sqlite(_, let message):
             "SQLite error: \(message)."
+        case .emptyQuery:
+            "There’s no statement to run."
+        case .multipleStatements:
+            "Run one statement at a time: select it, or put the cursor in it."
+        case .notReadOnly(let keyword):
+            "Tablet only reads databases, so it doesn’t run \(keyword) statements."
+        case .noRows(let keyword):
+            "\(keyword) doesn’t return rows. Tablet runs statements that read: SELECT, WITH, VALUES, PRAGMA and EXPLAIN."
+        case .pragmaUnavailable(let name, let reason):
+            "PRAGMA \(name) can’t run in Tablet: \(reason)"
         }
     }
 

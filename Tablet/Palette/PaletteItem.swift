@@ -38,7 +38,7 @@ nonisolated struct PaletteItem: Identifiable, Hashable, Sendable {
         let kind: Kind =
             if table.isSystem { .system } else {
                 switch table.kind {
-                case .view: .view
+                case .view, .query: .view
                 case .virtual: .virtualTable
                 case .table, .shadow: .table
                 }

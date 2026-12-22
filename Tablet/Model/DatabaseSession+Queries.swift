@@ -1,0 +1,202 @@
+import Foundation
+import SQLiteCore
+
+/// Queries: the sidebar's Queries section, running them, and remembering them per database.
+extension DatabaseSession {
+    /// What the sidebar has selected: a table or view, or a query.
+    enum SidebarItem: Hashable {
+        case table(TableSummary.ID)
+        case query(QueryEditor.ID)
+    }
+
+    var activeQuery: QueryEditor? {
+        guard let activeQueryID else { return nil }
+        return queries.first { $0.id == activeQueryID }
+    }
+
+    var sidebarSelection: SidebarItem? {
+        get { activeQueryID.map(SidebarItem.query) ?? selection.map(SidebarItem.table) }
+        set {
+            switch newValue {
+            case .table(let id): showTable(id)
+            case .query(let id): showQuery(id)
+            case nil: break
+            }
+        }
+    }
+
+    /// Shows a table, leaving the query that was showing.
+    func showTable(_ id: TableSummary.ID) {
+        leaveQuery()
+        if selection != id { selection = id }
+    }
+
+    func showQuery(_ id: QueryEditor.ID) {
+        guard activeQueryID != id, let query = queries.first(where: { $0.id == id }) else { return }
+        clearNotice()
+        pauseShownQuery()
+        activeQueryID = id
+        query.result?.grid.resume()
+        filterBar.attach(query.result?.grid)
+        loadCompletionCatalog()
+    }
+
+    /// Shows the selected table again, if a query was showing.
+    func leaveQuery() {
+        guard activeQueryID != nil else { return }
+        pauseShownQuery()
+        activeQueryID = nil
+        filterBar.attach(tableGrid)
+    }
+
+    /// Stops counting the rows of a query that's going out of sight; ``showQuery(_:)`` resumes it.
+    private func pauseShownQuery() {
+        activeQuery?.result?.grid.stop()
+    }
+
+    // MARK: Editing the list
+
+    /// Adds a query and shows it, starting from `sql` or a `SELECT` of the selected table.
+    @discardableResult
+    func newQuery(sql: String? = nil) -> QueryEditor {
+        let text = sql ?? selectedTableName.map { "SELECT * FROM \(SQLCompletionCatalog.identifier($0))\n" } ?? ""
+        let query = QueryEditor(SavedQuery(id: UUID(), name: nextQueryName(), sql: text))
+        query.selectedRange = NSRange(location: (text as NSString).length, length: 0)
+        observe(query)
+        queries.append(query)
+        detailMode = .data
+        showQuery(query.id)
+        query.requestFocus()
+        saveQueriesSoon()
+        return query
+    }
+
+    func duplicateQuery(_ id: QueryEditor.ID) {
+        guard let original = queries.first(where: { $0.id == id }) else { return }
+        let copy = QueryEditor(SavedQuery(id: UUID(), name: "\(original.name) copy", sql: original.sql))
+        observe(copy)
+        queries.insert(copy, at: (queries.firstIndex { $0.id == id } ?? queries.count - 1) + 1)
+        showQuery(copy.id)
+        saveQueriesSoon()
+    }
+
+    func deleteQuery(_ id: QueryEditor.ID) {
+        guard let index = queries.firstIndex(where: { $0.id == id }) else { return }
+        if activeQueryID == id { leaveQuery() }
+        queries[index].close()
+        queries.remove(at: index)
+        saveQueriesSoon()
+    }
+
+    private func nextQueryName() -> String {
+        let names = Set(queries.map(\.name))
+        var number = 1
+        while names.contains("Query \(number)") { number += 1 }
+        return "Query \(number)"
+    }
+
+    private func observe(_ query: QueryEditor) {
+        query.onChange = { [weak self] in self?.saveQueriesSoon() }
+    }
+
+    // MARK: Running
+
+    var isRunningQuery: Bool { activeQuery?.isRunning == true }
+
+    /// Runs the shown query's selected text, or the statement around its cursor.
+    func runQuery() {
+        guard let query = activeQuery else { return }
+        clearNotice()
+        let statement = query.statementToRun()
+        if !SQLScript.statements(in: statement).isEmpty { recordHistory(statement) }
+        let database = self.database
+        let name = query.name
+        let started = ContinuousClock.now
+        query.begin(
+            Task { [weak self, weak query] in
+                do {
+                    let prepared = try await database.describeQuery(statement, name: name)
+                    let table = try await PreparedTable.prepare(prepared.description, database: database)
+                    try Task.checkCancellation()
+                    guard let self, let query else { return }
+                    let grid = GridModel(prepared: table, database: database, backgroundDatabase: self.backgroundDatabase, session: self)
+                    query.finish(.init(grid: grid, prepared: prepared, elapsed: ContinuousClock.now - started))
+                    if self.activeQueryID == query.id {
+                        grid.start()
+                        self.filterBar.attach(grid)
+                    }
+                } catch is CancellationError {
+                } catch {
+                    query?.fail(error.localizedDescription)
+                }
+            })
+    }
+
+    /// Stops what Stop (⌘.) stops: a query that's running, or else a sort or filter.
+    func stop() {
+        if let query = activeQuery, query.isRunning {
+            query.cancel()
+        } else {
+            cancelQuery()
+        }
+    }
+
+    var canStop: Bool { isRunningQuery || grid?.isApplyingQuery == true }
+
+    // MARK: History and saving
+
+    private func recordHistory(_ statement: String) {
+        queryHistory.removeAll { $0.sql == statement }
+        queryHistory.insert(QueryHistoryEntry(sql: statement, date: .now), at: 0)
+        if queryHistory.count > QueryStore.historyLimit { queryHistory.removeLast(queryHistory.count - QueryStore.historyLimit) }
+        saveQueriesSoon()
+    }
+
+    func clearHistory() {
+        queryHistory = []
+        saveQueriesSoon()
+    }
+
+    func loadQueries() {
+        let contents = queryStore.load()
+        queries = contents.queries.map(QueryEditor.init)
+        queries.forEach(observe)
+        queryHistory = contents.history
+    }
+
+    /// Saves after typing pauses, rather than on every keystroke.
+    func saveQueriesSoon() {
+        querySaveTask?.cancel()
+        querySaveTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(500))
+            guard !Task.isCancelled else { return }
+            self?.saveQueries()
+        }
+    }
+
+    func saveQueries() {
+        querySaveTask?.cancel()
+        querySaveTask = nil
+        queryStore.save(QueryStore.Contents(queries: queries.map(\.saved), history: queryHistory))
+    }
+
+    // MARK: Completion
+
+    /// Fills the editor's completions: table names at once, their columns in the background.
+    func loadCompletionCatalog() {
+        guard completionTask == nil else { return }
+        let relations = schema.tables + schema.views
+        completionCatalog = SQLCompletionCatalog(tables: relations.map(\.name))
+        let database = backgroundDatabase ?? self.database
+        completionTask = Task { [weak self] in
+            var columns: [String: [String]] = [:]
+            for relation in relations {
+                guard !Task.isCancelled else { return }
+                // Tables whose module is missing can't be described; their names still complete.
+                guard let description = try? await database.describe(relation) else { continue }
+                columns[relation.name.lowercased()] = description.browsableColumns.map(\.name)
+            }
+            self?.completionCatalog.columns = columns
+        }
+    }
+}

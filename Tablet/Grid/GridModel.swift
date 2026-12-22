@@ -194,6 +194,14 @@ final class GridModel {
         inFlight.removeAll()
     }
 
+    /// Starts the background scan again after ``stop()``, unless it had finished.
+    func resume() {
+        switch indexing {
+        case .done, .failed: break
+        case .idle, .running: startAnchorScan()
+        }
+    }
+
     // MARK: Cells
 
     func cell(row: Int, column: Int) -> CellState {
@@ -627,6 +635,17 @@ nonisolated struct PreparedTable: Sendable {
 
     @concurrent
     static func prepare(_ summary: TableSummary, database: SQLiteDatabase) async throws -> PreparedTable {
+        try await prepare(summary: summary, described: nil, database: database)
+    }
+
+    /// Prepares rows already described, such as a query's (``SQLiteDatabase/describeQuery(_:name:)``).
+    @concurrent
+    static func prepare(_ description: TableDescription, database: SQLiteDatabase) async throws -> PreparedTable {
+        try await prepare(summary: description.summary, described: description, database: database)
+    }
+
+    @concurrent
+    private static func prepare(summary: TableSummary, described: TableDescription?, database: SQLiteDatabase) async throws -> PreparedTable {
         let started = ContinuousClock.now
         var stages: [String: Double] = [:]
         var mark = started
@@ -635,7 +654,7 @@ nonisolated struct PreparedTable: Sendable {
             stages[name] = Telemetry.milliseconds(now - mark)
             mark = now
         }
-        let description = try await database.describe(summary)
+        let description = if let described { described } else { try await database.describe(summary) }
         lap("describe")
         let estimate = (try? await database.estimatedRowCount(description)) ?? .unknown
         lap("estimate")

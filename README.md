@@ -14,7 +14,7 @@ that keeps each value's SQLite storage class visible (numbers, text, NULL, BLOBs
 in the App Sandbox. It's built with SwiftUI's 2027 document API, `NSTableView`, and
 [GRDB](https://github.com/groue/GRDB.swift).
 
-> **Status:** 0.1, the read-only browser. Browsing only: no SQL editor and no editing yet. What's
+> **Status:** 0.1, the read-only browser, with read-only SQL queries; no editing yet. What's
 > changed in each version is in [CHANGELOG.md](CHANGELOG.md). Spike measurements and findings are
 > in [docs/spike-results.md](docs/spike-results.md), and engine decisions in
 > [docs/decisions](docs/decisions/README.md). To help, start with [CONTRIBUTING.md](CONTRIBUTING.md).
@@ -86,10 +86,21 @@ an option to show performance details (page and open timings).
   with every value in full. Edit ▸ Copy with Column Names (⌥⌘C) adds a header line, Copy as JSON
   gives typed JSON, and Copy Cell Value (⇧⌘C) copies the focused cell. Right-click a row for the
   same commands. Up to 100,000 rows at a time; export larger selections.
-- **Export** with File ▸ Export Rows: CSV, TSV or JSON of the current table or view, with its
-  filter and sort, every row in full. It runs in the background with progress and Stop in the
-  status bar (a million rows take about 1.5 s). NULL is an empty field and an empty string is
-  `""`; BLOBs are hex in CSV and TSV and base64 in JSON. Details are in
+- **Queries**: Query ▸ New Query (⌥⌘N), the + New Query row in the sidebar, or New Query on a
+  table's context menu opens a SQL editor with syntax colors. ⌘Return runs the selection, or the
+  statement the cursor is in, so one query can hold several statements. Esc completes table,
+  column and function names, and typing `orders.` or an alias such as `o.` offers that table's
+  columns. Results appear in the same grid as a table, so sorting, filters, copy, export, the
+  inspector and foreign keys work on them too: a column that comes straight from a foreign key
+  (`o.customer_id AS buyer`) can still be followed. Only statements that read run (`SELECT`,
+  `WITH`, `VALUES`, `EXPLAIN`, and pragmas that report, such as `PRAGMA table_info(orders)`).
+  Queries and a History menu of the statements you've run are kept per database in Tablet's own
+  storage, never in the database; rename, duplicate or delete a query from its context menu.
+  Details are in [0006](docs/decisions/0006-sql-queries.md).
+- **Export** with File ▸ Export Rows: CSV, TSV or JSON of the current table, view or query
+  result, with its filter and sort, every row in full. It runs in the background with progress
+  and Stop in the status bar (a million rows take about 1.5 s). NULL is an empty field and an
+  empty string is `""`; BLOBs are hex in CSV and TSV and base64 in JSON. Details are in
   [0005](docs/decisions/0005-copy-and-export.md).
 
 ## Keyboard shortcuts
@@ -104,7 +115,10 @@ an option to show performance details (page and open timings).
 | ⌃⌘I | Show or hide the inspector |
 | ⌘K | Jump to a table, view or column |
 | ⌘F | Filter rows (Return keeps a filter as a token) |
-| ⌘. | Stop a running sort or filter and go back to the previous rows |
+| ⌥⌘N | New query |
+| ⌘Return | Run the selection, or the statement the cursor is in |
+| Esc (in a query) | Complete a table, column or function name |
+| ⌘. | Stop a running query, or a sort or filter (going back to the previous rows) |
 | ⌘[ | Go back, for example after following a foreign key |
 | ⌘] | Go forward again |
 | Double-click | Show the cell in the inspector, opening it if it's closed |

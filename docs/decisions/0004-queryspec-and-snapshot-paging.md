@@ -125,8 +125,7 @@ These update the table in [0002](0002-sqlitecore-public-api.md):
 ## Consequences
 
 - No user SQL is involved: filters compile to bound predicates on one table or view. The SQL
-  editor will need its own paging (it must not wrap user SQL in a subquery), which is a separate
-  decision.
+  editor pages a query's result as a subquery with offsets; see [0006](0006-sql-queries.md).
 - A filter on a large table without a usable index reads the whole table once in the background
   (about 280 ms for an any-column `LIKE` over 1M rows). Pages near the top appear at once,
   because the first page stops at 256 matches.

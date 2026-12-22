@@ -4,21 +4,44 @@ import SwiftUI
 struct SidebarView: View {
     @Bindable var session: DatabaseSession
     @State private var filter = ""
+    @State private var renaming: QueryEditor.ID?
+    @State private var deleting: QueryEditor?
 
     var body: some View {
-        List(selection: $session.selection) {
+        List(selection: $session.sidebarSelection) {
             section("Tables", items: session.schema.tables, systemImage: "tablecells")
             section("Views", items: session.schema.views, systemImage: "eye")
+            queriesSection
             section("System", items: session.schema.system, systemImage: "gearshape")
         }
         .listStyle(.sidebar)
         .searchable(text: $filter, placement: .sidebar, prompt: "Filter")
         .overlay {
-            if session.schema.all.isEmpty {
+            if session.schema.all.isEmpty, session.queries.isEmpty {
                 ContentUnavailableView("No Tables", systemImage: "tablecells", description: Text("This database is empty."))
-            } else if !filter.isEmpty, filtered(session.schema.all).isEmpty {
+            } else if !filter.isEmpty, filtered(session.schema.all).isEmpty, filteredQueries.isEmpty {
                 ContentUnavailableView.search(text: filter)
             }
+        }
+        .onDeleteCommand {
+            if let query = session.activeQuery { deleting = query }
+        }
+        .confirmationDialog(
+            "Delete “\(deleting?.name ?? "")”?",
+            isPresented: Binding {
+                deleting != nil
+            } set: {
+                if !$0 { deleting = nil }
+            },
+            presenting: deleting
+        ) { query in
+            Button("Delete", role: .destructive) {
+                session.deleteQuery(query.id)
+                deleting = nil
+            }
+            Button("Cancel", role: .cancel) { deleting = nil }
+        } message: { _ in
+            Text("Its SQL is removed from this database’s queries. The History menu still has the statements it ran.")
         }
     }
 
@@ -29,10 +52,50 @@ struct SidebarView: View {
             Section(title) {
                 ForEach(shown) { table in
                     SidebarRow(table: table, systemImage: icon(for: table, default: systemImage), count: session.rowCountBadges[table.id])
-                        .tag(table.id)
+                        .tag(DatabaseSession.SidebarItem.table(table.id))
+                        .contextMenu {
+                            Button("New Query") {
+                                session.newQuery(sql: "SELECT * FROM \(SQLCompletionCatalog.identifier(table.name))\n")
+                            }
+                        }
                 }
             }
         }
+    }
+
+    @ViewBuilder
+    private var queriesSection: some View {
+        if filter.isEmpty || !filteredQueries.isEmpty {
+            Section("Queries") {
+                ForEach(filteredQueries) { query in
+                    QueryRow(query: query, isRenaming: renaming == query.id) {
+                        if query.name.trimmingCharacters(in: .whitespaces).isEmpty { query.name = "Untitled Query" }
+                        renaming = nil
+                    }
+                    .tag(DatabaseSession.SidebarItem.query(query.id))
+                    .contextMenu {
+                        Button("Rename") { renaming = query.id }
+                        Button("Duplicate") { session.duplicateQuery(query.id) }
+                        Divider()
+                        Button("Delete…") { deleting = query }
+                    }
+                }
+                if filter.isEmpty {
+                    Button {
+                        session.newQuery()
+                    } label: {
+                        Label("New Query", systemImage: "plus")
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Write SQL to run against this database (⌥⌘N)")
+                }
+            }
+        }
+    }
+
+    private var filteredQueries: [QueryEditor] {
+        filter.isEmpty ? session.queries : session.queries.filter { $0.name.localizedStandardContains(filter) }
     }
 
     private func filtered(_ items: [TableSummary]) -> [TableSummary] {
@@ -42,6 +105,38 @@ struct SidebarView: View {
     private func icon(for table: TableSummary, default systemImage: String) -> String {
         if table.kind == .virtual { return "square.stack.3d.up" }
         return systemImage
+    }
+}
+
+private struct QueryRow: View {
+    @Bindable var query: QueryEditor
+    var isRenaming: Bool
+    var endRenaming: () -> Void
+    @FocusState private var nameFocused: Bool
+
+    var body: some View {
+        if isRenaming {
+            TextField("Name", text: $query.name)
+                .focused($nameFocused)
+                .onSubmit(endRenaming)
+                .onAppear { nameFocused = true }
+                .onChange(of: nameFocused) { _, focused in
+                    if !focused { endRenaming() }
+                }
+        } else {
+            Label {
+                Text(query.name)
+            } icon: {
+                if query.isRunning {
+                    ProgressView().controlSize(.mini)
+                } else {
+                    Image(systemName: "text.page")
+                }
+            }
+            .lineLimit(1)
+            .truncationMode(.middle)
+            .help(query.sql.isEmpty ? query.name : query.sql)
+        }
     }
 }
 

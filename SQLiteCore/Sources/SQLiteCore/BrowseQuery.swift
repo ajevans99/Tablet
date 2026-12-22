@@ -70,8 +70,8 @@ struct PageQuery: Sendable {
 ///   one index range, `(s, key) > (?, ?)` and `s IS NULL` or `s IS NOT NULL`. A single `OR`
 ///   predicate makes SQLite scan the index from the start when sorting descending.
 /// - Views have no key and fall back to `LIMIT/OFFSET`.
-/// - The table itself is the `FROM` clause: nothing is ever wrapped in a subquery. Filters are
-///   a `WHERE` predicate compiled from a ``QuerySpec``.
+/// - The table itself is the `FROM` clause; only a query someone wrote is wrapped in a subquery
+///   (see ``TableRef/subquery``). Filters are a `WHERE` predicate compiled from a ``QuerySpec``.
 public struct BrowseQuery: Sendable, Hashable {
     public var table: TableRef
     public var columns: [String]

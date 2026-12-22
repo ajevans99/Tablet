@@ -59,21 +59,32 @@ public enum ColumnPresentation: Sendable, Hashable {
 public struct TableRef: Sendable, Hashable, Codable, CustomStringConvertible {
     public var schema: String
     public var name: String
+    /// For a query someone wrote (see ``SQLiteDatabase/describeQuery(_:name:)``), the `SELECT`
+    /// whose rows stand in for a table's. `name` is then only the query's title.
+    public var subquery: String?
 
-    public init(schema: String = "main", name: String) {
+    public init(schema: String = "main", name: String, subquery: String? = nil) {
         self.schema = schema
         self.name = name
+        self.subquery = subquery
     }
 
-    /// `"schema"."name"`, safe to interpolate into SQL.
-    public var quoted: String { "\(schema.sqlIdentifier).\(name.sqlIdentifier)" }
-    public var description: String { "\(schema).\(name)" }
+    /// `"schema"."name"`, or a query's `SELECT` in parentheses, safe to interpolate into SQL as
+    /// a `FROM` clause. The newline keeps a trailing `--` comment from swallowing the `)`.
+    public var quoted: String {
+        if let subquery { return "(\n\(subquery)\n)" }
+        return "\(schema.sqlIdentifier).\(name.sqlIdentifier)"
+    }
+
+    public var description: String { subquery == nil ? "\(schema).\(name)" : "query:\(name)" }
 }
 
 /// One entry of `PRAGMA table_list`: enough to populate a sidebar without describing columns.
 public struct TableSummary: Sendable, Hashable, Identifiable {
     public enum Kind: String, Sendable, Hashable {
         case table, view, virtual, shadow
+        /// The rows of a statement someone wrote; never in a ``DatabaseSchema``.
+        case query
     }
 
     public var ref: TableRef
@@ -251,24 +262,9 @@ enum SchemaIntrospection {
         }
         guard !columns.isEmpty else { throw SQLiteCoreError.unknownTable(ref.name) }
 
-        var foreignKeys: [Int: ForeignKeyInfo] = [:]
+        var foreignKeys: [ForeignKeyInfo] = []
         if summary.kind == .table {
-            for row in try Row.fetchAll(
-                db,
-                sql: "SELECT id, \"table\", \"from\", \"to\", on_update, on_delete FROM pragma_foreign_key_list(?, ?) ORDER BY id, seq",
-                arguments: [ref.name, ref.schema]
-            ) {
-                let id: Int = row["id"]
-                var fk =
-                    foreignKeys[id]
-                    ?? ForeignKeyInfo(
-                        id: id, destinationTable: row["table"], originColumns: [], destinationColumns: [],
-                        onUpdate: row["on_update"], onDelete: row["on_delete"]
-                    )
-                fk.originColumns.append(row["from"])
-                fk.destinationColumns.append(row["to"])
-                foreignKeys[id] = fk
-            }
+            foreignKeys = try Self.foreignKeys(db, ref)
         }
 
         var indexes: [IndexInfo] = []
@@ -307,11 +303,33 @@ enum SchemaIntrospection {
         return TableDescription(
             summary: summary,
             columns: columns,
-            foreignKeys: foreignKeys.values.sorted { $0.id < $1.id },
+            foreignKeys: foreignKeys,
             indexes: indexes,
             sql: sql,
             rowKey: rowKey(for: summary, columns: columns)
         )
+    }
+
+    /// A table's foreign keys, in `PRAGMA foreign_key_list` order.
+    static func foreignKeys(_ db: Database, _ ref: TableRef) throws -> [ForeignKeyInfo] {
+        var foreignKeys: [Int: ForeignKeyInfo] = [:]
+        for row in try Row.fetchAll(
+            db,
+            sql: "SELECT id, \"table\", \"from\", \"to\", on_update, on_delete FROM pragma_foreign_key_list(?, ?) ORDER BY id, seq",
+            arguments: [ref.name, ref.schema]
+        ) {
+            let id: Int = row["id"]
+            var fk =
+                foreignKeys[id]
+                ?? ForeignKeyInfo(
+                    id: id, destinationTable: row["table"], originColumns: [], destinationColumns: [],
+                    onUpdate: row["on_update"], onDelete: row["on_delete"]
+                )
+            fk.originColumns.append(row["from"])
+            fk.destinationColumns.append(row["to"])
+            foreignKeys[id] = fk
+        }
+        return foreignKeys.values.sorted { $0.id < $1.id }
     }
 
     static func createStatement(_ db: Database, _ ref: TableRef) throws -> String? {
@@ -346,7 +364,7 @@ enum SchemaIntrospection {
 
     static func rowKey(for summary: TableSummary, columns: [ColumnInfo]) -> RowKey {
         switch summary.kind {
-        case .view:
+        case .view, .query:
             return .none
         case .table, .shadow, .virtual:
             if summary.isWithoutRowID {
