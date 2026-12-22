@@ -243,6 +243,31 @@ import Testing
             ])
     }
 
+    /// Following each of a book's keys finds the row it refers to: through the primary key when
+    /// the key names no columns, across both columns of a composite key, within the same table,
+    /// nothing for a NULL, and no row for the orphan.
+    @Test func foreignKeysFindTheRowsTheyReferTo() async throws {
+        let database = try Corpus.open("foreign-keys.sqlite")
+        let books = try await database.table("books")
+        let rows = try await database.fetchPage(BrowseQuery(books, spec: QuerySpec(table: books.ref)), start: .first, limit: 10).rows
+        let columns = books.columns.map(\.name)
+        func follow(book: Int, to table: String) async throws -> [String]? {
+            let key = try #require(books.foreignKeys.first { $0.destinationTable == table })
+            let values = key.originColumns.map { rows[book - 1][columns.firstIndex(of: $0)!].value }
+            let destination = try await database.table(table)
+            guard let filters = key.filters(matching: values, in: destination) else { return nil }
+            let query = try BrowseQuery(destination, spec: QuerySpec(table: destination.ref, filters: filters))
+            return try await database.fetchPage(query, start: .first, limit: 10).rows.map { row in
+                row.map(\.value.description).joined(separator: ",")
+            }
+        }
+        #expect(try await follow(book: 1, to: "authors") == ["1,\"Ursula K. Le Guin\""])
+        #expect(try await follow(book: 1, to: "editions") == ["\"978-0441478125\",2"])
+        #expect(try await follow(book: 3, to: "books") == ["2,\"Parable of the Sower\",2,\"978-0446675505\",1,NULL"])
+        #expect(try await follow(book: 3, to: "editions") == nil)  // isbn and printing are NULL
+        #expect(try await follow(book: 4, to: "authors") == [])  // author 999 doesn't exist
+    }
+
     // MARK: Values
 
     @Test func textAndBlobEdgeCasesKeepTheirStorageClass() async throws {

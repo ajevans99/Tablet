@@ -36,6 +36,9 @@ public struct QuerySpec: Sendable, Hashable, Codable {
 /// compiled: `amount > 10` compares numbers for a `REAL` column, `name = 007` compares text for a
 /// `TEXT` column, and a number typed for a column without a declared type is compared as a
 /// number. For a column declared `BOOLEAN`, `true`/`false`/`yes`/`no` mean 1 and 0.
+///
+/// A filter made from a value in the database (``init(column:equalTo:)``, as when following a
+/// foreign key) sets ``storageClass`` instead, and compares the value as it was stored.
 public struct Filter: Sendable, Hashable, Codable {
     public enum Comparison: String, Sendable, Hashable, Codable, CaseIterable {
         /// Case-insensitive for ASCII letters (SQLite's `LIKE`).
@@ -59,11 +62,41 @@ public struct Filter: Sendable, Hashable, Codable {
     public var column: String?
     public var comparison: Comparison
     public var value: String
+    /// When set, ``value`` is read as exactly this storage class rather than as typed text:
+    /// `42` is the INTEGER 42, `00123` stays TEXT even for a column without a declared type
+    /// (where a typed number is compared as a number), and a BLOB is written as hexadecimal
+    /// digits. SQLite still applies the column's affinity, as it does when it compares a foreign
+    /// key with the key it refers to.
+    public var storageClass: StorageClass?
 
     public init(column: String?, _ comparison: Comparison, _ value: String = "") {
         self.column = column
         self.comparison = comparison
         self.value = value
+    }
+
+    /// Matches rows whose `column` equals `value` as stored, such as the value of a foreign key.
+    /// `nil` for NULL, which equals nothing.
+    public init?(column: String, equalTo value: DatabaseValue) {
+        switch value.storage {
+        case .null: return nil
+        case .int64(let integer): self.init(column: column, .equals, String(integer))
+        case .double(let real): self.init(column: column, .equals, "\(real)")
+        case .string(let text): self.init(column: column, .equals, text)
+        case .blob(let data): self.init(column: column, .equals, data.hexDigits)
+        }
+        storageClass = value.storageClass
+    }
+
+    /// The value to bind when ``storageClass`` is set and ``value`` reads as that class.
+    var storedValue: DatabaseValue? {
+        switch storageClass {
+        case .integer: Int64(value)?.databaseValue
+        case .real: Double(value)?.databaseValue
+        case .text: value.databaseValue
+        case .blob: Data(hexDigits: value)?.databaseValue
+        case .null, nil: nil
+        }
     }
 
     /// Matches rows where any column contains `text`.
@@ -99,7 +132,7 @@ enum FilterCompiler {
         if let name = filter.column {
             guard let column = visible.first(where: { $0.name == name }) ?? visible.first(where: { $0.name.lowercased() == name.lowercased() })
             else { throw .unknownColumn(name) }
-            return predicate(filter.comparison, filter.value, column: column)
+            return predicate(filter, column: column)
         }
         // Any column: skip columns declared as BLOB, whose bytes aren't text to search.
         let searched = visible.filter { $0.presentation != .blob }
@@ -107,7 +140,7 @@ enum FilterCompiler {
         var parts: [String] = []
         var arguments: [DatabaseValue] = []
         for column in searched {
-            let compiled = predicate(filter.comparison, filter.value, column: column)
+            let compiled = predicate(filter, column: column)
             parts.append(compiled.sql)
             arguments += compiled.arguments
         }
@@ -120,10 +153,10 @@ enum FilterCompiler {
         return SQLPredicate(sql: parts.count == 1 ? parts[0] : parts.map { "(\($0))" }.joined(separator: joiner), arguments: arguments)
     }
 
-    private static func predicate(_ comparison: Filter.Comparison, _ value: String, column: ColumnInfo) -> SQLPredicate {
+    private static func predicate(_ filter: Filter, column: ColumnInfo) -> SQLPredicate {
         let c = column.name.sqlIdentifier
-        let escaped = escapeLike(value)
-        switch comparison {
+        let escaped = escapeLike(filter.value)
+        switch filter.comparison {
         case .contains:
             return SQLPredicate(sql: "\(c) LIKE ? ESCAPE '\\'", arguments: ["%\(escaped)%".databaseValue])
         case .doesNotContain:
@@ -133,18 +166,18 @@ enum FilterCompiler {
         case .endsWith:
             return SQLPredicate(sql: "\(c) LIKE ? ESCAPE '\\'", arguments: ["%\(escaped)".databaseValue])
         case .equals:
-            return SQLPredicate(sql: "\(c) = ?", arguments: [bind(value, for: column)])
+            return SQLPredicate(sql: "\(c) = ?", arguments: [bind(filter, for: column)])
         case .notEquals:
             // People expect "is not 5" to include rows with no value; SQL's `<>` would drop them.
-            return SQLPredicate(sql: "(\(c) IS NULL OR \(c) <> ?)", arguments: [bind(value, for: column)])
+            return SQLPredicate(sql: "(\(c) IS NULL OR \(c) <> ?)", arguments: [bind(filter, for: column)])
         case .lessThan:
-            return SQLPredicate(sql: "\(c) < ?", arguments: [bind(value, for: column)])
+            return SQLPredicate(sql: "\(c) < ?", arguments: [bind(filter, for: column)])
         case .lessThanOrEqual:
-            return SQLPredicate(sql: "\(c) <= ?", arguments: [bind(value, for: column)])
+            return SQLPredicate(sql: "\(c) <= ?", arguments: [bind(filter, for: column)])
         case .greaterThan:
-            return SQLPredicate(sql: "\(c) > ?", arguments: [bind(value, for: column)])
+            return SQLPredicate(sql: "\(c) > ?", arguments: [bind(filter, for: column)])
         case .greaterThanOrEqual:
-            return SQLPredicate(sql: "\(c) >= ?", arguments: [bind(value, for: column)])
+            return SQLPredicate(sql: "\(c) >= ?", arguments: [bind(filter, for: column)])
         case .isNull:
             return SQLPredicate(sql: "\(c) IS NULL", arguments: [])
         case .isNotNull:
@@ -170,7 +203,13 @@ enum FilterCompiler {
         return result
     }
 
-    /// The value to bind for a comparison with `column`.
+    /// The value to bind for a comparison with `column`: a stored value as it was stored, or
+    /// typed text as described below.
+    static func bind(_ filter: Filter, for column: ColumnInfo) -> DatabaseValue {
+        filter.storedValue ?? bind(filter.value, for: column)
+    }
+
+    /// The value to bind for text typed for `column`.
     ///
     /// A bound parameter has no affinity, so SQLite converts it with the column's affinity when
     /// the column has `INTEGER`, `REAL`, `NUMERIC` or `TEXT` affinity, and binding the typed text

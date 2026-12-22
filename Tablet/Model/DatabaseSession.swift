@@ -20,7 +20,10 @@ final class DatabaseSession {
 
     var selection: TableSummary.ID? {
         didSet {
-            if selection != oldValue { loadSelection() }
+            if selection != oldValue {
+                notice = nil
+                loadSelection()
+            }
         }
     }
 
@@ -44,15 +47,42 @@ final class DatabaseSession {
 
     @ObservationIgnored private var selectionTask: Task<Void, Never>?
     @ObservationIgnored private var structureTask: Task<Void, Never>?
-    /// Where foreign-key jumps came from, for Back.
-    private(set) var backStack: [BackEntry] = []
+    /// Places visited before the current one, for Back (⌘[), and after it, for Forward (⌘]).
+    private(set) var backStack: [Place] = []
+    private(set) var forwardStack: [Place] = []
+    /// The foreign key followed to reach the rows on screen, while they're still those rows.
+    private(set) var arrival: Arrival?
+    /// Why the last thing asked for couldn't be done, shown briefly over the grid.
+    private(set) var notice: Notice?
 
-    struct BackEntry {
+    var canGoBack: Bool { !backStack.isEmpty }
+    var canGoForward: Bool { !forwardStack.isEmpty }
+
+    /// A table with a sort and filter, as Back and Forward return to it.
+    struct Place {
         var id: TableSummary.ID
         var spec: QuerySpec
         /// The focused row and column, selected again on return.
         var focus: (row: Int, column: String)?
+        var arrival: Arrival?
     }
+
+    /// How a followed foreign key led to the rows on screen.
+    struct Arrival: Equatable {
+        var table: TableSummary.ID
+        var filters: [Filter]
+        /// The key's table and columns, as `books.author_id`.
+        var origin: String
+        var destination: String
+    }
+
+    struct Notice: Identifiable, Equatable {
+        let id = UUID()
+        var message: String
+    }
+
+    /// Descriptions of tables a foreign key refers to, which don't change while the database is open.
+    @ObservationIgnored private var describedTables: [TableSummary.ID: TableDescription] = [:]
     /// A sort and filter for a table that's still loading, applied when its grid is installed.
     @ObservationIgnored private var pendingSpec: (id: TableSummary.ID, make: (TableDescription) -> Destination?)?
     @ObservationIgnored private var badgeTask: Task<Void, Never>?
@@ -250,68 +280,184 @@ final class DatabaseSession {
         }
     }
 
-    /// Adds where the window is now to the Back stack.
+    /// Adds where the window is now to the Back list, before going somewhere new.
     private func remember() {
-        guard let grid, let selection else { return }
+        if let place = currentPlace() { backStack.append(place) }
+        forwardStack = []
+        arrival = nil
+    }
+
+    private func currentPlace() -> Place? {
+        guard let grid, let selection else { return nil }
         let focus = grid.focus.map { (row: $0.row, column: grid.columns[$0.column].name) }
-        backStack.append(BackEntry(id: selection, spec: grid.spec, focus: focus))
+        return Place(id: selection, spec: grid.spec, focus: focus, arrival: arrival)
+    }
+
+    func goBack() {
+        guard let place = backStack.popLast() else { return }
+        if let current = currentPlace() { forwardStack.append(current) }
+        go(to: place)
+    }
+
+    func goForward() {
+        guard let place = forwardStack.popLast() else { return }
+        if let current = currentPlace() { backStack.append(current) }
+        go(to: place)
+    }
+
+    private func go(to place: Place) {
+        detailMode = .data
+        arrival = place.arrival
+        show(place.id) { _ in (place.spec, place.focus.map { (row: $0.row, column: Optional($0.column)) }) }
+    }
+
+    // MARK: Notices
+
+    /// Says briefly, over the grid, why something couldn't be done; VoiceOver reads it too.
+    func showNotice(_ message: String) {
+        notice = Notice(message: message)
+        NSAccessibility.post(
+            element: NSApp.mainWindow ?? NSApp as Any, notification: .announcementRequested,
+            userInfo: [.announcement: message, .priority: NSAccessibilityPriorityLevel.high.rawValue]
+        )
+    }
+
+    func dismissNotice(_ id: Notice.ID) {
+        if notice?.id == id { notice = nil }
     }
 
     // MARK: Foreign keys
 
-    /// Opens the row that a foreign-key cell refers to: the referenced table, filtered to the
-    /// key's values. Back (⌘[) returns.
-    func followForeignKey(grid: GridModel, row: Int, column: Int) {
+    /// The foreign keys `column` of `grid` is part of: usually one, but a column can be in several.
+    func foreignKeys(of grid: GridModel, column: Int) -> [ForeignKeyInfo] {
         let name = grid.columns[column].name
-        guard let fk = grid.description.foreignKeys.first(where: { $0.originColumns.contains(name) }),
-            let destination = summary(named: fk.destinationTable),
-            let locator = grid.locator(forRow: row)
-        else {
-            NSSound.beep()
-            return
+        return grid.description.foreignKeys.filter { $0.originColumns.contains(name) }
+    }
+
+    /// The foreign key that led to `grid`'s rows, while it still shows them.
+    func arrival(for grid: GridModel) -> Arrival? {
+        guard let arrival, arrival.table == grid.description.summary.id, arrival.filters == grid.spec.filters else { return nil }
+        return arrival
+    }
+
+    /// Opens the row that a foreign-key cell refers to: the referenced table, filtered to the
+    /// key's values as they're stored. Back (⌘[) returns. `key` (a ``ForeignKeyInfo/id``) picks
+    /// one of the column's keys when it's part of several; otherwise the first is followed. When
+    /// the key refers to nothing (a NULL) or can't be followed, a notice says why.
+    func followForeignKey(grid: GridModel, row: Int, column: Int, key: Int? = nil) {
+        let name = grid.columns[column].name
+        guard let fk = foreignKeys(of: grid, column: column).first(where: { key == nil || $0.id == key }) else { return }
+        guard let destination = summary(named: fk.destinationTable) else {
+            return showNotice("\(name) refers to \(fk.destinationTable), but this database has no table by that name.")
         }
-        let indexes = fk.originColumns.compactMap { origin in grid.columns.firstIndex { $0.name == origin } }
-        guard indexes.count == fk.originColumns.count else { return NSSound.beep() }
+        guard let locator = grid.locator(forRow: row) else {
+            return showNotice("This row is still loading. Try again in a moment.")
+        }
         let database = self.database
         let query = grid.query
+        let origin = Self.originName(of: fk, in: grid.description)
         Task {
-            guard let cells = try? await database.fetchRow(query, at: locator) else { return NSSound.beep() }
-            let values = indexes.map { cells[$0].isTruncated ? nil : cells[$0].value.filterText }
-            guard values.allSatisfy({ $0 != nil }) else { return NSSound.beep() }
-            open(destination, columns: fk.destinationColumns, values: values.compactMap(\.self))
+            do {
+                // Whole values: a preview of a long TEXT or BLOB key wouldn't match.
+                var cells: [Cell] = []
+                for column in fk.originColumns {
+                    guard let cell = try await database.fetchCell(query, column: column, at: locator) else {
+                        return showNotice("This row no longer exists.")
+                    }
+                    cells.append(cell)
+                }
+                if let null = zip(fk.originColumns, cells).first(where: { $0.1.storageClass == .null }) {
+                    return showNotice("\(null.0) is NULL, so this row doesn’t refer to a row in \(fk.destinationTable).")
+                }
+                let table = try await description(of: destination)
+                guard let filters = fk.filters(matching: cells.map(\.value), in: table) else {
+                    return showNotice("\(origin) can’t be followed: \(fk.destinationTable) has no primary key or matching columns for it.")
+                }
+                remember()
+                arrival = Arrival(table: destination.id, filters: filters, origin: origin, destination: destination.name)
+                detailMode = .data
+                show(destination.id) { description in
+                    (QuerySpec(table: description.ref, filters: filters), (row: 0, column: filters.first?.column))
+                }
+            } catch is CancellationError {
+            } catch {
+                showNotice(error.localizedDescription)
+            }
         }
     }
 
-    /// Shows `destination` filtered to rows whose `columns` (`nil` meaning its primary key)
-    /// equal `values`.
-    private func open(_ destination: TableSummary, columns: [String?], values: [String]) {
-        remember()
-        let make: (TableDescription) -> QuerySpec? = { description in
-            let primaryKey = description.columns.filter { $0.primaryKeyPosition > 0 }
-                .sorted { $0.primaryKeyPosition < $1.primaryKeyPosition }.map(\.name)
-            var keys = primaryKey.makeIterator()
-            let resolved = columns.compactMap { $0 ?? keys.next() }
-            guard resolved.count == values.count else { return nil }
-            var spec = QuerySpec(table: description.ref)
-            spec.filters = zip(resolved, values).map { Filter(column: $0, .equals, $1) }
-            return spec
-        }
-        detailMode = .data
-        show(destination.id) { description in
-            make(description).map { spec in (spec, (row: 0, column: spec.filters.first?.column)) }
-        }
+    /// What a foreign key in a row refers to, for the inspector.
+    enum Reference: Equatable {
+        /// The referenced row, with a short label when it has text to show.
+        case row(table: String, label: String?)
+        /// No row has the key's values.
+        case missing(table: String)
     }
 
-    func goBack() {
-        guard let last = backStack.popLast() else { return }
-        detailMode = .data
-        show(last.id) { _ in (last.spec, last.focus.map { (row: $0.row, column: Optional($0.column)) }) }
+    /// What the foreign key in `column` refers to, given the row's `cells` in `grid`'s column
+    /// order. `nil` when there's nothing to show: a NULL, a value cut short in `cells`, or a key
+    /// that can't be followed.
+    func reference(grid: GridModel, cells: [Cell], column: Int) async -> Reference? {
+        guard let fk = foreignKeys(of: grid, column: column).first, let destination = summary(named: fk.destinationTable)
+        else { return nil }
+        var keyCells: [Cell] = []
+        for origin in fk.originColumns {
+            guard let index = grid.columns.firstIndex(where: { $0.name == origin }), index < cells.count,
+                !cells[index].isTruncated, cells[index].storageClass != .null
+            else { return nil }
+            keyCells.append(cells[index])
+        }
+        guard let table = try? await description(of: destination),
+            let filters = fk.filters(matching: keyCells.map(\.value), in: table),
+            let query = try? BrowseQuery(table, spec: QuerySpec(table: table.ref, filters: filters)),
+            let page = try? await database.fetchPage(query, start: .first, limit: 1)
+        else { return nil }
+        guard let row = page.rows.first else { return .missing(table: destination.name) }
+        return .row(table: destination.name, label: Self.label(for: row, columns: query.columns, excluding: filters.compactMap(\.column)))
+    }
+
+    /// A table a foreign key refers to, described once.
+    private func description(of summary: TableSummary) async throws -> TableDescription {
+        if let described = describedTables[summary.id] { return described }
+        let described = try await database.describe(summary)
+        describedTables[summary.id] = described
+        return described
+    }
+
+    /// `books.author_id`, or `books (isbn, printing)` for a key of several columns.
+    static func originName(of fk: ForeignKeyInfo, in table: TableDescription) -> String {
+        fk.originColumns.count == 1
+            ? "\(table.ref.name).\(fk.originColumns[0])"
+            : "\(table.ref.name) (\(fk.originColumns.joined(separator: ", ")))"
+    }
+
+    private static let labelColumns: Set<String> = [
+        "name", "title", "label", "display_name", "displayname", "full_name", "fullname", "username", "email",
+    ]
+
+    /// A few words for a row: its `name`, `title` or similar, or else its first other text as
+    /// `column: value`. Columns in `key` are left out; they're what the user already sees.
+    static func label(for row: [Cell], columns: [String], excluding key: [String]) -> String? {
+        func text(at index: Int) -> String? {
+            guard index < row.count, row[index].storageClass == .text else { return nil }
+            let string = row[index].value.plainText
+            guard !string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+            return CellFormatter.singleLine(string, truncated: row[index].isTruncated)
+        }
+        let lowered = columns.map { $0.lowercased() }
+        if let index = lowered.firstIndex(where: labelColumns.contains), let label = text(at: index) { return label }
+        let keyColumns = Set(key.map { $0.lowercased() })
+        for index in columns.indices where !keyColumns.contains(lowered[index]) {
+            if let label = text(at: index) { return "\(columns[index]): \(label)" }
+        }
+        return nil
     }
 
     /// What to show after a jump: a sort and filter, and the row to select once it loads.
     typealias Destination = (spec: QuerySpec, selection: (row: Int, column: String?)?)
 
     func show(_ id: TableSummary.ID, make: @escaping (TableDescription) -> Destination?) {
+        notice = nil
         if selection == id, let grid {
             if let destination = make(grid.description) {
                 apply(destination, to: grid)

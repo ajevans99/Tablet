@@ -218,6 +218,33 @@ import Testing
         #expect(try await rows(Filter(column: "t", .beginsWith, "X")) == [nil])  // LIKE ignores ASCII case
     }
 
+    @Test func storedValuesAreComparedAsTheyWereStored() async throws {
+        let fixture = try Fixture { db in
+            try db.execute(sql: "CREATE TABLE a(id INTEGER PRIMARY KEY, u, t TEXT, i INTEGER)")
+            try db.execute(
+                sql: "INSERT INTO a VALUES (1, '00123', '7', 7), (2, '42', 'x', 8), (3, 42, '42', 42), (4, x'00ff', NULL, NULL), (5, 2.5, NULL, NULL)"
+            )
+        }
+        defer { fixture.remove() }
+        let database = try fixture.open()
+        let table = try await database.table("a")
+        func ids(_ filter: Filter?) async throws -> [Int64?] {
+            let query = try BrowseQuery(table, spec: QuerySpec(table: table.ref, filters: [try #require(filter)]))
+            return ints(try await database.fetchPage(query, start: .first, limit: 10).rows)
+        }
+        // Without a declared type nothing is converted: text that looks like a number stays text.
+        #expect(try await ids(Filter(column: "u", equalTo: "00123".databaseValue)) == [1])
+        #expect(try await ids(Filter(column: "u", equalTo: "42".databaseValue)) == [2])
+        #expect(try await ids(Filter(column: "u", .equals, "42")) == [3])  // typed, 42 is a number
+        #expect(try await ids(Filter(column: "u", equalTo: 42.databaseValue)) == [3])
+        #expect(try await ids(Filter(column: "u", equalTo: Data([0x00, 0xFF]).databaseValue)) == [4])
+        #expect(try await ids(Filter(column: "u", equalTo: 2.5.databaseValue)) == [5])
+        // Declared columns apply their affinity, as SQLite does when it checks a foreign key.
+        #expect(try await ids(Filter(column: "t", equalTo: 7.databaseValue)) == [1])
+        #expect(try await ids(Filter(column: "i", equalTo: "42".databaseValue)) == [3])
+        #expect(Filter(column: "u", equalTo: .null) == nil)
+    }
+
     @Test func identifiersAreQuotedAndValuesBound() async throws {
         let fixture = try Self.makeFixture()
         defer { fixture.remove() }
@@ -289,7 +316,10 @@ import Testing
     @Test func specsRoundTripThroughJSON() throws {
         let spec = QuerySpec(
             table: TableRef(name: "events"), columns: ["id", "name"],
-            filters: [Filter(column: "amount", .greaterThan, "10"), .anyColumn(contains: "café")],
+            filters: [
+                Filter(column: "amount", .greaterThan, "10"), .anyColumn(contains: "café"),
+                try #require(Filter(column: "code", equalTo: "00123".databaseValue)),
+            ],
             sort: [SortSpec(column: "name", ascending: false)], limit: 50
         )
         let data = try JSONEncoder().encode(spec)

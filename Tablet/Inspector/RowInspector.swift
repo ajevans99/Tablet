@@ -56,7 +56,7 @@ struct RowInspector: View {
 
     @ViewBuilder private var valueSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            ColumnTitle(column: column) {
+            ColumnTitle(column: column, refersToNothing: value.value?.cell.value.isNull == true) {
                 session.followForeignKey(grid: grid, row: focus.row, column: focus.column)
             }
             HStack(spacing: 6) {
@@ -79,6 +79,10 @@ struct RowInspector: View {
                 }
             }
             .accessibilityElement(children: .combine)
+            if column.foreignKeyTarget != nil {
+                ReferenceLabel(session: session, grid: grid, cells: row.value, column: focus.column)
+                    .font(.callout)
+            }
             if let note = value.value?.affinityNote {
                 Label(note, systemImage: "exclamationmark.triangle.fill")
                     .font(.caption)
@@ -217,6 +221,8 @@ private struct RowHeader: View {
 
 private struct ColumnTitle: View {
     var column: GridColumn
+    /// A NULL foreign key refers to no row, so there's nothing to open.
+    var refersToNothing = false
     var followForeignKey: () -> Void
 
     var body: some View {
@@ -242,6 +248,7 @@ private struct ColumnTitle: View {
                 Button("Open", systemImage: "arrow.right.circle", action: followForeignKey)
                     .labelStyle(.titleAndIcon)
                     .controlSize(.small)
+                    .disabled(refersToNothing)
                     .help("Open the row in \(target) that this value refers to (⌘-click in the grid)")
             }
         }
@@ -282,6 +289,62 @@ struct StorageBadge: View {
     }
 }
 
+/// What a foreign-key value refers to: a few words from the referenced row, or that there's no
+/// such row. Shows nothing for a NULL.
+private struct ReferenceLabel: View {
+    var session: DatabaseSession
+    var grid: GridModel
+    var cells: [Cell]?
+    var column: Int
+    @State private var reference: DatabaseSession.Reference?
+
+    private struct Load: Hashable {
+        var grid: ObjectIdentifier
+        var column: Int
+        var key: [Cell]?
+    }
+
+    /// The row's values for the key, so the label reloads only when they change.
+    private var load: Load {
+        let names = session.foreignKeys(of: grid, column: column).first?.originColumns ?? []
+        let key = cells.map { cells in
+            names.compactMap { name in grid.columns.firstIndex { $0.name == name }.flatMap { $0 < cells.count ? cells[$0] : nil } }
+        }
+        return Load(grid: ObjectIdentifier(grid), column: column, key: key)
+    }
+
+    var body: some View {
+        ZStack(alignment: .leading) {
+            switch reference {
+            case .row(let table, let label)?:
+                Label {
+                    Text(label.map { "\($0) in \(table)" } ?? "A row in \(table)")
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                } icon: {
+                    Image(systemName: "arrow.turn.down.right")
+                }
+                .foregroundStyle(.secondary)
+                .help("The row this value refers to")
+            case .missing(let table)?:
+                Label("No row in \(table) has this value", systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.orange)
+                    .symbolRenderingMode(.multicolor)
+                    .lineLimit(1)
+            case nil:
+                Color.clear.frame(width: 0, height: 0)
+            }
+        }
+        .task(id: load) {
+            reference = nil
+            guard let cells else { return }
+            let loaded = await session.reference(grid: grid, cells: cells, column: column)
+            guard !Task.isCancelled else { return }
+            reference = loaded
+        }
+    }
+}
+
 /// Every value in the focused row; selecting one focuses that column.
 private struct RowFields: View {
     var session: DatabaseSession
@@ -315,7 +378,18 @@ private struct RowFields: View {
     private func field(_ index: Int) -> some View {
         let column = grid.columns[index]
         let cell = cells.flatMap { index < $0.count ? $0[index] : nil }
-        return HStack(spacing: 6) {
+        return VStack(alignment: .leading, spacing: 2) {
+            fieldLine(index, column: column, cell: cell)
+            if column.foreignKeyTarget != nil {
+                ReferenceLabel(session: session, grid: grid, cells: cells, column: index)
+                    .font(.caption)
+                    .padding(.leading, 22)
+            }
+        }
+    }
+
+    private func fieldLine(_ index: Int, column: GridColumn, cell: Cell?) -> some View {
+        HStack(spacing: 6) {
             Image(systemName: cell.map { StorageBadge.symbolName(for: $0.storageClass) } ?? "circle.dotted")
                 .foregroundStyle(.secondary)
                 .frame(width: 16)
@@ -334,6 +408,7 @@ private struct RowFields: View {
                     Image(systemName: "arrow.right.circle")
                 }
                 .buttonStyle(.borderless)
+                .disabled(cell?.value.isNull == true)
                 .help("Open the row in \(column.foreignKeyTarget ?? "") that this value refers to")
                 .accessibilityLabel("Open referenced row")
             }

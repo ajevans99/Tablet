@@ -5,8 +5,12 @@ import AppKit
 protocol GridTableViewDelegate: AnyObject {
     /// A click landed on `column` (a `tableColumns` index), after selection tracking finished.
     func gridTableView(_ tableView: GridTableView, didClickRow row: Int, column: Int)
-    /// ⌘-click. Return `true` if it was handled (a foreign-key jump), so selection is left alone.
+    /// ⌘-click, or a click on a foreign-key cell's arrow. Return `true` if it was handled (a
+    /// foreign-key jump), so selection is left alone.
     func gridTableView(_ tableView: GridTableView, commandClickedRow row: Int, column: Int) -> Bool
+    /// Whether the cell holds a foreign key that can be followed: it shows an arrow on hover, and
+    /// looks like a link with ⌘ held.
+    func gridTableView(_ tableView: GridTableView, hasLinkAtRow row: Int, column: Int) -> Bool
     /// ← or →: move the focused cell by `delta` columns.
     func gridTableView(_ tableView: GridTableView, moveFocusBy delta: Int)
     /// Return or Enter on a selected row, or a double-click on one: shows the inspector.
@@ -43,7 +47,7 @@ final class GridTableView: NSTableView {
         let point = convert(event.locationInWindow, from: nil)
         let row = row(at: point)
         let column = displayedColumn(at: point)
-        if event.modifierFlags.contains(.command), row >= 0, column >= 0,
+        if row >= 0, column >= 0, event.modifierFlags.contains(.command) || isOverLinkArrow(event, row: row, column: column),
             gridDelegate?.gridTableView(self, commandClickedRow: row, column: column) == true
         {
             return
@@ -76,6 +80,119 @@ final class GridTableView: NSTableView {
         } else {
             super.keyDown(with: event)
         }
+    }
+
+    // MARK: Foreign-key links
+
+    /// The foreign-key cell under the pointer, by row and column identifier (columns can be
+    /// dragged into a different order).
+    private var hoveredLink: (row: Int, column: NSUserInterfaceItemIdentifier)?
+    private var isCommandDown = false
+    private var showsPointingHand = false
+    private var linkTrackingArea: NSTrackingArea?
+    private var flagsMonitor: Any?
+    private var resignKeyObserver: NSObjectProtocol?
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let linkTrackingArea { removeTrackingArea(linkTrackingArea) }
+        let area = NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self)
+        addTrackingArea(area)
+        linkTrackingArea = area
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if let flagsMonitor { NSEvent.removeMonitor(flagsMonitor) }
+        if let resignKeyObserver { NotificationCenter.default.removeObserver(resignKeyObserver) }
+        flagsMonitor = nil
+        resignKeyObserver = nil
+        guard let window else { return }
+        // ⌘ changes the look of the cell under the pointer even while another view has focus.
+        flagsMonitor = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
+            self?.commandKeyChanged(event.modifierFlags.contains(.command))
+            return event
+        }
+        resignKeyObserver = NotificationCenter.default.addObserver(
+            forName: NSWindow.didResignKeyNotification, object: window, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.setHoveredLink(nil) }
+        }
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        super.mouseMoved(with: event)
+        isCommandDown = event.modifierFlags.contains(.command)
+        updateHoveredLink(at: event.locationInWindow)
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        super.mouseExited(with: event)
+        setHoveredLink(nil)
+    }
+
+    private func commandKeyChanged(_ isDown: Bool) {
+        guard isDown != isCommandDown else { return }
+        isCommandDown = isDown
+        refreshHoveredLink()
+    }
+
+    /// Finds the link under the pointer again, after scrolling or a reload moved the rows under it.
+    func refreshHoveredLink() {
+        guard let window, window.isKeyWindow else { return setHoveredLink(nil) }
+        updateHoveredLink(at: window.mouseLocationOutsideOfEventStream)
+    }
+
+    private func updateHoveredLink(at windowPoint: NSPoint) {
+        let point = convert(windowPoint, from: nil)
+        // Rows scroll on under the toolbar, where the pointer is over the toolbar instead.
+        var unobscured = visibleRect
+        let topInset = enclosingScrollView?.contentView.contentInsets.top ?? 0
+        unobscured.origin.y += topInset
+        unobscured.size.height -= topInset
+        guard unobscured.contains(point) else { return setHoveredLink(nil) }
+        let row = row(at: point)
+        let column = displayedColumn(at: point)
+        guard row >= 0, column >= 0, gridDelegate?.gridTableView(self, hasLinkAtRow: row, column: column) == true else {
+            return setHoveredLink(nil)
+        }
+        setHoveredLink((row, tableColumns[column].identifier))
+    }
+
+    private func setHoveredLink(_ link: (row: Int, column: NSUserInterfaceItemIdentifier)?) {
+        if let old = hoveredLink, old.row != link?.row || old.column != link?.column {
+            linkCell(old)?.linkHighlight = .none
+        }
+        hoveredLink = link
+        let highlight = linkHighlight(forRow: link?.row ?? -1, column: link?.column)
+        if let link { linkCell(link)?.linkHighlight = highlight }
+        if highlight == .link {
+            NSCursor.pointingHand.set()
+            showsPointingHand = true
+        } else if showsPointingHand {
+            NSCursor.arrow.set()
+            showsPointingHand = false
+        }
+    }
+
+    /// How the cell at `row` in the column with `identifier` shows its link, for a cell view
+    /// that's about to be shown there.
+    func linkHighlight(forRow row: Int, column identifier: NSUserInterfaceItemIdentifier?) -> ValueCellView.LinkHighlight {
+        guard let hoveredLink, hoveredLink.row == row, hoveredLink.column == identifier else { return .none }
+        return isCommandDown ? .link : .arrow
+    }
+
+    private func linkCell(_ link: (row: Int, column: NSUserInterfaceItemIdentifier)) -> ValueCellView? {
+        let column = column(withIdentifier: link.column)
+        guard column >= 0, link.row < numberOfRows else { return nil }
+        return view(atColumn: column, row: link.row, makeIfNecessary: false) as? ValueCellView
+    }
+
+    private func isOverLinkArrow(_ event: NSEvent, row: Int, column: Int) -> Bool {
+        guard let cell = view(atColumn: column, row: row, makeIfNecessary: false) as? ValueCellView,
+            let arrow = cell.linkArrowRect
+        else { return false }
+        return arrow.insetBy(dx: -3, dy: -3).contains(cell.convert(event.locationInWindow, from: nil))
     }
 
     // MARK: Copy

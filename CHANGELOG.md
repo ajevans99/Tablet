@@ -20,7 +20,10 @@ The first public release: a read-only SQLite browser for macOS 27 on Apple silic
 - Structure view: columns, indexes, foreign keys, triggers and the `CREATE` statement.
 - An inspector for the focused cell (JSON, images, property lists, hex, dates) and the database;
   double-click a cell or press Return to open it.
-- Jump To (⌘K) for tables, views and columns, and ⌘-click to follow foreign keys.
+- Jump To (⌘K) for tables, views and columns.
+- Foreign keys you can follow: click the arrow that appears on a key value, ⌘-click it, or use the
+  context menu or the inspector, which previews the referenced row. Back and Forward (⌘[ and ⌘])
+  in the toolbar and Go menu, and a message when a key is NULL or refers to a missing row.
 - Copy as tab-separated text or JSON, and export to CSV, TSV or JSON.
 - Tabs, and windows that come back as they were left after a relaunch.
 - A welcome window with recent databases, a Settings window, and Help menu links.

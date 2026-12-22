@@ -70,7 +70,10 @@ struct TabletCommands: Commands {
             Divider()
             Button("Back") { session?.goBack() }
                 .keyboardShortcut("[")
-                .disabled(session?.backStack.isEmpty ?? true)
+                .disabled(!(session?.canGoBack ?? false))
+            Button("Forward") { session?.goForward() }
+                .keyboardShortcut("]")
+                .disabled(!(session?.canGoForward ?? false))
         }
         CommandGroup(after: .textEditing) {
             Section {

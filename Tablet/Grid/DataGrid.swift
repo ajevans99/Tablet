@@ -313,8 +313,21 @@ struct DataGrid: NSViewRepresentable {
                 tableView.makeView(withIdentifier: ValueCellView.identifier, owner: nil) as? ValueCellView
                 ?? ValueCellView()
             let state = model.cell(row: row, column: index)
-            view.configure(state, trailing: model.columns[index].prefersTrailingAlignment)
+            let column = model.columns[index]
+            view.configure(state, trailing: column.prefersTrailingAlignment, linkTarget: column.foreignKeyTarget)
             view.isFocusedCell = model.focus.map { $0.row == row && $0.column == index } ?? false
+            if let gridTableView = tableView as? GridTableView {
+                view.linkHighlight = gridTableView.linkHighlight(forRow: row, column: tableColumn.identifier)
+            }
+            if view.followLink == nil {
+                view.followLink = { [weak self, weak view] in
+                    guard let self, let view, let tableView = self.tableView else { return false }
+                    let row = tableView.row(for: view)
+                    let column = tableView.column(for: view)
+                    guard row >= 0, column >= 0 else { return false }
+                    return self.gridTableView(tableView, commandClickedRow: row, column: column)
+                }
+            }
             if case .loaded = state { model.noteRowsDisplayed() }
             return view
         }
@@ -400,8 +413,15 @@ struct DataGrid: NSViewRepresentable {
             tableView.selectRowIndexes([row], byExtendingSelection: false)
             model.select(rows: [row], focusRow: row, column: index)
             redrawFocus()
-            followForeignKey(row, index)
+            followForeignKey(row, index, nil)
             return true
+        }
+
+        func gridTableView(_ tableView: GridTableView, hasLinkAtRow row: Int, column: Int) -> Bool {
+            guard let model, actions.followForeignKey != nil, let index = columnIndex(tableView.tableColumns[column]),
+                model.columns[index].foreignKeyTarget != nil, let content = model.loadedCell(row: row, column: index)
+            else { return false }
+            return content.kind != .null
         }
 
         func gridTableView(_ tableView: GridTableView, moveFocusBy delta: Int) {
@@ -436,11 +456,19 @@ struct DataGrid: NSViewRepresentable {
             menu.addItem(withTitle: String(localized: "Copy as JSON"), action: #selector(GridTableView.copyAsJSON(_:)), keyEquivalent: "")
             menu.addItem(withTitle: String(localized: "Copy “\(gridColumn.name)” Value"), action: #selector(GridTableView.copyCell(_:)), keyEquivalent: "")
             menu.addItem(.separator())
-            if gridColumn.foreignKeyTarget != nil, actions.followForeignKey != nil {
-                let item = NSMenuItem(title: String(localized: "Open Referenced Row"), action: #selector(openReferencedRow(_:)), keyEquivalent: "")
-                item.target = self
-                item.representedObject = [row, index]
-                menu.addItem(item)
+            if actions.followForeignKey != nil {
+                // A column can be part of several keys; each gets an item.
+                let keys = model.description.foreignKeys.filter { $0.originColumns.contains(gridColumn.name) }
+                for key in keys {
+                    let title =
+                        keys.count == 1
+                        ? String(localized: "Open Referenced Row in \(key.destinationTable)")
+                        : String(localized: "Open Referenced Row in \(key.destinationTable) (\(key.originColumns.joined(separator: ", ")))")
+                    let item = NSMenuItem(title: title, action: #selector(openReferencedRow(_:)), keyEquivalent: "")
+                    item.target = self
+                    item.representedObject = [row, index, key.id]
+                    menu.addItem(item)
+                }
             }
             let inspect = NSMenuItem(title: String(localized: "Show in Inspector"), action: #selector(showInInspector(_:)), keyEquivalent: "")
             inspect.target = self
@@ -449,8 +477,8 @@ struct DataGrid: NSViewRepresentable {
         }
 
         @objc private func openReferencedRow(_ sender: NSMenuItem) {
-            guard let target = sender.representedObject as? [Int], target.count == 2 else { return }
-            actions.followForeignKey?(target[0], target[1])
+            guard let target = sender.representedObject as? [Int], target.count == 3 else { return }
+            actions.followForeignKey?(target[0], target[1], target[2])
         }
 
         @objc private func showInInspector(_ sender: NSMenuItem) {
@@ -505,6 +533,8 @@ struct DataGrid: NSViewRepresentable {
             tableView.gutter?.layoutTiles()
             let visible = tableView.rows(in: visibleRect)
             model.prefetch(rows: visible.location..<visible.location + max(visible.length, 1))
+            // The rows moved under the pointer.
+            tableView.refreshHoveredLink()
         }
 
         // MARK: GridModelView
@@ -523,6 +553,7 @@ struct DataGrid: NSViewRepresentable {
             }
             tableView.gutter?.setNeedsDisplay(rows: update)
             selectPending()
+            tableView.refreshHoveredLink()
         }
 
         func gridModel(_ model: GridModel, didChangeCellsIn rows: Range<Int>) {
@@ -539,7 +570,11 @@ struct DataGrid: NSViewRepresentable {
                     guard let view = tableView.view(atColumn: column, row: row, makeIfNecessary: false) else { continue }
                     let tableColumn = tableView.tableColumns[column]
                     if let cell = view as? ValueCellView, let index = columnIndex(tableColumn) {
-                        cell.configure(model.cell(row: row, column: index), trailing: model.columns[index].prefersTrailingAlignment)
+                        let gridColumn = model.columns[index]
+                        cell.configure(
+                            model.cell(row: row, column: index), trailing: gridColumn.prefersTrailingAlignment,
+                            linkTarget: gridColumn.foreignKeyTarget
+                        )
                     } else if let cell = view as? RowNumberCellView {
                         cell.configure(row: row, approximate: model.isRowApproximate(row))
                     }

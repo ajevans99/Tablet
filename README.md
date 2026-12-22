@@ -75,8 +75,13 @@ an option to show performance details (page and open timings).
   Duplicate, Rename, Move To, Revert To); Share is still there.
 - **Jump To** (⌘K) finds any table, view or column by a few of its letters. Type `orders.tot` to
   narrow columns to a table; choosing a column selects a row and focuses that column.
-- **Foreign keys**: ⌘-click a foreign-key cell, or use Open in the inspector, to show the row it
-  refers to. Go ▸ Back (⌘[) returns to where you were.
+- **Foreign keys**: an arrow after a column's name marks a foreign key. Hover over one of its values
+  and click the arrow that appears, ⌘-click the value, right-click for Open Referenced Row, or use
+  Open in the inspector, to show the row it refers to. The inspector also previews that row (its
+  name or title when it has one) and says when no row matches. Keys compare exactly as SQLite
+  stores them, so a text key such as `'00123'` finds its row. Go ▸ Back (⌘[) and Forward (⌘]), or
+  the arrows in the toolbar, move between the places you've been; the status bar shows which key
+  brought you to the rows on screen.
 - **Copy** (⌘C) copies the selected rows as tab-separated text that pastes into Numbers or Excel,
   with every value in full. Edit ▸ Copy with Column Names (⌥⌘C) adds a header line, Copy as JSON
   gives typed JSON, and Copy Cell Value (⇧⌘C) copies the focused cell. Right-click a row for the
@@ -100,7 +105,8 @@ an option to show performance details (page and open timings).
 | ⌘K | Jump to a table, view or column |
 | ⌘F | Filter rows (Return keeps a filter as a token) |
 | ⌘. | Stop a running sort or filter and go back to the previous rows |
-| ⌘[ | Go back after following a foreign key |
+| ⌘[ | Go back, for example after following a foreign key |
+| ⌘] | Go forward again |
 | Double-click | Show the cell in the inspector, opening it if it's closed |
 | ⌘-click | Follow the foreign key in a cell |
 | ↑ ↓ ← → | Move the selection and the focused cell |

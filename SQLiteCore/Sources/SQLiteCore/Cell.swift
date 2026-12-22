@@ -2,7 +2,7 @@ import Foundation
 public import GRDB
 
 /// SQLite's five storage classes.
-public enum StorageClass: String, Sendable, Hashable, CaseIterable {
+public enum StorageClass: String, Sendable, Hashable, Codable, CaseIterable {
     case null = "NULL"
     case integer = "INTEGER"
     case real = "REAL"

@@ -3,6 +3,7 @@ import SwiftUI
 
 struct TableDetailView: View {
     var session: DatabaseSession
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         // A VStack rather than safeAreaInset: the grid ignores the top safe area so rows scroll
@@ -27,13 +28,27 @@ struct TableDetailView: View {
                 StructureView(session: session)
             }
         }
+        .overlay(alignment: .bottom) {
+            if let notice = session.notice {
+                NoticeView(notice: notice) { session.dismissNotice(notice.id) }
+                    // Above the status bar.
+                    .padding(.bottom, 38)
+                    .padding(.horizontal, 16)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .task(id: notice.id) {
+                        try? await Task.sleep(for: .seconds(6))
+                        session.dismissNotice(notice.id)
+                    }
+            }
+        }
+        .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: session.notice)
     }
 
     private func gridActions(for grid: GridModel) -> GridActions {
         GridActions(
-            followForeignKey: { [weak session, weak grid] row, column in
+            followForeignKey: { [weak session, weak grid] row, column, key in
                 guard let session, let grid else { return }
-                session.followForeignKey(grid: grid, row: row, column: column)
+                session.followForeignKey(grid: grid, row: row, column: column, key: key)
             },
             showInspector: { [weak session] in session?.showsInspector = true },
             copy: { [weak session] format in session?.copy(format) }
@@ -45,6 +60,11 @@ struct TableDetailView: View {
             if let grid = session.grid {
                 DataGrid(model: grid, actions: gridActions(for: grid))
                     .ignoresSafeArea(.container, edges: .top)
+                    .overlay {
+                        if let arrival = session.arrival(for: grid), grid.rowCount == .exact(0) {
+                            MissingReferenceView(arrival: arrival) { session.goBack() }
+                        }
+                    }
                     .safeAreaInset(edge: .bottom, spacing: 0) {
                         StatusBar(session: session, grid: grid)
                     }
@@ -63,6 +83,55 @@ struct TableDetailView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+    }
+}
+
+/// Why something couldn't be done, such as following a foreign key that's NULL. Goes away by
+/// itself after a few seconds.
+private struct NoticeView: View {
+    var notice: DatabaseSession.Notice
+    var dismiss: () -> Void
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: "info.circle.fill")
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            Text(notice.message)
+                .fixedSize(horizontal: false, vertical: true)
+            Button("Dismiss", systemImage: "xmark", action: dismiss)
+                .labelStyle(.iconOnly)
+                .buttonStyle(.borderless)
+                .foregroundStyle(.secondary)
+        }
+        .font(.callout)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 9)
+        .frame(maxWidth: 460)
+        .glassEffect(.regular, in: .rect(cornerRadius: 14))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// A followed foreign key whose row isn't there: the referenced table has no row with its values.
+private struct MissingReferenceView: View {
+    var arrival: DatabaseSession.Arrival
+    var goBack: () -> Void
+
+    var body: some View {
+        ContentUnavailableView {
+            Label("No Row in \(arrival.destination)", systemImage: "questionmark.circle")
+        } description: {
+            Text(
+                "\(arrival.origin) refers to the row where \(arrival.filters.map(\.displayText).formatted(.list(type: .and))), but \(arrival.destination) has no such row. It may have been deleted while foreign keys weren’t enforced."
+            )
+        } actions: {
+            Button("Go Back", action: goBack)
+        }
+        .frame(maxWidth: 420)
+        .fixedSize(horizontal: false, vertical: true)
+        .glassEffect(.regular, in: .rect(cornerRadius: 18))
+        .padding(24)
     }
 }
 
@@ -108,6 +177,18 @@ private struct StatusBar: View {
                 .monospacedDigit()
                 .contentTransition(.numericText())
             Text("\(grid.columns.count) columns")
+            if let arrival = session.arrival(for: grid) {
+                Button {
+                    session.goBack()
+                } label: {
+                    Label("From \(arrival.origin)", systemImage: "arrow.uturn.backward")
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 1)
+                        .background(.quaternary, in: .capsule)
+                }
+                .buttonStyle(.plain)
+                .help("Showing the row in \(arrival.destination) that \(arrival.origin) refers to. Click to go back (⌘[).")
+            }
             if let sort = grid.sort {
                 Label {
                     Text("Sorted by \(sort.column)")

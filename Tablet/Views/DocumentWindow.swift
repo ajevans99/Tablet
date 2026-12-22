@@ -64,6 +64,17 @@ private struct SessionView: View {
         }
         .navigationSubtitle(subtitle)
         .toolbar {
+            ToolbarItem(placement: .navigation) {
+                ControlGroup {
+                    Button("Back", systemImage: "chevron.backward") { session.goBack() }
+                        .disabled(!session.canGoBack)
+                        .help("Go back to where you followed a foreign key or jumped from (⌘[)")
+                    Button("Forward", systemImage: "chevron.forward") { session.goForward() }
+                        .disabled(!session.canGoForward)
+                        .help("Go forward again (⌘])")
+                }
+                .controlGroupStyle(.navigation)
+            }
             ToolbarItem(placement: .principal) {
                 Picker("Show", selection: $session.detailMode) {
                     Label("Data", systemImage: "tablecells").tag(DetailMode.data)

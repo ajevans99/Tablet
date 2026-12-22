@@ -16,6 +16,8 @@ final class ValueCellView: NSTableCellView {
         static let falseSelected = symbol("circle", [.alternateSelectedControlTextColor])
         static let blob = symbol("shippingbox.fill", [.secondaryLabelColor])
         static let blobSelected = symbol("shippingbox.fill", [.alternateSelectedControlTextColor])
+        static let link = symbol("arrow.right.circle.fill", [.white, .controlAccentColor])
+        static let linkSelected = symbol("arrow.right.circle.fill", [.controlAccentColor, .white])
 
         static func symbol(_ name: String, _ colors: [NSColor]) -> NSImage? {
             let configuration = NSImage.SymbolConfiguration(pointSize: 11, weight: .regular)
@@ -40,6 +42,22 @@ final class ValueCellView: NSTableCellView {
     }
     private var truncationCache: (width: CGFloat, line: CTLine)?
 
+    /// How the cell shows that its value refers to a row elsewhere: not at all, with an arrow to
+    /// click while the pointer is over it, or underlined like a link while ⌘ is held too.
+    enum LinkHighlight {
+        case none, arrow, link
+    }
+
+    var linkHighlight = LinkHighlight.none {
+        didSet { if linkHighlight != oldValue { needsDisplay = true } }
+    }
+    /// The table the cell's foreign key refers to; `nil` when the column isn't a key, the value
+    /// is NULL, or it isn't loaded.
+    private(set) var linkTarget: String?
+    /// Follows the cell's foreign key, for VoiceOver's action. Returns whether it could.
+    var followLink: (() -> Bool)?
+    private static let arrowSize: CGFloat = 13
+
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         identifier = Self.identifier
@@ -55,16 +73,35 @@ final class ValueCellView: NSTableCellView {
     override var isFlipped: Bool { false }
     override var isOpaque: Bool { false }
 
-    func configure(_ state: GridModel.CellState, trailing: Bool) {
+    /// `linkTarget` is the table the column's foreign key refers to, if it's part of one.
+    func configure(_ state: GridModel.CellState, trailing: Bool, linkTarget: String? = nil) {
         self.state = state
         alignsTrailing = trailing
         truncationCache = nil
+        self.linkTarget = nil
         switch state {
-        case .loaded(let content), .stale(let content, _): setAccessibilityValue(content.accessibilityLabel)
+        case .loaded(let content):
+            setAccessibilityValue(content.accessibilityLabel)
+            if content.kind != .null { self.linkTarget = linkTarget }
+        case .stale(let content, _): setAccessibilityValue(content.accessibilityLabel)
         case .loading: setAccessibilityValue("Loading")
         case .missing: setAccessibilityValue("")
         }
         needsDisplay = true
+    }
+
+    /// Where the arrow shows while the pointer is over a foreign-key value: at the end the
+    /// value doesn't align to, so the value rarely has to move or shorten.
+    var linkArrowRect: NSRect? {
+        guard linkHighlight == .arrow, case .loaded(let content) = state else { return nil }
+        let size = Self.arrowSize
+        let x = alignsTrailing || content.kind == .number ? Self.inset : bounds.width - Self.inset - size
+        return NSRect(x: x, y: floor((bounds.height - size) / 2), width: size, height: size)
+    }
+
+    override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? {
+        guard let linkTarget, let followLink else { return super.accessibilityCustomActions() }
+        return [NSAccessibilityCustomAction(name: String(localized: "Open Referenced Row in \(linkTarget)"), handler: followLink)]
     }
 
     override var backgroundStyle: NSView.BackgroundStyle {
@@ -128,12 +165,21 @@ final class ValueCellView: NSTableCellView {
         let secondary: NSColor = selected ? .alternateSelectedControlTextColor.withAlphaComponent(0.75) : .secondaryLabelColor
         let tertiary: NSColor = selected ? .alternateSelectedControlTextColor.withAlphaComponent(0.6) : .tertiaryLabelColor
         let chipFill: NSColor = selected ? .white.withAlphaComponent(0.18) : .quaternarySystemFill
+        let arrow = linkArrowRect
+        if let arrow { (selected ? Glyphs.linkSelected : Glyphs.link)?.draw(in: arrow) }
+        let arrowSpace = arrow.map { $0.width + 4 } ?? 0
 
         switch content.kind {
         case .text, .number:
             guard let line = content.line else { return }
             let trailing = alignsTrailing || content.kind == .number
-            drawLine(line, in: context, color: primary, trailing: trailing, available: bounds.width - inset * 2)
+            let isLink = linkHighlight == .link
+            let color = isLink && !selected ? NSColor.linkColor : primary
+            let drawn = drawLine(line, in: context, color: color, trailing: trailing, available: bounds.width - inset * 2 - arrowSpace)
+            if isLink {
+                color.setFill()
+                NSRect(x: drawn.x, y: drawn.baseline - 2, width: drawn.width, height: 1).fill()
+            }
         case .null:
             let width: CGFloat = 38
             let chip = CGRect(
@@ -170,13 +216,22 @@ final class ValueCellView: NSTableCellView {
         }
     }
 
-    private func drawLine(_ text: TextLine, in context: CGContext, color: NSColor, trailing: Bool, available: CGFloat) {
+    /// Draws `text` at the leading or trailing inset; returns where it went.
+    @discardableResult
+    private func drawLine(
+        _ text: TextLine, in context: CGContext, color: NSColor, trailing: Bool, available: CGFloat
+    ) -> (x: CGFloat, width: CGFloat, baseline: CGFloat) {
         let width = min(text.width, available)
         let x = trailing ? bounds.width - Self.inset - width : Self.inset
-        drawLine(text, in: context, color: color, x: x, available: available)
+        let baseline = drawLine(text, in: context, color: color, x: x, available: available)
+        return (x, width, baseline)
     }
 
-    private func drawLine(_ text: TextLine, in context: CGContext, color: NSColor, x: CGFloat, available: CGFloat = .greatestFiniteMagnitude) {
+    /// Draws `text` starting at `x`, cut to `available`; returns its baseline.
+    @discardableResult
+    private func drawLine(
+        _ text: TextLine, in context: CGContext, color: NSColor, x: CGFloat, available: CGFloat = .greatestFiniteMagnitude
+    ) -> CGFloat {
         let line: CTLine
         if text.width <= available {
             line = text.line
@@ -196,6 +251,7 @@ final class ValueCellView: NSTableCellView {
         context.textPosition = CGPoint(x: x, y: baseline)
         CTLineDraw(line, context)
         context.restoreGState()
+        return baseline
     }
 }
 

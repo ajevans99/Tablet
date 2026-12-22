@@ -21,8 +21,9 @@ protocol GridModelView: AnyObject {
 
 /// What the grid asks its window to do.
 struct GridActions {
-    /// Open the row a foreign-key cell refers to: (row, column index).
-    var followForeignKey: ((Int, Int) -> Void)?
+    /// Open the row a foreign-key cell refers to: (row, column index, and which of the column's
+    /// keys by ``ForeignKeyInfo/id``, or `nil` for its first).
+    var followForeignKey: ((Int, Int, Int?) -> Void)?
     var showInspector: (() -> Void)?
     var copy: ((CopyFormat) -> Void)?
 }
@@ -261,10 +262,15 @@ final class GridModel {
 
     /// The text of `row`'s value in `column` if its page is loaded. Never starts a load.
     func loadedText(row: Int, column: Int) -> String? {
+        loadedCell(row: row, column: column)?.text
+    }
+
+    /// `row`'s value in `column` if its page is loaded. Never starts a load.
+    func loadedCell(row: Int, column: Int) -> CellContent? {
         guard row >= 0, let page = pages[row / pageSize] else { return nil }
         let offset = row % pageSize
         guard offset < page.rows.count, column < page.rows[offset].count else { return nil }
-        return page.rows[offset][column].text
+        return page.rows[offset][column]
     }
 
     /// The first row in `rows` whose value in `column` starts with `prefix`, ignoring case and

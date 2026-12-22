@@ -111,18 +111,26 @@ extension Filter {
     var displayText: String {
         let subject = column ?? "Any column"
         let quoted = "“\(value)”"
+        // A value from the database (a followed foreign key) shows what it is: text in quotes, so
+        // `“00123”` doesn't read as a number, and a BLOB as hex.
+        let shown =
+            switch storageClass {
+            case .text?: quoted
+            case .blob?: "x'\(value.prefix(16))\(value.count > 16 ? "…" : "")'"
+            default: value
+            }
         let predicate =
             switch comparison {
             case .contains: "contains \(quoted)"
             case .doesNotContain: "doesn’t contain \(quoted)"
             case .beginsWith: "begins with \(quoted)"
             case .endsWith: "ends with \(quoted)"
-            case .equals: "= \(value)"
-            case .notEquals: "≠ \(value)"
-            case .lessThan: "< \(value)"
-            case .lessThanOrEqual: "≤ \(value)"
-            case .greaterThan: "> \(value)"
-            case .greaterThanOrEqual: "≥ \(value)"
+            case .equals: "= \(shown)"
+            case .notEquals: "≠ \(shown)"
+            case .lessThan: "< \(shown)"
+            case .lessThanOrEqual: "≤ \(shown)"
+            case .greaterThan: "> \(shown)"
+            case .greaterThanOrEqual: "≥ \(shown)"
             case .isNull: "is NULL"
             case .isNotNull: "isn’t NULL"
             case .isEmpty: "is empty"

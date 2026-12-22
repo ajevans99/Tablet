@@ -1,7 +1,8 @@
 import AppKit
 import SQLiteCore
 
-/// Column header titles: a type glyph, the name, and a key for primary-key columns.
+/// Column header titles: a type glyph, the name, a key for primary-key columns and an arrow
+/// for foreign keys.
 enum ColumnHeader {
     private static let font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize, weight: .semibold)
     private static let measureFont = NSFont.systemFont(ofSize: 12)
@@ -39,6 +40,10 @@ enum ColumnHeader {
                     .font: font,
                     .foregroundColor: NSColor.headerTextColor,
                 ]))
+        if column.foreignKeyTarget != nil {
+            result.append(NSAttributedString(string: " "))
+            result.append(glyph("arrow.right.circle", color: .controlAccentColor))
+        }
         return result
     }
 
@@ -62,7 +67,9 @@ enum ColumnHeader {
         if column.isNotNull { facts.append("not null") }
         if column.isIndexed { facts.append("indexed") }
         if !facts.isEmpty { lines.append(facts.joined(separator: ", ")) }
-        if let target = column.foreignKeyTarget { lines.append("References \(target)") }
+        if let target = column.foreignKeyTarget {
+            lines.append("References \(target). Click a value’s arrow, or ⌘-click it, to open that row.")
+        }
         if !sortIsCheap { lines.append("Not indexed: sorting scans the whole table for each page.") }
         return lines.joined(separator: "\n")
     }
