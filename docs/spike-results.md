@@ -224,10 +224,34 @@ Increase Contrast, and the glass chrome relies on the system for Reduce Transpar
 the three settings was turned on and looked at. The only unlabeled elements left are the scroll
 bars' arrow buttons, which AppKit provides.
 
+*Phase 2 polish:* an accessibility client that read the whole grid made Tablet hang on large
+tables, because `NSTableView` builds an element for every row whenever a client copies its
+`AXRows`, `AXChildren`, `AXSelectedRows` (after Select All) or a column's `AXRows`. One `AXRows`
+copy took 1.4 s on the 1M-row `events` table and 129 s on the 30M-row `readings` table, with the
+main thread blocked throughout. A walk of the whole tree that copies every attribute (as
+automation tools do) reached 50,000 elements after 185 s on `events` and was still going.
+
+Above 10,000 rows the grid now gives those lists only the rows on screen, in both the
+accessibility protocol and the older attribute API, which AppKit also reads. That includes the
+columns' `AXRows`, through a `GridTableColumn` subclass. `AXRowCount` reports the real total,
+and fetching a range of rows by index (`AXUIElementCopyAttributeValues`) still reaches any row,
+as AppKit answers those without building the rest. On `readings`, every list copy now takes
+under 1 ms, and the full walk takes 0.7 s (633 elements). Moving the selection with the arrow
+keys scrolls, and the rows reported follow it: after 40 presses of ↓ on `events`,
+`AXSelectedRows` is row 41 and the visible rows are 7 to 41. Tables of up to 10,000 rows keep
+AppKit's behavior. Not verified with VoiceOver itself.
+
 ## Risks and recommended changes to the plan
 
 1. **120 Hz is untested.** All hitch numbers are at 60 Hz, and ProMotion halves the frame budget
    to 8.3 ms. Re-run `bench.swift scroll` on a ProMotion display before calling budget 2 done.
+   *Phase 2 polish: measured on the built-in 120 Hz display (the only one connected), quiet
+   harness, 1-min load about 4. `Perf/check.sh` at the polish branch's head: 3.13 ms/s median at
+   6,000 pt/s (pass) and 5.21 ms/s at 20,000 pt/s (fail, by a fraction of a frame). The Phase 2
+   head (7429cc3) measured 3.12 and 7.84 ms/s in interleaved runs, so this is the 120 Hz budget,
+   not a regression: at 120 Hz one late frame per 8 s run is 1.04 ms/s, and runs vary by 1–2 ms/s.
+   Still to do: find what the remaining 120 Hz hitches at 20,000 pt/s are (a Time Profiler or
+   Animation Hitches trace), and decide whether budget 2 should be stated per refresh rate.*
 2. **Sorting by an unindexed column costs one full scan per page:** 107 ms per page on 1M rows,
    so roughly 3 s per page on 30M, against 0.1 ms indexed. The status bar warns about it today.
    Next step: build a sorted rowid snapshot in the background, or cap sorting on large unindexed
@@ -250,7 +274,8 @@ bars' arrow buttons, which AppKit provides.
      cell gets its own, which made each long jump about 5 ms slower;*
    - copy and export aren't implemented (the earlier copy action would have copied truncated
      text); *Phase 2: done, see [decision 0005](decisions/0005-copy-and-export.md);*
-   - column widths aren't remembered;
+   - column widths aren't remembered; *Phase 2 polish: done. Widths set by dragging are kept per
+     table in the app's user defaults, keyed by a digest of the file path and table name;*
    - there's no cell detail popover for long text or BLOBs. *Phase 2: the inspector shows the
      focused cell in full.*
 5. **Document API is in beta.** File the swallowed-reader-error issue, and keep the

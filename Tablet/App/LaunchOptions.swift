@@ -60,6 +60,17 @@ nonisolated enum LaunchOptions {
     /// `-TabletQuitWhenDone YES` terminates after the open report or scroll benchmark.
     static var quitsWhenDone: Bool { flag("TabletQuitWhenDone", default: false) }
 
+    /// `-TabletQuiet YES` keeps a harness launch from interrupting whoever is using the Mac: no
+    /// Dock icon, menu bar or activation, and windows that are nearly transparent and ignore the
+    /// mouse. See ``QuietMode``.
+    static var isQuiet: Bool { flag("TabletQuiet", default: false) }
+
+    /// `-TabletQuietAlpha 0.01` sets how opaque quiet windows are.
+    static var quietAlpha: CGFloat {
+        guard defaults.object(forKey: "TabletQuietAlpha") != nil else { return 0.01 }
+        return CGFloat(min(max(defaults.double(forKey: "TabletQuietAlpha"), 0), 1))
+    }
+
     /// Launch arguments arrive as strings ("NO"), which `bool(forKey:)` understands but a
     /// cast to `Bool` does not.
     private static func flag(_ key: String, default value: Bool) -> Bool {

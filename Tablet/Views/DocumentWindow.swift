@@ -33,7 +33,10 @@ struct DocumentWindow: View {
                 TabOpener.shared.windowDidAppear(window, showing: document.configuration.fileURL)
             }
         }
-        .onAppear { TabOpener.shared.openDocument = openDocument }
+        .onAppear {
+            TabOpener.shared.openDocument = openDocument
+            DocumentMenuCleanup.install()
+        }
     }
 }
 
@@ -67,6 +70,9 @@ private struct SessionView: View {
                 .labelStyle(.titleOnly)
                 .help("Show the table’s rows or its structure")
             }
+            // In a narrow window the toolbar drops low-priority items into its overflow menu
+            // first; the inspector also has ⌃⌘I and a View menu item.
+            .visibilityPriority(.high)
             ToolbarItem(placement: .primaryAction) {
                 Button {
                     session.showsInspector.toggle()
@@ -75,6 +81,7 @@ private struct SessionView: View {
                 }
                 .help("Show the selected row’s values and database details (⌃⌘I)")
             }
+            .visibilityPriority(.low)
         }
         .overlay(alignment: .top) {
             if session.showsCommandPalette {

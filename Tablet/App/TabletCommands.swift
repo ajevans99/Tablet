@@ -8,6 +8,8 @@ extension FocusedValues {
 
 struct TabletCommands: Commands {
     @FocusedValue(\.session) private var session
+    @AppStorage(GridAppearance.densityKey) private var density = GridDensity.regular
+    @AppStorage(GridAppearance.alternatesRowsKey) private var alternatesRows = false
 
     var body: some Commands {
         // In the macOS 27 SDK `.saveItem` starts at Open Recent, so this lands just after Open….
@@ -50,6 +52,14 @@ struct TabletCommands: Commands {
             }
             .keyboardShortcut("i", modifiers: [.command, .control])
             .disabled(session == nil)
+            Section {
+                Picker("Row Density", selection: $density) {
+                    ForEach(GridDensity.allCases) { density in
+                        Text(density.title).tag(density)
+                    }
+                }
+                Toggle("Alternating Row Colors", isOn: $alternatesRows)
+            }
         }
         CommandMenu("Go") {
             Button("Jump To…") { session?.showCommandPalette() }

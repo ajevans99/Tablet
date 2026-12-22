@@ -6,11 +6,17 @@ import Foundation
 // logs, and checks them against the budgets. Exits with status 1 when a budget is missed.
 // No dependencies beyond Xcode's Swift. `Perf/check.sh` runs the whole regression check.
 //
-//   swift Perf/bench.swift open   <Tablet.app> <db> [--runs N] [--cold] [--table T]
+//   swift Perf/bench.swift open   <Tablet.app> <db> [--runs N] [--cold] [--table T] [--foreground]
 //   swift Perf/bench.swift scroll <Tablet.app> <db> [--table T] [--speeds 6000,20000] [--seconds 6] [--jump S] [--repeat N]
-//                                 [--sort "column [desc]"] [--filter text]
+//                                 [--sort "column [desc]"] [--filter text] [--foreground]
 //   swift Perf/bench.swift evict  <file>...    drop a file's pages from the unified buffer cache
 //   swift Perf/bench.swift resident <file>...  report how much of a file is in the page cache
+//
+// Launches are quiet unless you pass --foreground: the app gets no Dock icon or focus, and its
+// window is nearly transparent and ignores the mouse, so you can keep using the Mac. The window
+// stays on screen because the scroll timings are only meaningful for a window the system really
+// renders; a scroll run whose window was occluded, or whose display link ran below the screen's
+// refresh rate, is rejected. Your own work on the Mac still adds noise to the numbers.
 //
 // (Keep the imports directly under the shebang: swift-format joins a shebang with a comment on
 // the next line.)
@@ -71,6 +77,7 @@ struct Options {
     var repeats = 1
     var sort: String?
     var filter: String?
+    var foreground = false
 
     init(_ arguments: ArraySlice<String>) {
         var iterator = arguments.makeIterator()
@@ -85,6 +92,7 @@ struct Options {
             case "--repeat": repeats = max(1, Int(iterator.next() ?? "") ?? repeats)
             case "--sort": sort = iterator.next()
             case "--filter": filter = iterator.next()
+            case "--foreground": foreground = true
             default: positional.append(argument)
             }
         }
@@ -114,19 +122,21 @@ func run(_ executable: String, _ arguments: [String], timeout: TimeInterval = 12
 }
 
 /// Launches a fresh instance, waits for it to quit (`-TabletQuitWhenDone`), and returns the
-/// `TABLET_*` reports it logged, keyed by name.
-func launch(app: String, database: String, arguments: [String]) -> [String: [[String: Any]]] {
+/// `TABLET_*` reports it logged, keyed by name. Quiet unless `foreground`: `open -g` doesn't
+/// bring the app forward, and `-TabletQuiet` keeps its window out of the way (see QuietMode).
+func launch(app: String, database: String, arguments: [String], foreground: Bool) -> [String: [[String: Any]]] {
     let start = Date.now.addingTimeInterval(-1)
     // `open -a` doesn't resolve relative paths such as `.build/…/Tablet.app`.
     let appPath = URL(filePath: app).standardizedFileURL.path(percentEncoded: false)
     let opened = run(
         "/usr/bin/open",
-        [
-            "-n", "-W", "-a", appPath, database, "--args",
-            "-TabletQuitWhenDone", "YES",
-            "-NSQuitAlwaysKeepsWindows", "NO",
-            "-ApplePersistenceIgnoreState", "YES",
-        ] + arguments)
+        (foreground ? [] : ["-g"])
+            + [
+                "-n", "-W", "-a", appPath, database, "--args",
+                "-TabletQuitWhenDone", "YES",
+                "-NSQuitAlwaysKeepsWindows", "NO",
+                "-ApplePersistenceIgnoreState", "YES",
+            ] + (foreground ? [] : ["-TabletQuiet", "YES"]) + arguments)
     if opened.status != 0 {
         print("  open -a \(appPath) failed with status \(opened.status)")
     }
@@ -151,7 +161,14 @@ func launch(app: String, database: String, arguments: [String]) -> [String: [[St
         let name = String(message[message.index(message.startIndex, offsetBy: 7)..<space])
         reports[name, default: []].append(fields)
     }
+    if reports["QUIET_WINDOW"]?.contains(where: { ($0["active"] as? Bool) == true }) == true {
+        print("  note: the quiet launch became the active app")
+    }
     return reports
+}
+
+func launchMode(_ options: Options) -> String {
+    options.foreground ? "in the foreground" : "quietly (pass --foreground to show windows)"
 }
 
 func number(_ value: Any?) -> Double { (value as? NSNumber)?.doubleValue ?? .nan }
@@ -178,7 +195,7 @@ func openBenchmark(_ options: Options) -> Bool {
     let (app, database) = (options.positional[0], options.positional[1])
     let size = (try? FileManager.default.attributesOfItem(atPath: database)[.size] as? Int) ?? 0
     print(
-        "Opening \((database as NSString).lastPathComponent) (\(ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file))), \(options.runs) runs, \(options.cold ? "cold" : "warm") page cache"
+        "Opening \((database as NSString).lastPathComponent) (\(ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file))), \(options.runs) runs, \(options.cold ? "cold" : "warm") page cache, \(launchMode(options))"
     )
     var launchToRows: [Double] = []
     var documentToRows: [Double] = []
@@ -192,7 +209,7 @@ func openBenchmark(_ options: Options) -> Bool {
         }
         var arguments: [String] = []
         if let table = options.table { arguments += ["-TabletSelectTable", table] }
-        let reports = launch(app: app, database: database, arguments: arguments)
+        let reports = launch(app: app, database: database, arguments: arguments, foreground: options.foreground)
         guard let first = reports["FIRST_ROWS"]?.last else {
             print("  run \(index): no TABLET_FIRST_ROWS (failed: \(reports["OPEN_FAILED"]?.last ?? [:]))")
             failedRuns += 1
@@ -222,7 +239,9 @@ func openBenchmark(_ options: Options) -> Bool {
 func scrollBenchmark(_ options: Options) -> Bool {
     guard options.positional.count == 2 else { usage() }
     let (app, database) = (options.positional[0], options.positional[1])
-    print("Scrolling \((database as NSString).lastPathComponent) for \(options.seconds) s per run, \(options.repeats) run(s) per speed")
+    print(
+        "Scrolling \((database as NSString).lastPathComponent) for \(options.seconds) s per run, \(options.repeats) run(s) per speed, \(launchMode(options))"
+    )
     var passed = true
     for speed in options.speeds {
         var arguments = [
@@ -235,13 +254,12 @@ func scrollBenchmark(_ options: Options) -> Bool {
         if let filter = options.filter { arguments += ["-TabletFilter", filter] }
         var ratios: [Double] = []
         for _ in 1...options.repeats {
-            let reports = launch(app: app, database: database, arguments: arguments)
+            let reports = launch(app: app, database: database, arguments: arguments, foreground: options.foreground)
             guard let scroll = reports["SCROLL"]?.last else {
                 print("  \(Int(speed)) pt/s: no TABLET_SCROLL report")
                 passed = false
                 continue
             }
-            ratios.append(number(scroll["hitchTimeRatioMsPerS"]))
             print(
                 String(
                     format:
@@ -251,6 +269,21 @@ func scrollBenchmark(_ options: Options) -> Bool {
                     Int(number(scroll["pagesLoaded"])), number(scroll["pageLatencyP50Ms"]), number(scroll["pageLatencyP95Ms"]),
                     number(scroll["pageLatencyMaxMs"]), Int(number(scroll["placeholderCellsShown"])), Int(number(scroll["jumps"]))
                 ))
+            // Timings only count when the window was on screen for every frame and the display
+            // link kept the screen's pace; otherwise the run measured a throttled window.
+            // Builds from before this check don't report these fields; they're accepted as before.
+            let occluded = (scroll["occludedFrames"] as? NSNumber)?.intValue ?? 0
+            let refresh = number(scroll["refreshHz"])
+            let screen = number(scroll["screenHz"])
+            if occluded > 0 || refresh < screen * 0.9 {
+                print(
+                    String(
+                        format: "  %6d pt/s: rejected, the window was occluded for %d frames or ran at %.0f of %.0f Hz; retry, or use --foreground",
+                        Int(speed), occluded, refresh, screen))
+                passed = false
+                continue
+            }
+            ratios.append(number(scroll["hitchTimeRatioMsPerS"]))
         }
         let typical = median(ratios)
         if !(typical < budgetHitchMsPerSecond) {
@@ -269,8 +302,9 @@ func usage() -> Never {
     print(
         """
         usage:
-          swift Perf/bench.swift open   <Tablet.app> <db> [--runs N] [--cold] [--table T]
+          swift Perf/bench.swift open   <Tablet.app> <db> [--runs N] [--cold] [--table T] [--foreground]
           swift Perf/bench.swift scroll <Tablet.app> <db> [--table T] [--speeds 6000,20000,60000] [--seconds 6] [--jump S] [--repeat N]
+                                        [--sort "column [desc]"] [--filter text] [--foreground]
           swift Perf/bench.swift evict  <file>...
           swift Perf/bench.swift resident <file>...
         """)

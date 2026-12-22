@@ -26,13 +26,20 @@ final class ScrollBenchmark: NSObject {
     private var frameIntervals: [Double] = []
     private var hitchMilliseconds: Double = 0
     private var hitchCount = 0
-    private var hitchOffsets: [Double] = []
+    /// When the first hitches happened, in whole milliseconds from the start. Capped, because the
+    /// unified log cuts a message at about 1 KB and the harness can't parse a cut report.
+    private var hitchOffsets: [Int] = []
+    private static let maxReportedHitchOffsets = 16
     private var expectedInterval: Double = 1.0 / 120
     private var loadingAtStart = 0
     private var pagesAtStart = 0
     private var startOffset: CGFloat = 0
     private var direction: CGFloat = 1
     private var signpostState: OSSignpostIntervalState?
+    /// Frames the window wasn't visible for. The harness rejects runs with any: an occluded
+    /// window's timings say nothing about scrolling.
+    private var occludedFrames = 0
+    private var wasActive = false
 
     init(scrollView: NSScrollView, model: GridModel, seconds: Double, speed: Double, jumpInterval: Double? = nil) {
         self.scrollView = scrollView
@@ -54,6 +61,7 @@ final class ScrollBenchmark: NSObject {
         loadingAtStart = model.loadingCellsServed
         pagesAtStart = model.pageLatencies.count
         startOffset = scrollView.contentView.bounds.origin.y
+        wasActive = NSApp.isActive
         signpostState = Telemetry.signposter.beginInterval("ScrollBenchmark")
         let link = scrollView.displayLink(target: self, selector: #selector(step(_:)))
         link.add(to: .main, forMode: .common)
@@ -70,6 +78,7 @@ final class ScrollBenchmark: NSObject {
         let now = link.timestamp
         let duration = link.targetTimestamp - link.timestamp
         if duration > 0 { expectedInterval = duration }
+        if scrollView.window?.occlusionState.contains(.visible) != true { occludedFrames += 1 }
 
         if let last = lastTimestamp {
             let delta = now - last
@@ -77,7 +86,9 @@ final class ScrollBenchmark: NSObject {
             if delta > expectedInterval * 1.5 {
                 hitchCount += 1
                 hitchMilliseconds += (delta - expectedInterval) * 1_000
-                hitchOffsets.append((now - (startTime ?? now)).rounded(toPlaces: 3))
+                if hitchOffsets.count < Self.maxReportedHitchOffsets {
+                    hitchOffsets.append(Int(((now - (startTime ?? now)) * 1_000).rounded()))
+                }
             }
             // Distance follows wall-clock time, so a late frame jumps further, like a real fling.
             let clip = scrollView.contentView
@@ -121,7 +132,8 @@ final class ScrollBenchmark: NSObject {
         func percentile(_ values: [Double], _ p: Double) -> Double {
             values.isEmpty ? 0 : values[min(values.count - 1, Int(Double(values.count - 1) * p))]
         }
-        let rowsScrolled = Int(speed * elapsed / ValueCellView.rowHeight)
+        let rowHeight = (scrollView?.documentView as? NSTableView)?.rowHeight ?? GridDensity.regular.rowHeight
+        let rowsScrolled = Int(speed * elapsed / rowHeight)
         Telemetry.report(
             "SCROLL",
             [
@@ -131,8 +143,12 @@ final class ScrollBenchmark: NSObject {
                 "rowsScrolledApprox": rowsScrolled,
                 "frames": frameIntervals.count,
                 "refreshHz": (1 / expectedInterval).rounded(toPlaces: 1),
+                "screenHz": scrollView?.window?.screen?.maximumFramesPerSecond ?? 0,
+                "occludedFrames": occludedFrames,
+                "quiet": LaunchOptions.isQuiet,
+                "active": wasActive,
                 "hitches": hitchCount,
-                "hitchOffsetsS": hitchOffsets,
+                "hitchOffsetsMs": hitchOffsets,
                 "hitchTimeRatioMsPerS": (hitchMilliseconds / elapsed).rounded(toPlaces: 2),
                 "frameP50Ms": percentile(0.5).rounded(toPlaces: 2),
                 "frameP99Ms": percentile(0.99).rounded(toPlaces: 2),

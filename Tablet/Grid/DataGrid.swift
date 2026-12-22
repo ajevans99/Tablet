@@ -7,17 +7,20 @@ import SwiftUI
 struct DataGrid: NSViewRepresentable {
     var model: GridModel
     var actions: GridActions
+    @AppStorage(GridAppearance.densityKey) private var density = GridDensity.regular
+    @AppStorage(GridAppearance.alternatesRowsKey) private var alternatesRows = false
+
+    private var appearance: GridAppearance {
+        GridAppearance(density: density, alternatesRows: alternatesRows)
+    }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     func makeNSView(context: Context) -> NSScrollView {
         let tableView = GridTableView()
         tableView.style = .fullWidth
-        tableView.rowHeight = ValueCellView.rowHeight
         tableView.usesAutomaticRowHeights = false
         tableView.intercellSpacing = NSSize(width: 0, height: 0)
-        tableView.usesAlternatingRowBackgroundColors = true
-        tableView.gridStyleMask = [.solidVerticalGridLineMask]
         tableView.gridColor = NSColor.separatorColor.withAlphaComponent(0.35)
         tableView.columnAutoresizingStyle = .noColumnAutoresizing
         tableView.allowsColumnReordering = true
@@ -44,12 +47,14 @@ struct DataGrid: NSViewRepresentable {
 
         context.coordinator.actions = actions
         context.coordinator.attach(tableView: tableView, scrollView: scrollView)
+        context.coordinator.apply(appearance)
         context.coordinator.setModel(model)
         return scrollView
     }
 
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
         context.coordinator.actions = actions
+        context.coordinator.apply(appearance)
         context.coordinator.setModel(model)
     }
 
@@ -66,9 +71,17 @@ struct DataGrid: NSViewRepresentable {
         private(set) var model: GridModel?
         private var boundsObserver: NSObjectProtocol?
         private var didAutosize = false
+        /// A sort or filter changed after autosizing: widen the columns to the new first page.
+        private var refitsColumnsOnFirstPage = false
         /// The horizontal scroll offset the header was last drawn at.
         private var drawnHeaderOffset: CGFloat = 0
         private var benchmark: ScrollBenchmark?
+        private var appearance: GridAppearance?
+        /// Columns whose width the user set, here or in an earlier session; autosizing leaves them.
+        private var userSizedColumns = Set<Int>()
+        /// Widths dragged since the last save, by column name.
+        private var unsavedWidths: [String: CGFloat] = [:]
+        private var widthSaveTask: Task<Void, Never>?
         private static let rowNumberColumn = NSUserInterfaceItemIdentifier("__row")
 
         func attach(tableView: GridTableView, scrollView: NSScrollView) {
@@ -92,6 +105,7 @@ struct DataGrid: NSViewRepresentable {
         }
 
         func detach() {
+            saveColumnWidths()
             if let boundsObserver { NotificationCenter.default.removeObserver(boundsObserver) }
             benchmark?.cancel()
             model?.view = nil
@@ -99,10 +113,12 @@ struct DataGrid: NSViewRepresentable {
 
         func setModel(_ newModel: GridModel) {
             guard newModel !== model, let tableView else { return }
+            saveColumnWidths()
             model?.view = nil
             model = newModel
             newModel.view = self
             didAutosize = false
+            refitsColumnsOnFirstPage = false
             drawnFocus = nil
             rebuildColumns()
             autosizeColumns()
@@ -115,13 +131,38 @@ struct DataGrid: NSViewRepresentable {
             startBenchmarkIfRequested()
         }
 
+        // MARK: Appearance
+
+        func apply(_ newAppearance: GridAppearance) {
+            guard newAppearance != appearance, let tableView else { return }
+            appearance = newAppearance
+            tableView.usesAlternatingRowBackgroundColors = newAppearance.alternatesRows
+            tableView.gridStyleMask = newAppearance.gridStyle
+            setRowHeight(newAppearance.density.rowHeight)
+            redrawGutter()
+        }
+
+        /// Changes the row height, keeping the row at the top of the view where it is.
+        private func setRowHeight(_ height: CGFloat) {
+            guard let tableView, let scrollView, tableView.rowHeight != height else { return }
+            let clipView = scrollView.contentView
+            let inset = clipView.contentInsets.top
+            let topRow = tableView.row(at: NSPoint(x: 0, y: max(clipView.bounds.minY + inset, 0)))
+            tableView.rowHeight = height
+            if topRow > 0 {
+                clipView.scroll(to: NSPoint(x: clipView.bounds.minX, y: tableView.rect(ofRow: topRow).minY - inset))
+                scrollView.reflectScrolledClipView(clipView)
+            }
+            layoutGutter()
+        }
+
         // MARK: Columns
 
         private func rebuildColumns() {
             guard let tableView, let model else { return }
             for column in tableView.tableColumns { tableView.removeTableColumn(column) }
 
-            let rowNumbers = NSTableColumn(identifier: Self.rowNumberColumn)
+            let rowNumbers = GridTableColumn(identifier: Self.rowNumberColumn)
             rowNumbers.title = ""
             rowNumbers.width = rowNumberWidth(for: model.displayRowCount)
             rowNumbers.minWidth = 36
@@ -130,14 +171,21 @@ struct DataGrid: NSViewRepresentable {
             rowNumbers.headerCell.alignment = .right
             tableView.addTableColumn(rowNumbers)
 
+            let savedWidths = ColumnWidthStore.shared.widths(database: model.databaseURL, table: model.description.ref)
+            userSizedColumns = []
             for (index, column) in model.columns.enumerated() {
-                let tableColumn = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("c\(index)"))
+                let tableColumn = GridTableColumn(identifier: NSUserInterfaceItemIdentifier("c\(index)"))
                 tableColumn.headerCell.attributedStringValue = ColumnHeader.title(for: column)
                 tableColumn.headerCell.alignment = column.prefersTrailingAlignment ? .right : .left
                 tableColumn.headerToolTip = ColumnHeader.toolTip(for: column, sortIsCheap: model.isSortCheap(column.name))
-                tableColumn.width = ColumnHeader.initialWidth(for: column)
                 tableColumn.minWidth = 40
                 tableColumn.maxWidth = 1_000
+                if let width = savedWidths[column.name] {
+                    tableColumn.width = min(max(width, tableColumn.minWidth), tableColumn.maxWidth)
+                    userSizedColumns.insert(index)
+                } else {
+                    tableColumn.width = ColumnHeader.initialWidth(for: column)
+                }
                 tableColumn.resizingMask = .userResizingMask
                 tableColumn.sortDescriptorPrototype = NSSortDescriptor(key: column.name, ascending: true)
                 tableView.addTableColumn(tableColumn)
@@ -188,13 +236,22 @@ struct DataGrid: NSViewRepresentable {
         /// arrives with a sort or filter (a jump, a restored window) has no rows yet, so this
         /// waits for its first page.
         private func autosizeColumns() {
-            guard !didAutosize, let tableView, let model, model.isPageLoaded(containing: 0) else { return }
+            guard !didAutosize, let model, model.isPageLoaded(containing: 0) else { return }
             didAutosize = true
+            fitColumns(growOnly: false)
+        }
+
+        /// Fits the columns autosizing manages (not ones the user sized) to their header and the
+        /// rows at the top. With `growOnly`, used when a re-sort or re-filter brings wider values
+        /// to the top (8-digit ids after sorting by value), columns only widen, so the grid
+        /// doesn't jump narrower.
+        private func fitColumns(growOnly: Bool) {
+            guard let tableView, let model else { return }
             // Measure the rows likely on screen; typesetting is lazy and cached, so these are
             // the lines the first frame draws anyway.
             let sampleRows = min(model.displayRowCount, 60)
             for tableColumn in tableView.tableColumns {
-                guard let index = columnIndex(tableColumn) else { continue }
+                guard let index = columnIndex(tableColumn), !userSizedColumns.contains(index) else { continue }
                 let column = model.columns[index]
                 var width = ColumnHeader.title(for: column).size().width + 34
                 for row in 0..<sampleRows {
@@ -202,8 +259,38 @@ struct DataGrid: NSViewRepresentable {
                     width = max(width, ColumnHeader.contentWidth(content))
                     if width >= 320 { break }
                 }
-                tableColumn.width = min(max(width, 56), 320)
+                let fitted = min(max(width, 56), 320)
+                if !growOnly || fitted > tableColumn.width {
+                    tableColumn.width = fitted
+                }
             }
+        }
+
+        // MARK: Column widths
+
+        func tableViewColumnDidResize(_ notification: Notification) {
+            // Only drags in the header count; autosizing and restored widths change widths too.
+            guard let tableView, let model, let resizing = tableView.headerView?.resizedColumn, resizing >= 0,
+                let tableColumn = notification.userInfo?["NSTableColumn"] as? NSTableColumn,
+                tableView.tableColumns.indices.contains(resizing), tableView.tableColumns[resizing] === tableColumn,
+                let index = columnIndex(tableColumn)
+            else { return }
+            userSizedColumns.insert(index)
+            unsavedWidths[model.columns[index].name] = tableColumn.width
+            widthSaveTask?.cancel()
+            widthSaveTask = Task { [weak self] in
+                try? await Task.sleep(for: .milliseconds(500))
+                guard !Task.isCancelled else { return }
+                self?.saveColumnWidths()
+            }
+        }
+
+        private func saveColumnWidths() {
+            widthSaveTask?.cancel()
+            widthSaveTask = nil
+            guard let model, !unsavedWidths.isEmpty else { return }
+            ColumnWidthStore.shared.save(unsavedWidths, database: model.databaseURL, table: model.description.ref)
+            unsavedWidths = [:]
         }
 
         // MARK: Data source
@@ -427,8 +514,27 @@ struct DataGrid: NSViewRepresentable {
             let visible = tableView.rows(in: tableView.visibleRect)
             let visibleRange = visible.location..<visible.location + visible.length
             let update = rows.clamped(to: visibleRange)
-            // Reconfigure the views already on screen instead of reloading rows: no view churn.
-            for row in update {
+            reconfigure(rows: update)
+            if rows.lowerBound == 0, !didAutosize {
+                autosizeColumns()
+            } else if rows.lowerBound == 0, refitsColumnsOnFirstPage {
+                refitsColumnsOnFirstPage = false
+                fitColumns(growOnly: true)
+            }
+            tableView.gutter?.setNeedsDisplay(rows: update)
+            selectPending()
+        }
+
+        func gridModel(_ model: GridModel, didChangeCellsIn rows: Range<Int>) {
+            guard let tableView, model === self.model else { return }
+            let visible = tableView.rows(in: tableView.visibleRect)
+            reconfigure(rows: rows.clamped(to: visible.location..<visible.location + visible.length))
+        }
+
+        /// Configures the views already on screen again instead of reloading rows: no view churn.
+        private func reconfigure(rows: Range<Int>) {
+            guard let tableView, let model else { return }
+            for row in rows {
                 for column in 0..<tableView.numberOfColumns {
                     guard let view = tableView.view(atColumn: column, row: row, makeIfNecessary: false) else { continue }
                     let tableColumn = tableView.tableColumns[column]
@@ -439,11 +545,6 @@ struct DataGrid: NSViewRepresentable {
                     }
                 }
             }
-            if rows.lowerBound == 0, !didAutosize {
-                autosizeColumns()
-            }
-            tableView.gutter?.setNeedsDisplay(rows: update)
-            selectPending()
         }
 
         /// Selects a row the session asked for (a foreign-key target, or the row Back returns to).
@@ -487,6 +588,7 @@ struct DataGrid: NSViewRepresentable {
             }
             tableView.deselectAll(nil)
             drawnFocus = nil
+            refitsColumnsOnFirstPage = didAutosize
             tableView.reloadData()
             redrawGutter()
             if tableView.numberOfRows > 0 { tableView.scrollRowToVisible(0) }

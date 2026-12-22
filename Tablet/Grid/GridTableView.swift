@@ -121,4 +121,78 @@ final class GridTableView: NSTableView {
             deselectAll(sender)
         }
     }
+
+    // MARK: Accessibility
+
+    /// Above this many rows, an accessibility client that copies the whole list of rows or
+    /// children gets only the rows on screen. NSTableView otherwise builds and sends an element
+    /// for every row on the main thread (about 1.4 s per million rows; 129 s for one copy on 30
+    /// million), so a tool walking the tree hangs Tablet. Moving the selection scrolls, and the
+    /// rows reported follow. The row count and fetches of a range of rows by index stay exact, as
+    /// AppKit answers those without building every row. Smaller tables keep AppKit's behavior.
+    static let accessibilityRowLimit = 10_000
+
+    var limitsAccessibilityRows: Bool { numberOfRows > Self.accessibilityRowLimit }
+
+    override func accessibilityRows() -> [any NSAccessibilityRow]? {
+        limitsAccessibilityRows ? accessibilityVisibleRows() : super.accessibilityRows()
+    }
+
+    override func accessibilityChildren() -> [Any]? {
+        guard limitsAccessibilityRows else { return super.accessibilityChildren() }
+        var children: [Any] = accessibilityVisibleRows() ?? []
+        children += accessibilityColumns() ?? []
+        if let header = accessibilityHeader() { children.append(header) }
+        return children
+    }
+
+    /// After Select All on a big table, the selected rows on screen rather than all of them.
+    override func accessibilitySelectedRows() -> [any NSAccessibilityRow]? {
+        guard selectedRowIndexes.count > Self.accessibilityRowLimit else { return super.accessibilitySelectedRows() }
+        let visible = rows(in: visibleRect)
+        // The visible rows' elements come in row order; they don't answer `accessibilityIndex()`.
+        guard let elements = accessibilityVisibleRows(), elements.count == visible.length else { return [] }
+        return zip(visible.location..., elements).filter { selectedRowIndexes.contains($0.0) }.map(\.1)
+    }
+
+    /// The table's real size, as `accessibilityRows()` may list only the rows on screen.
+    override func accessibilityRowCount() -> Int { numberOfRows }
+
+    /// AppKit reads these lists through the older attribute API too, building every row before it
+    /// calls the overrides above, so they're limited here as well.
+    @available(macOS, deprecated: 10.10)
+    nonisolated override func accessibilityAttributeValue(_ attribute: NSAccessibility.Attribute) -> Any? {
+        guard Thread.isMainThread else { return super.accessibilityAttributeValue(attribute) }
+        nonisolated(unsafe) var limited: [Any]?
+        MainActor.assumeIsolated {
+            guard limitsAccessibilityRows else { return }
+            switch attribute {
+            case .rows: limited = accessibilityRows()
+            case .children: limited = accessibilityChildren()
+            case .selectedRows where selectedRowIndexes.count > Self.accessibilityRowLimit: limited = accessibilitySelectedRows()
+            default: break
+            }
+        }
+        return limited ?? super.accessibilityAttributeValue(attribute)
+    }
+}
+
+/// A grid column. As an accessibility element, AppKit's column lists every row of the table, so
+/// this limits that list the same way as the table's own (see `accessibilityRowLimit`).
+final class GridTableColumn: NSTableColumn {
+    // NSTableColumn answers accessibility through the older attribute API only, so that's the one
+    // to override; marking the override deprecated keeps its call to super from warning.
+    @available(macOS, deprecated: 10.10)
+    nonisolated override func accessibilityAttributeValue(_ attribute: NSAccessibility.Attribute) -> Any? {
+        if attribute == .rows, Thread.isMainThread {
+            nonisolated(unsafe) var visibleRows: [any NSAccessibilityRow]?
+            MainActor.assumeIsolated {
+                if let table = tableView as? GridTableView, table.limitsAccessibilityRows {
+                    visibleRows = table.accessibilityVisibleRows()
+                }
+            }
+            if let visibleRows { return visibleRows }
+        }
+        return super.accessibilityAttributeValue(attribute)
+    }
 }

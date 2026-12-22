@@ -8,7 +8,8 @@ nonisolated enum Telemetry {
     static let logger = Logger(subsystem: subsystem, category: "Tablet")
     static let signposter = OSSignposter(subsystem: subsystem, category: "Grid")
 
-    /// Logs one machine-readable report line: `TABLET_<NAME> {json}`.
+    /// Logs one machine-readable report line: `TABLET_<NAME> {json}`. Keep reports well under 1 KB:
+    /// the unified log cuts longer messages, and the harness then can't parse them.
     static func report(_ name: String, _ fields: [String: Any]) {
         let data = (try? JSONSerialization.data(withJSONObject: fields, options: [.sortedKeys])) ?? Data()
         let json = String(decoding: data, as: UTF8.self)

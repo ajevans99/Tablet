@@ -16,9 +16,15 @@ in the App Sandbox. It's built with SwiftUI's 2027 document API, `NSTableView`, 
 
 - **Row numbers** stay pinned at the leading edge while you scroll sideways. Click the corner
   above them to go back to the table's natural order.
+- **Rows** are separated by hairlines; View ▸ Alternating Row Colors switches to stripes, and
+  View ▸ Row Density picks compact, regular or comfortable rows.
+- **Column widths** you set by dragging are remembered per table and database, in Tablet's own
+  preferences (never in the database). Columns you haven't resized fit their contents, and widen
+  when a sort or filter brings longer values to the top.
 - **Sort** by clicking a column header. Sorting a million-row table by a column without an index
   takes about half a second in the background; the status bar says "not indexed" until then, and
-  rows are browsable meanwhile.
+  rows are browsable meanwhile. Until the first sorted rows arrive, the rows you were looking at
+  stay on screen, dimmed, rather than leaving the grid blank; the same goes for a filter.
 - **Filter** with the search field in the toolbar (⌘F). Type a value to find rows where any
   column contains it, or a condition on a column: `amount > 100`, `name contains smith`,
   `note is null`, `"Order Date" >= 2024-01-01`. Press Return to keep a filter as a token and add
@@ -41,6 +47,8 @@ in the App Sandbox. It's built with SwiftUI's 2027 document API, `NSTableView`, 
 - **Tabs**: File ▸ Open in New Tab… (⌘T) or the + in the tab bar opens databases as tabs of the
   current window; Window ▸ Merge All Windows gathers them. Windows come back after a relaunch as
   they were left: the table, its sort and filter, the focused cell, and the sidebar and inspector.
+  The File menu leaves out the document commands that don't apply to a read-only viewer (New, Save,
+  Duplicate, Rename, Move To, Revert To); Share is still there.
 - **Jump To** (⌘K) finds any table, view or column by a few of its letters. Type `orders.tot` to
   narrow columns to a table; choosing a column selects a row and focuses that column.
 - **Foreign keys**: ⌘-click a foreign-key cell, or use Open in the inspector, to show the row it
@@ -131,12 +139,17 @@ million-row table. Measured as:
   `events` table at 6,000 and 20,000 points/s for 8 s each. The median of 3 runs must stay
   under 5 ms per second of scrolling; single runs are noisy, so one bad run doesn't fail.
 
-Run the check on an idle Mac before merging changes to opening, paging, cell formatting or the
-grid. It isn't part of CI: it needs a display, an idle machine and a 10 GB fixture.
+Run the check before merging changes to opening, paging, cell formatting or the grid. It isn't
+part of CI: it needs a display and a 10 GB fixture. The app launches quietly: no Dock icon, no
+focus, and a nearly transparent window that ignores the mouse, so you can keep working. The
+window stays on screen because macOS stops rendering windows it can't see; a scroll run whose
+window was covered, or whose frames came slower than the screen's refresh rate, is rejected.
+Your own work still adds noise, so rerun on an idle Mac if a result is borderline.
 
 ```sh
-Perf/check.sh            # builds Release, generates fixtures once, runs both budgets
-Perf/check.sh --quick    # skips the 10 GB fixture: opens million.sqlite instead
+Perf/check.sh               # builds Release, generates fixtures once, runs both budgets
+Perf/check.sh --quick       # skips the 10 GB fixture: opens million.sqlite instead
+Perf/check.sh --foreground  # shows the app's windows normally (combines with --quick)
 APP=/path/to/Tablet.app Perf/check.sh   # check an existing build
 ```
 
@@ -161,7 +174,8 @@ log show --last 5m --predicate 'subsystem == "io.github.ajevans99.Tablet"' --sty
 ```
 
 Sorted and filtered scrolling: add `--sort "note desc"` or `--filter "amount > 10"` to
-`bench.swift scroll`.
+`bench.swift scroll`. Both `bench.swift` commands also take `--foreground` to show the window
+normally.
 
 **Comparing two builds.** One 8 s run is too short to compare builds: a single dropped frame
 is 2.08 ms/s, so two or three chance drops fail the gate, and the same build ranged from 0 to

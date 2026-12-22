@@ -6,7 +6,6 @@ import CoreText
 /// little more than assigning a value.
 final class ValueCellView: NSTableCellView {
     static let identifier = NSUserInterfaceItemIdentifier("ValueCell")
-    static let rowHeight: CGFloat = 22
     private static let inset: CGFloat = 6
 
     private enum Glyphs {
@@ -61,7 +60,7 @@ final class ValueCellView: NSTableCellView {
         alignsTrailing = trailing
         truncationCache = nil
         switch state {
-        case .loaded(let content): setAccessibilityValue(content.accessibilityLabel)
+        case .loaded(let content), .stale(let content, _): setAccessibilityValue(content.accessibilityLabel)
         case .loading: setAccessibilityValue("Loading")
         case .missing: setAccessibilityValue("")
         }
@@ -82,13 +81,24 @@ final class ValueCellView: NSTableCellView {
     override func draw(_ dirtyRect: NSRect) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
         let selected = backgroundStyle == .emphasized
-        let bounds = self.bounds
-        let inset = Self.inset
         if isFocusedCell {
-            let ring = NSBezierPath(roundedRect: bounds.insetBy(dx: 1.5, dy: 1.5), xRadius: 4, yRadius: 4)
-            ring.lineWidth = 2
-            (selected ? NSColor.alternateSelectedControlTextColor.withAlphaComponent(0.85) : NSColor.controlAccentColor).setStroke()
-            ring.stroke()
+            if selected {
+                // A tint, not an outline: a white ring around a checkmark read as a control.
+                let tint = NSBezierPath(roundedRect: bounds.insetBy(dx: 2, dy: 2), xRadius: 4, yRadius: 4)
+                let increasedContrast = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
+                NSColor.white.withAlphaComponent(increasedContrast ? 0.3 : 0.2).setFill()
+                tint.fill()
+                if increasedContrast {
+                    tint.lineWidth = 1
+                    NSColor.alternateSelectedControlTextColor.withAlphaComponent(0.7).setStroke()
+                    tint.stroke()
+                }
+            } else {
+                let ring = NSBezierPath(roundedRect: bounds.insetBy(dx: 1.5, dy: 1.5), xRadius: 4, yRadius: 4)
+                ring.lineWidth = 2
+                NSColor.controlAccentColor.setStroke()
+                ring.stroke()
+            }
         }
 
         switch state {
@@ -97,51 +107,66 @@ final class ValueCellView: NSTableCellView {
             // (worst beside centered glyphs such as booleans) reads worse than a blank cell. The
             // status bar shows progress for longer loads such as a sort.
             return
+        case .stale(let content, let dimmed):
+            // Cells share their row's layer, so the alpha must not outlive this cell.
+            context.saveGState()
+            if dimmed { context.setAlpha(Self.staleAlpha) }
+            draw(content, in: context, selected: selected)
+            context.restoreGState()
         case .loaded(let content):
-            let primary: NSColor = selected ? .alternateSelectedControlTextColor : .labelColor
-            let secondary: NSColor = selected ? .alternateSelectedControlTextColor.withAlphaComponent(0.75) : .secondaryLabelColor
-            let tertiary: NSColor = selected ? .alternateSelectedControlTextColor.withAlphaComponent(0.6) : .tertiaryLabelColor
-            let chipFill: NSColor = selected ? .white.withAlphaComponent(0.18) : .quaternarySystemFill
+            draw(content, in: context, selected: selected)
+        }
+    }
 
-            switch content.kind {
-            case .text, .number:
-                guard let line = content.line else { return }
-                let trailing = alignsTrailing || content.kind == .number
-                drawLine(line, in: context, color: primary, trailing: trailing, available: bounds.width - inset * 2)
-            case .null:
-                let width: CGFloat = 38
-                let chip = CGRect(
-                    x: alignsTrailing ? bounds.maxX - inset - width : inset,
-                    y: floor((bounds.height - 16) / 2), width: width, height: 16
-                )
-                chipFill.setFill()
-                NSBezierPath(roundedRect: chip, xRadius: 4, yRadius: 4).fill()
-                drawLine(Self.nullLine, in: context, color: tertiary, x: chip.midX - Self.nullLine.width / 2)
-            case .emptyText:
-                drawLine(Self.emptyLine, in: context, color: tertiary, trailing: alignsTrailing, available: bounds.width - inset * 2)
-            case .boolean(let value):
-                let image =
-                    switch (value, selected) {
-                    case (true, false): Glyphs.trueImage
-                    case (false, false): Glyphs.falseImage
-                    case (true, true): Glyphs.trueSelected
-                    case (false, true): Glyphs.falseSelected
-                    }
-                let size: CGFloat = 14
-                image?.draw(in: CGRect(x: floor((bounds.width - size) / 2), y: floor((bounds.height - size) / 2), width: size, height: size))
-            case .blob:
-                guard let line = content.line else { return }
-                let glyph: CGFloat = 12
-                let width = min(bounds.width - inset * 2, line.width + glyph + 14)
-                guard width > glyph + 10 else { return }
-                let chip = CGRect(x: inset, y: floor((bounds.height - 16) / 2), width: width, height: 16)
-                chipFill.setFill()
-                NSBezierPath(roundedRect: chip, xRadius: 8, yRadius: 8).fill()
-                (selected ? Glyphs.blobSelected : Glyphs.blob)?
-                    .draw(in: CGRect(x: inset + 5, y: floor((bounds.height - glyph) / 2), width: glyph, height: glyph))
-                let textX = inset + 5 + glyph + 3
-                drawLine(line, in: context, color: secondary, x: textX, available: chip.maxX - 5 - textX)
-            }
+    /// Rows kept from the previous sort or filter while the new one loads.
+    private static let staleAlpha: CGFloat = 0.4
+
+    private func draw(_ content: CellContent, in context: CGContext, selected: Bool) {
+        let bounds = self.bounds
+        let inset = Self.inset
+        let primary: NSColor = selected ? .alternateSelectedControlTextColor : .labelColor
+        let secondary: NSColor = selected ? .alternateSelectedControlTextColor.withAlphaComponent(0.75) : .secondaryLabelColor
+        let tertiary: NSColor = selected ? .alternateSelectedControlTextColor.withAlphaComponent(0.6) : .tertiaryLabelColor
+        let chipFill: NSColor = selected ? .white.withAlphaComponent(0.18) : .quaternarySystemFill
+
+        switch content.kind {
+        case .text, .number:
+            guard let line = content.line else { return }
+            let trailing = alignsTrailing || content.kind == .number
+            drawLine(line, in: context, color: primary, trailing: trailing, available: bounds.width - inset * 2)
+        case .null:
+            let width: CGFloat = 38
+            let chip = CGRect(
+                x: alignsTrailing ? bounds.maxX - inset - width : inset,
+                y: floor((bounds.height - 16) / 2), width: width, height: 16
+            )
+            chipFill.setFill()
+            NSBezierPath(roundedRect: chip, xRadius: 4, yRadius: 4).fill()
+            drawLine(Self.nullLine, in: context, color: tertiary, x: chip.midX - Self.nullLine.width / 2)
+        case .emptyText:
+            drawLine(Self.emptyLine, in: context, color: tertiary, trailing: alignsTrailing, available: bounds.width - inset * 2)
+        case .boolean(let value):
+            let image =
+                switch (value, selected) {
+                case (true, false): Glyphs.trueImage
+                case (false, false): Glyphs.falseImage
+                case (true, true): Glyphs.trueSelected
+                case (false, true): Glyphs.falseSelected
+                }
+            let size: CGFloat = 14
+            image?.draw(in: CGRect(x: floor((bounds.width - size) / 2), y: floor((bounds.height - size) / 2), width: size, height: size))
+        case .blob:
+            guard let line = content.line else { return }
+            let glyph: CGFloat = 12
+            let width = min(bounds.width - inset * 2, line.width + glyph + 14)
+            guard width > glyph + 10 else { return }
+            let chip = CGRect(x: inset, y: floor((bounds.height - 16) / 2), width: width, height: 16)
+            chipFill.setFill()
+            NSBezierPath(roundedRect: chip, xRadius: 8, yRadius: 8).fill()
+            (selected ? Glyphs.blobSelected : Glyphs.blob)?
+                .draw(in: CGRect(x: inset + 5, y: floor((bounds.height - glyph) / 2), width: glyph, height: glyph))
+            let textX = inset + 5 + glyph + 3
+            drawLine(line, in: context, color: secondary, x: textX, available: chip.maxX - 5 - textX)
         }
     }
 
