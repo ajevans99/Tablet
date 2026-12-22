@@ -159,7 +159,7 @@ struct DataGrid: NSViewRepresentable {
             guard let tableView, let model else { return }
             for column in tableView.tableColumns { tableView.removeTableColumn(column) }
 
-            let rowNumbers = NSTableColumn(identifier: Self.rowNumberColumn)
+            let rowNumbers = GridTableColumn(identifier: Self.rowNumberColumn)
             rowNumbers.title = ""
             rowNumbers.width = rowNumberWidth(for: model.displayRowCount)
             rowNumbers.minWidth = 36
@@ -171,7 +171,7 @@ struct DataGrid: NSViewRepresentable {
             let savedWidths = ColumnWidthStore.shared.widths(database: model.databaseURL, table: model.description.ref)
             userSizedColumns = []
             for (index, column) in model.columns.enumerated() {
-                let tableColumn = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("c\(index)"))
+                let tableColumn = GridTableColumn(identifier: NSUserInterfaceItemIdentifier("c\(index)"))
                 tableColumn.headerCell.attributedStringValue = ColumnHeader.title(for: column)
                 tableColumn.headerCell.alignment = column.prefersTrailingAlignment ? .right : .left
                 tableColumn.headerToolTip = ColumnHeader.toolTip(for: column, sortIsCheap: model.isSortCheap(column.name))

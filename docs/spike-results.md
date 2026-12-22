@@ -224,12 +224,22 @@ Increase Contrast, and the glass chrome relies on the system for Reduce Transpar
 the three settings was turned on and looked at. The only unlabeled elements left are the scroll
 bars' arrow buttons, which AppKit provides.
 
-*Phase 2 polish:* an accessibility client that reads the whole grid makes Tablet hang on very
-large tables. On the 30M-row `readings` table, a deep walk of the tree (as an automation tool
-did) left the main thread at 100% CPU in `_XCopyAttributeValue` → `cfArraySerialize`, because
-`NSTableView` hands over every row in its `AXRows` attribute. Untested with VoiceOver itself,
-which may only ask for visible rows. A likely fix is to report only the visible rows (and a row
-count) from the grid's accessibility rows; not done yet.
+*Phase 2 polish:* an accessibility client that read the whole grid made Tablet hang on large
+tables, because `NSTableView` builds an element for every row whenever a client copies its
+`AXRows`, `AXChildren`, `AXSelectedRows` (after Select All) or a column's `AXRows`. One `AXRows`
+copy took 1.4 s on the 1M-row `events` table and 129 s on the 30M-row `readings` table, with the
+main thread blocked throughout. A walk of the whole tree that copies every attribute (as
+automation tools do) reached 50,000 elements after 185 s on `events` and was still going.
+
+Above 10,000 rows the grid now gives those lists only the rows on screen, in both the
+accessibility protocol and the older attribute API, which AppKit also reads. That includes the
+columns' `AXRows`, through a `GridTableColumn` subclass. `AXRowCount` reports the real total,
+and fetching a range of rows by index (`AXUIElementCopyAttributeValues`) still reaches any row,
+as AppKit answers those without building the rest. On `readings`, every list copy now takes
+under 1 ms, and the full walk takes 0.7 s (633 elements). Moving the selection with the arrow
+keys scrolls, and the rows reported follow it: after 40 presses of ↓ on `events`,
+`AXSelectedRows` is row 41 and the visible rows are 7 to 41. Tables of up to 10,000 rows keep
+AppKit's behavior. Not verified with VoiceOver itself.
 
 ## Risks and recommended changes to the plan
 
