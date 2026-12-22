@@ -72,9 +72,40 @@ import Testing
         #expect(!page.rows[1][1].isTruncated)
         #expect(page.rows[1][1].value == Data([1, 2]).databaseValue)
 
-        // The full value is still reachable on demand.
-        let full = try await database.fetchValue(query, column: "body", at: RowCursor(key: [1.databaseValue]))
-        #expect(full == longText.databaseValue)
+        // The full value is still reachable on demand, whole or bounded.
+        #expect(page.rowKeys == [[1.databaseValue], [2.databaseValue]])
+        let full = try await database.fetchCell(query, column: "body", at: .key(page.rowKeys[0]))
+        #expect(full?.value == longText.databaseValue)
+        #expect(full?.isTruncated == false)
+        let prefix = try #require(try await database.fetchCell(query, column: "body", at: .key(page.rowKeys[0]), limit: 100))
+        #expect(prefix.value == String(repeating: "é", count: 100).databaseValue)
+        #expect(prefix.length == 2_000 && prefix.isTruncated)
+        let bytes = try #require(try await database.fetchCell(query, column: "payload", at: .key(page.rowKeys[0]), limit: 16))
+        #expect(bytes.value == Data(count: 16).databaseValue)
+        #expect(bytes.length == 1_000_000 && bytes.isTruncated)
+        #expect(try await database.fetchCell(query, column: "body", at: .key([3.databaseValue])) == nil)
+    }
+
+    @Test func rowsAreFoundAgainByKeyOrPosition() async throws {
+        let fixture = try Fixture { db in
+            try db.execute(sql: "CREATE TABLE t(id INTEGER PRIMARY KEY, name TEXT)")
+            try db.execute(sql: "INSERT INTO t VALUES (10, 'ten'), (20, 'twenty'), (30, 'thirty')")
+            try db.execute(sql: "CREATE VIEW v AS SELECT name FROM t")
+        }
+        defer { fixture.remove() }
+        let database = try fixture.open()
+        let table = try await database.table("t")
+        let query = BrowseQuery(table, sort: SortSpec(column: "name"))
+        let row = try await database.fetchRow(query, at: .key([20.databaseValue]))
+        #expect(row?.map(\.value) == [20.databaseValue, "twenty".databaseValue])
+
+        // A view has no key, so rows are found by their position in the query's order.
+        let view = BrowseQuery(try await database.table("v"), sort: SortSpec(column: "name", ascending: false))
+        let page = try await database.fetchPage(view, start: .first, limit: 10)
+        #expect(page.rowKeys == [[], [], []])
+        #expect(try await database.fetchRow(view, at: .position(2))?.map(\.value) == ["ten".databaseValue])
+        #expect(try await database.fetchCell(view, column: "name", at: .position(0))?.value == "twenty".databaseValue)
+        #expect(try await database.fetchRow(view, at: .position(3)) == nil)
     }
 
     @Test func affinityFollowsSQLiteRules() {
@@ -87,5 +118,8 @@ import Testing
         #expect(Affinity(declaredType: "FLOATING POINT") == .integer)
         #expect(ColumnPresentation(declaredType: "BOOLEAN") == .boolean)
         #expect(ColumnPresentation(declaredType: "DATETIME") == .date)
+        // JSON has NUMERIC affinity but holds text.
+        #expect(Affinity(declaredType: "JSON") == .numeric)
+        #expect(ColumnPresentation(declaredType: "JSON") == .json)
     }
 }

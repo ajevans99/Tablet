@@ -199,6 +199,31 @@ The user asked for Xcode's JSON project format, so the project uses it.
 - **Gotcha:** don't add a folder reference to a local package's directory. A folder reference to
   `SQLiteCore/` exposed `.build/checkouts` in the navigator; the package reference alone is enough.
 
+## Accessibility
+
+*Added in Phase 2.* The grid draws its own cells, so each cell sets an explicit accessibility
+label ("Row 19", "True", "Empty text", "Binary data, PNG · 80 bytes", and so on). Everything else
+uses standard SwiftUI and AppKit controls.
+
+What was checked: the accessibility tree of the Data tab, the Structure tab, the inspector and
+the ⌘K palette, read through the macOS Accessibility API (the same tree VoiceOver walks), plus
+keyboard use with the arrow keys, Return, Esc and type-select. That review led to these fixes:
+
+- Structure tables read one sentence per row ("id, INTEGER, PRIMARY KEY") instead of loose
+  words, and section headings include their count ("Columns, 9").
+- Decorative symbols are hidden (storage-class and type icons in the inspector, the palette's
+  magnifying glass). The inspector's value list is labeled "Values", the primary-key symbol
+  reads "Primary key", and the palette's field reads "Jump to".
+- The inspector ignores a row or value load that finishes after the focus has moved on, so a
+  slow read can't show an earlier row under the current row's header (seen once, not reproduced).
+
+Not verified: real use with VoiceOver, an Accessibility Inspector audit (its window couldn't be
+driven from the test tooling), and XCTest accessibility audits (the project has no UI test target
+yet). The palette skips its animation under Reduce Motion and darkens its backdrop more under
+Increase Contrast, and the glass chrome relies on the system for Reduce Transparency, but none of
+the three settings was turned on and looked at. The only unlabeled elements left are the scroll
+bars' arrow buttons, which AppKit provides.
+
 ## Risks and recommended changes to the plan
 
 1. **120 Hz is untested.** All hitch numbers are at 60 Hz, and ProMotion halves the frame budget
@@ -206,16 +231,28 @@ The user asked for Xcode's JSON project format, so the project uses it.
 2. **Sorting by an unindexed column costs one full scan per page:** 107 ms per page on 1M rows,
    so roughly 3 s per page on 30M, against 0.1 ms indexed. The status bar warns about it today.
    Next step: build a sorted rowid snapshot in the background, or cap sorting on large unindexed
-   tables.
+   tables. *Phase 2: done. Sorted and filtered rowid tables of up to 8M rows page through a
+   rowid snapshot built in the background (0.4–0.6 s on 1M rows); see
+   [decision 0004](decisions/0004-queryspec-and-snapshot-paging.md).*
 3. **Random jumps show placeholders for about one frame** (P50 9 ms per page, mostly the
    main-actor hop). Consider fetching small pages synchronously when the query plan is a
-   `SEARCH`, or trimming the hop.
+   `SEARCH`, or trimming the hop. *Phase 2: loading cells are now blank rather than skeleton
+   bars, so a long jump shows empty cells beside the pinned row numbers for about one frame.
+   Fetching on the main thread would block it for the page query (about 1 ms) plus formatting
+   (1–2 ms) on every jump, so it stays asynchronous.*
 4. **Grid gaps for the next milestone:**
    - the row-number gutter scrolls away horizontally (`NSTableView` has no frozen columns);
+     *Phase 2: done. `RowGutterView` floats over the first column and draws the numbers in
+     32-row `CALayer` tiles. NSView tiles didn't work: AppKit's floating-subview container
+     redraws the newly exposed strip of each tile on every frame, and a view as tall as the
+     table (22M points) draws but never updates on screen. The empty row-number cells still
+     need a `draw(_:)` override, or AppKit stops flattening each row into one layer and every
+     cell gets its own, which made each long jump about 5 ms slower;*
    - copy and export aren't implemented (the earlier copy action would have copied truncated
-     text);
+     text); *Phase 2: done, see [decision 0005](decisions/0005-copy-and-export.md);*
    - column widths aren't remembered;
-   - there's no cell detail popover for long text or BLOBs.
+   - there's no cell detail popover for long text or BLOBs. *Phase 2: the inspector shows the
+     focused cell in full.*
 5. **Document API is in beta.** File the swallowed-reader-error issue, and keep the
    value-returning workaround until it's fixed.
 6. **Sidecar access relies partly on undocumented behavior,** as noted in the sandbox section.

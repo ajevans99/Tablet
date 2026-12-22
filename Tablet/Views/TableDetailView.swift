@@ -15,16 +15,47 @@ struct TableDetailView: View {
         }
     }
 
+    /// The grid stays in the hierarchy while Structure is showing, so switching back keeps the
+    /// scroll position and loaded pages.
     @ViewBuilder private var content: some View {
+        ZStack {
+            data
+                .opacity(session.detailMode == .data ? 1 : 0)
+                .allowsHitTesting(session.detailMode == .data)
+                .accessibilityHidden(session.detailMode != .data)
+            if session.detailMode == .structure {
+                StructureView(session: session)
+            }
+        }
+    }
+
+    private func gridActions(for grid: GridModel) -> GridActions {
+        GridActions(
+            followForeignKey: { [weak session, weak grid] row, column in
+                guard let session, let grid else { return }
+                session.followForeignKey(grid: grid, row: row, column: column)
+            },
+            showInspector: { [weak session] in session?.showsInspector = true },
+            copy: { [weak session] format in session?.copy(format) }
+        )
+    }
+
+    @ViewBuilder private var data: some View {
         Group {
             if let grid = session.grid {
-                DataGrid(model: grid)
+                DataGrid(model: grid, actions: gridActions(for: grid))
                     .ignoresSafeArea(.container, edges: .top)
                     .safeAreaInset(edge: .bottom, spacing: 0) {
-                        StatusBar(grid: grid)
+                        StatusBar(session: session, grid: grid)
                     }
             } else if let error = session.selectionError {
-                ContentUnavailableView("Couldn't Load Table", systemImage: "exclamationmark.triangle", description: Text(error))
+                ContentUnavailableView {
+                    Label("Couldn’t Load Rows", systemImage: "exclamationmark.triangle")
+                } description: {
+                    Text(error)
+                } actions: {
+                    Button("Show Structure") { session.detailMode = .structure }
+                }
             } else if session.selection == nil {
                 ContentUnavailableView("No Table Selected", systemImage: "tablecells", description: Text("Choose a table in the sidebar."))
             } else {
@@ -67,12 +98,14 @@ private struct SnapshotBanner: View {
 }
 
 private struct StatusBar: View {
+    var session: DatabaseSession
     var grid: GridModel
 
     var body: some View {
         HStack(spacing: 14) {
             Text(rowCountText)
                 .monospacedDigit()
+                .contentTransition(.numericText())
             Text("\(grid.columns.count) columns")
             if let sort = grid.sort {
                 Label {
@@ -80,10 +113,12 @@ private struct StatusBar: View {
                 } icon: {
                     Image(systemName: sort.ascending ? "arrow.up" : "arrow.down")
                 }
-                if !grid.isSortCheap(sort.column) {
+                if !grid.isSortCheap(sort.column), !grid.hasSnapshot {
                     Text("not indexed")
                         .foregroundStyle(.orange)
-                        .help("Each page scans the table and sorts it. Add an index on this column for fast sorting.")
+                        .help(
+                            "There’s no index on this column, so each page scans the table and sorts it until Tablet has read the whole order in the background. Add an index for fast sorting."
+                        )
                 }
             }
             if let error = grid.loadError {
@@ -92,7 +127,10 @@ private struct StatusBar: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 8)
-            indexingStatus
+            if let job = session.export {
+                ExportStatus(job: job)
+            }
+            progress
             if let fetch = grid.lastFetch {
                 Text("Page \(fetch.page + 1) in \(fetch.milliseconds, format: .number.precision(.fractionLength(1))) ms")
                     .monospacedDigit()
@@ -109,15 +147,28 @@ private struct StatusBar: View {
     }
 
     private var rowCountText: String {
-        switch grid.rowCount {
-        case .exact(let count): "\(count.formatted()) rows"
+        guard grid.spec.isFiltered else { return Self.rows(grid.rowCount) }
+        let matches =
+            switch grid.rowCount {
+            case .exact(let count): count == 1 ? "1 match" : "\(count.formatted()) matches"
+            case .estimated(let count): "\(count.formatted())+ matches"
+            case .unknown: "Searching…"
+            }
+        guard let total = grid.tableRowCount.value else { return matches }
+        let of = grid.tableRowCount.isExact ? total.formatted() : "about \(total.formatted())"
+        return "\(matches) of \(of) rows"
+    }
+
+    private static func rows(_ count: RowCount) -> String {
+        switch count {
+        case .exact(let count): count == 1 ? "1 row" : "\(count.formatted()) rows"
         case .estimated(let count): "About \(count.formatted()) rows"
         case .unknown: "Counting rows…"
         }
     }
 
     @ViewBuilder
-    private var indexingStatus: some View {
+    private var progress: some View {
         switch grid.indexing {
         case .running(let scanned, let estimate):
             HStack(spacing: 6) {
@@ -127,14 +178,61 @@ private struct StatusBar: View {
                 } else {
                     ProgressView().controlSize(.mini)
                 }
-                Text("Indexing pages")
+                if grid.isApplyingQuery {
+                    Text(grid.spec.isFiltered ? "Filtering" : "Sorting")
+                        .help("Reading the matching rows in order in the background. Browsing works meanwhile.")
+                    Button("Stop", systemImage: "xmark.circle.fill") { session.cancelQuery() }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.borderless)
+                        .help("Stop, and go back to the previous rows (⌘.)")
+                        .keyboardShortcut(".", modifiers: .command)
+                } else {
+                    Text("Indexing pages")
+                        .help("Reading the table in the background so any row can be reached directly. Browsing works meanwhile.")
+                }
             }
-            .help("Scanning keys in the background so any row can be reached directly. Browsing works meanwhile.")
         case .failed(let message):
             Label("Indexing failed", systemImage: "exclamationmark.triangle")
                 .help(message)
         case .idle, .done:
             EmptyView()
+        }
+    }
+}
+
+/// An export's progress, then its result, in the status bar.
+private struct ExportStatus: View {
+    var job: ExportJob
+
+    var body: some View {
+        HStack(spacing: 6) {
+            switch job.state {
+            case .running:
+                if let expected = job.expectedRows, expected > 0 {
+                    ProgressView(value: min(Double(job.rowsWritten) / Double(expected), 1))
+                        .frame(width: 60)
+                    Text("Exporting \(job.rowsWritten.formatted()) of \(expected.formatted()) rows")
+                        .monospacedDigit()
+                        .help("Writing \(job.url.lastPathComponent). Browsing works meanwhile.")
+                } else {
+                    ProgressView().controlSize(.mini)
+                    Text("Exporting \(job.rowsWritten.formatted()) rows")
+                        .monospacedDigit()
+                        .help("Writing \(job.url.lastPathComponent). Browsing works meanwhile.")
+                }
+                Button("Stop Export", systemImage: "xmark.circle.fill") { job.cancel() }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.borderless)
+                    .help("Stop exporting, and remove the partial file")
+            case .finished(let rows):
+                Label(
+                    rows == 1 ? "Exported 1 row" : "Exported \(rows.formatted()) rows",
+                    systemImage: "checkmark.circle"
+                )
+                .help(job.url.path(percentEncoded: false))
+                Button("Show in Finder") { job.showInFinder() }
+                    .buttonStyle(.link)
+            }
         }
     }
 }

@@ -20,6 +20,18 @@ nonisolated enum LaunchOptions {
     /// `-TabletSelectTable name` selects a table when a document opens.
     static var initialTable: String? { defaults.string(forKey: "TabletSelectTable") }
 
+    /// `-TabletSort "column [desc]"` sorts the first table shown (performance harness).
+    static var initialSort: SortSpec? {
+        guard let text = defaults.string(forKey: "TabletSort"), !text.isEmpty else { return nil }
+        let parts = text.split(separator: " ")
+        let descending = parts.count > 1 && parts.last?.lowercased() == "desc"
+        let column = (descending ? parts.dropLast() : parts[...]).joined(separator: " ")
+        return SortSpec(column: column, ascending: !descending)
+    }
+
+    /// `-TabletFilter text` filters the first table shown, as if typed in the filter field.
+    static var initialFilter: String? { defaults.string(forKey: "TabletFilter") }
+
     /// `-TabletScrollBenchmark seconds` scrolls the grid after the first rows appear.
     static var scrollBenchmarkSeconds: Double? {
         let value = defaults.double(forKey: "TabletScrollBenchmark")

@@ -1,4 +1,5 @@
 import Foundation
+import GRDB
 import Observation
 import SQLiteCore
 
@@ -7,6 +8,20 @@ protocol GridModelView: AnyObject {
     func gridModel(_ model: GridModel, didLoadRows rows: Range<Int>)
     func gridModelDidChangeRowCount(_ model: GridModel)
     func gridModelDidInvalidate(_ model: GridModel)
+    /// The rows were re-sorted or re-filtered: every row may have changed.
+    func gridModelDidChangeQuery(_ model: GridModel)
+    /// Something other than the grid moved the focused cell (the inspector's row list).
+    func gridModelDidChangeFocus(_ model: GridModel)
+    /// The session asked for a row to be selected (``GridModel/requestSelection(row:column:)``).
+    func gridModelDidRequestSelection(_ model: GridModel)
+}
+
+/// What the grid asks its window to do.
+struct GridActions {
+    /// Open the row a foreign-key cell refers to: (row, column index).
+    var followForeignKey: ((Int, Int) -> Void)?
+    var showInspector: (() -> Void)?
+    var copy: ((CopyFormat) -> Void)?
 }
 
 /// Paged, cached rows of one table for the grid.
@@ -30,6 +45,15 @@ final class GridModel {
         case failed(String)
     }
 
+    /// The cell the inspector shows: the selected row's focused column.
+    struct Focus: Hashable {
+        var row: Int
+        /// Index into ``columns``.
+        var column: Int
+        /// How to fetch the row again; `nil` until its page has loaded.
+        var locator: RowLocator?
+    }
+
     struct FetchStat: Equatable {
         var page: Int
         var milliseconds: Double
@@ -40,14 +64,31 @@ final class GridModel {
     let columns: [GridColumn]
     nonisolated static let defaultPageSize = 256
     let pageSize = GridModel.defaultPageSize
-    private(set) var sort: SortSpec?
+    /// What the grid shows: the table's rows, filtered and sorted.
+    private(set) var spec: QuerySpec
+    /// The last spec whose background scan finished; Stop returns to it.
+    private(set) var settledSpec: QuerySpec
     private(set) var rowCount: RowCount = .unknown
+    /// The whole table's row count, whatever the filters.
+    private(set) var tableRowCount: RowCount
+    /// Whether the background scan recorded the rows' order, so any page is a direct lookup.
+    private(set) var hasSnapshot = false
     private(set) var indexing: Indexing = .idle
     private(set) var lastFetch: FetchStat?
     private(set) var hasApproximatePages = false
     private(set) var loadError: String?
+    /// Selected rows, in grid order.
+    private(set) var selectedRows = IndexSet()
+    private(set) var focus: Focus?
 
     var displayRowCount: Int { rowCount.value ?? pageSize }
+    var sort: SortSpec? { spec.sort.first }
+    /// Whether a sort or filter is still being worked out in the background.
+    var isApplyingQuery: Bool {
+        guard spec != settledSpec else { return false }
+        if case .running = indexing { return true }
+        return false
+    }
 
     @ObservationIgnored weak var view: GridModelView?
     @ObservationIgnored private weak var session: DatabaseSession?
@@ -58,6 +99,7 @@ final class GridModel {
 
     private struct GridPage {
         var rows: [[CellContent]]
+        var keys: [[DatabaseValue]]
         var isApproximate: Bool
     }
 
@@ -91,7 +133,13 @@ final class GridModel {
         self.browser = prepared.browser
         self.rowidRange = prepared.rowidRange
         self.rowCount = prepared.firstPage.rowCount
-        self.pages[0] = GridPage(rows: prepared.contents, isApproximate: prepared.firstPage.isApproximate)
+        self.tableRowCount = prepared.firstPage.rowCount
+        let spec = QuerySpec(table: prepared.description.ref)
+        self.spec = spec
+        self.settledSpec = spec
+        self.pages[0] = GridPage(
+            rows: prepared.contents, keys: prepared.firstPage.rowKeys, isApproximate: prepared.firstPage.isApproximate
+        )
         self.pageFetchTimes = [prepared.firstPage.elapsed]
         self.lastFetch = FetchStat(page: 0, milliseconds: Telemetry.milliseconds(prepared.firstPage.elapsed), strategy: prepared.firstPage.strategy)
         self.preparedStages = prepared.stages.reduce(into: [
@@ -128,10 +176,6 @@ final class GridModel {
         inFlight.removeAll()
     }
 
-    private func makeBrowser() -> TableBrowser {
-        TableBrowser(database: database, query: BrowseQuery(description, sort: sort), pageSize: pageSize, rowCount: rowCount)
-    }
-
     // MARK: Cells
 
     func cell(row: Int, column: Int) -> CellState {
@@ -150,6 +194,107 @@ final class GridModel {
         pages[row / pageSize]?.isApproximate ?? false
     }
 
+    /// The query whose rows the grid shows, for fetching rows and values again.
+    var query: BrowseQuery { browser.query }
+
+    /// How to find `row` again: its key once its page has loaded, or its position for
+    /// relations without a key.
+    func locator(forRow row: Int) -> RowLocator? {
+        guard !browser.query.rowKey.columns.isEmpty else { return .position(row) }
+        guard let page = pages[row / pageSize], !page.isApproximate else { return nil }
+        let offset = row % pageSize
+        return offset < page.keys.count ? .key(page.keys[offset]) : nil
+    }
+
+    /// How to find a row again to copy it: by key when its page is loaded, so the copy is the
+    /// row on screen even while positions are estimated; otherwise by position in query order.
+    func copyLocator(forRow row: Int) -> RowLocator {
+        if !browser.query.rowKey.columns.isEmpty, let page = pages[row / pageSize], row % pageSize < page.keys.count {
+            return .key(page.keys[row % pageSize])
+        }
+        return .position(row)
+    }
+
+    /// The displayed content of a cell, if its page is loaded.
+    func loadedContent(row: Int, column: Int) -> CellContent? {
+        guard let page = pages[row / pageSize] else { return nil }
+        let offset = row % pageSize
+        guard offset < page.rows.count, column < page.rows[offset].count else { return nil }
+        return page.rows[offset][column]
+    }
+
+    /// Called by the grid when its selection or focused column changes.
+    func select(rows: IndexSet, focusRow: Int?, column: Int?) {
+        if selectedRows != rows { selectedRows = rows }
+        let newFocus = focusRow.map { row in
+            Focus(row: row, column: min(max(column ?? focus?.column ?? 0, 0), columns.count - 1), locator: locator(forRow: row))
+        }
+        if newFocus != focus { focus = newFocus }
+    }
+
+    func isPageLoaded(containing row: Int) -> Bool { pages[row / pageSize] != nil }
+
+    // MARK: Type-select
+
+    /// The text of `row`'s value in `column` if its page is loaded. Never starts a load.
+    func loadedText(row: Int, column: Int) -> String? {
+        guard row >= 0, let page = pages[row / pageSize] else { return nil }
+        let offset = row % pageSize
+        guard offset < page.rows.count, column < page.rows[offset].count else { return nil }
+        return page.rows[offset][column].text
+    }
+
+    /// The first row in `rows` whose value in `column` starts with `prefix`, ignoring case and
+    /// diacritics. Only pages already fetched are searched, so typing never waits on the database.
+    func firstLoadedRow(in rows: Range<Int>, column: Int, startingWith prefix: String) -> Int? {
+        guard !rows.isEmpty, !prefix.isEmpty, columns.indices.contains(column) else { return nil }
+        let pageRange = rows.lowerBound / pageSize...(rows.upperBound - 1) / pageSize
+        for index in pages.keys.sorted() where pageRange.contains(index) {
+            guard let page = pages[index] else { continue }
+            let base = index * pageSize
+            let start = max(rows.lowerBound - base, 0)
+            let end = min(rows.upperBound - base, page.rows.count)
+            guard start < end else { continue }
+            for offset in start..<end where column < page.rows[offset].count {
+                let text = page.rows[offset][column].text
+                if text.range(of: prefix, options: [.anchored, .caseInsensitive, .diacriticInsensitive]) != nil {
+                    return base + offset
+                }
+            }
+        }
+        return nil
+    }
+
+    /// A row to select once its page loads, for example the target of a foreign-key jump.
+    @ObservationIgnored private(set) var pendingSelection: (row: Int, column: Int)?
+
+    /// Selects `row` and focuses `column` now if the row's page is loaded, or when it loads.
+    func requestSelection(row: Int, column: String?) {
+        pendingSelection = (row, column.flatMap { name in columns.firstIndex { $0.name == name } } ?? 0)
+        view?.gridModelDidRequestSelection(self)
+    }
+
+    /// The pending selection, once the first rows of the query have loaded, if the row exists.
+    func takePendingSelection() -> (row: Int, column: Int)? {
+        guard let pending = pendingSelection else { return nil }
+        pendingSelection = nil
+        return pending.row < displayRowCount ? pending : nil
+    }
+
+    /// Focuses another column of the focused row, for example from the inspector.
+    func focusColumn(_ column: Int) {
+        guard var focus, column != focus.column, columns.indices.contains(column) else { return }
+        focus.column = column
+        self.focus = focus
+        view?.gridModelDidChangeFocus(self)
+    }
+
+    private func refreshFocusLocator(loaded rows: Range<Int>) {
+        guard var focus, focus.locator == nil, rows.contains(focus.row) else { return }
+        focus.locator = locator(forRow: focus.row)
+        if focus.locator != nil { self.focus = focus }
+    }
+
     /// Makes sure the pages covering `rows`, plus one page either side, are cached or loading,
     /// and cancels fetches that scrolled far out of view.
     func prefetch(rows: Range<Int>) {
@@ -158,7 +303,10 @@ final class GridModel {
         let last = max(first, (rows.upperBound - 1) / pageSize)
         centerPage = (first + last) / 2
         let lastPage = max(0, (displayRowCount - 1) / pageSize)
-        for index in max(0, first - 1)...min(last + 1, lastPage) {
+        // Until the background scan has the order, a page sorted without an index is a full
+        // scan; don't run extra ones for pages nobody is looking at.
+        let margin = isPagingExpensive ? 0 : 1
+        for index in max(0, first - margin)...min(last + margin, lastPage) {
             load(page: index)
         }
         let keep = (first - 3)...(last + 3)
@@ -203,7 +351,7 @@ final class GridModel {
 
     private func apply(_ loaded: TableBrowser.LoadedPage, contents: [[CellContent]]) {
         let index = loaded.index
-        pages[index] = GridPage(rows: contents, isApproximate: loaded.isApproximate)
+        pages[index] = GridPage(rows: contents, keys: loaded.rowKeys, isApproximate: loaded.isApproximate)
         hasApproximatePages = pages.values.contains { $0.isApproximate }
         if let requested = requestedAt.removeValue(forKey: index) {
             pageLatencies.append(.now - requested)
@@ -215,9 +363,11 @@ final class GridModel {
         if loaded.rowCount != rowCount {
             rowCount = loaded.rowCount
             view?.gridModelDidChangeRowCount(self)
-            if rowCount.isExact { session?.noteRowCount(rowCount, for: description.summary.id) }
+            if rowCount.isExact { noteTableRowCount(rowCount) }
         }
-        view?.gridModel(self, didLoadRows: index * pageSize..<index * pageSize + max(contents.count, 1))
+        let rows = index * pageSize..<index * pageSize + max(contents.count, 1)
+        refreshFocusLocator(loaded: rows)
+        view?.gridModel(self, didLoadRows: rows)
     }
 
     private func evictDistantPages() {
@@ -228,30 +378,74 @@ final class GridModel {
         }
     }
 
-    // MARK: Sorting
+    // MARK: Sorting and filtering
 
     func setSort(_ newSort: SortSpec?) {
-        guard newSort != sort else { return }
-        sort = newSort
+        var newSpec = spec
+        newSpec.sort = newSort.map { [$0] } ?? []
+        apply(newSpec)
+    }
+
+    func setFilters(_ filters: [Filter]) {
+        var newSpec = spec
+        newSpec.filters = filters
+        apply(newSpec)
+    }
+
+    /// Stops a sort or filter that's still running and goes back to the last finished one.
+    func cancelQuery() {
+        apply(settledSpec)
+    }
+
+    /// Shows the rows `newSpec` describes. Pages load at once; the background scan that makes
+    /// every page cheap (and the count exact) starts again.
+    func apply(_ newSpec: QuerySpec) {
+        guard newSpec != spec else { return }
+        let query: BrowseQuery
+        do {
+            query = try BrowseQuery(description, spec: newSpec)
+        } catch {
+            loadError = error.localizedDescription
+            return
+        }
+        spec = newSpec
         orderToken += 1
         stop()
         pages.removeAll()
         requestedAt.removeAll()
         hasApproximatePages = false
-        browser = makeBrowser()
-        if newSort == nil {
+        loadError = nil
+        lastFetch = nil
+        hasSnapshot = false
+        selectedRows = []
+        focus = nil
+        appliedGeneration = 0
+        browser = TableBrowser(database: database, query: query, pageSize: pageSize, rowCount: tableRowCount)
+        rowCount = newSpec.isFiltered ? .unknown : tableRowCount
+        if query.sort.isEmpty, !query.isFiltered {
             let browser = self.browser
             let range = rowidRange
             Task { await browser.setRowidRange(range) }
         }
-        view?.gridModelDidInvalidate(self)
+        view?.gridModelDidChangeQuery(self)
         startAnchorScan()
     }
 
     /// Whether sorting by `column` can use an index. Without one, every page is a full scan
-    /// plus a partial sort.
+    /// plus a partial sort until the background scan has a snapshot of the order.
     func isSortCheap(_ column: String) -> Bool {
         description.isIndexedLeading(column)
+    }
+
+    private var isPagingExpensive: Bool {
+        guard let sort, !hasSnapshot else { return false }
+        return !isSortCheap(sort.column)
+    }
+
+    private func noteTableRowCount(_ count: RowCount) {
+        guard !spec.isFiltered else { return }
+        tableRowCount = count
+        session?.noteRowCount(count, for: description.summary.id)
     }
 
     // MARK: Anchors and exact count
@@ -261,20 +455,22 @@ final class GridModel {
         guard let backgroundDatabase else { return }
         let browser = self.browser
         let query = browser.query
-        let estimate = rowCount.value
+        let estimate = query.isFiltered ? nil : rowCount.value
         let token = orderToken
         let table = description.ref.name
         indexing = .running(scanned: 0, estimate: estimate)
         scanTask = Task { [weak self] in
             let started = ContinuousClock.now
             do {
-                for try await batch in backgroundDatabase.scanAnchors(query, stride: browser.pageSize) {
+                for try await batch in browser.scan(on: backgroundDatabase) {
                     let count = await browser.apply(batch)
                     let generation = await browser.generation
+                    let hasSnapshot = await browser.hasCompleteSnapshot
                     guard let self, token == self.orderToken, !Task.isCancelled else { return }
                     if batch.isComplete {
                         let elapsed = ContinuousClock.now - started
                         self.indexing = .done(elapsed)
+                        self.hasSnapshot = hasSnapshot
                         self.finishScan(count: count, generation: generation)
                         Telemetry.report(
                             "INDEX",
@@ -282,10 +478,17 @@ final class GridModel {
                                 "table": table,
                                 "rows": batch.rowsScanned,
                                 "ms": Telemetry.milliseconds(elapsed),
-                                "sorted": query.sort != nil,
+                                "sorted": !query.sort.isEmpty,
+                                "filtered": query.isFiltered,
+                                "snapshot": hasSnapshot,
                             ])
                     } else {
                         self.indexing = .running(scanned: batch.rowsScanned, estimate: estimate)
+                        // A filter's matches so far: let the grid grow before the scan ends.
+                        if !self.rowCount.isExact, let value = count.value, value > (self.rowCount.value ?? 0) {
+                            self.rowCount = count
+                            self.view?.gridModelDidChangeRowCount(self)
+                        }
                     }
                 }
             } catch {
@@ -300,7 +503,18 @@ final class GridModel {
     private func finishScan(count: RowCount, generation: Int) {
         let countChanged = count != rowCount
         rowCount = count
-        session?.noteRowCount(count, for: description.summary.id)
+        settledSpec = spec
+        noteTableRowCount(count)
+        if hasSnapshot, !inFlight.isEmpty {
+            // Pages still running are full scans that started before the snapshot existed (38 s
+            // on a cold 10 GB table); restarted, each is a primary-key lookup.
+            for task in inFlight.values { task.cancel() }
+            inFlight.removeAll()
+            requestedAt.removeAll()
+            if countChanged { view?.gridModelDidChangeRowCount(self) }
+            view?.gridModelDidInvalidate(self)
+            return
+        }
         if generation != appliedGeneration {
             appliedGeneration = generation
             // Pages placed by interpolation may be off; refetch them at their exact positions.

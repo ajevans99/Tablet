@@ -9,3 +9,5 @@ know about later, and update an existing one when its decision changes.
 | [0001](0001-sqlite-library.md) | Use the SQLite library that ships with macOS |
 | [0002](0002-sqlitecore-public-api.md) | The public API of SQLiteCore |
 | [0003](0003-cancellation-and-errors.md) | Cancellation and errors in SQLiteCore |
+| [0004](0004-queryspec-and-snapshot-paging.md) | QuerySpec, filtering and snapshot paging |
+| [0005](0005-copy-and-export.md) | Copying and exporting rows |

@@ -30,6 +30,15 @@ final class ValueCellView: NSTableCellView {
 
     private var state: GridModel.CellState = .missing
     private var alignsTrailing = false
+    /// The cell the inspector shows, outlined within the selected row.
+    var isFocusedCell = false {
+        didSet {
+            if isFocusedCell != oldValue {
+                needsDisplay = true
+                setAccessibilitySelected(isFocusedCell)
+            }
+        }
+    }
     private var truncationCache: (width: CGFloat, line: CTLine)?
 
     override init(frame frameRect: NSRect) {
@@ -75,16 +84,19 @@ final class ValueCellView: NSTableCellView {
         let selected = backgroundStyle == .emphasized
         let bounds = self.bounds
         let inset = Self.inset
+        if isFocusedCell {
+            let ring = NSBezierPath(roundedRect: bounds.insetBy(dx: 1.5, dy: 1.5), xRadius: 4, yRadius: 4)
+            ring.lineWidth = 2
+            (selected ? NSColor.alternateSelectedControlTextColor.withAlphaComponent(0.85) : NSColor.controlAccentColor).setStroke()
+            ring.stroke()
+        }
 
         switch state {
-        case .missing:
+        case .missing, .loading:
+            // A loading cell stays blank: it usually lasts one frame, and a flash of skeleton bars
+            // (worst beside centered glyphs such as booleans) reads worse than a blank cell. The
+            // status bar shows progress for longer loads such as a sort.
             return
-        case .loading:
-            let width = min(bounds.width - inset * 2, max(24, bounds.width * 0.55))
-            let x = alignsTrailing ? bounds.maxX - inset - width : inset
-            let bar = CGRect(x: x, y: floor((bounds.height - 8) / 2), width: max(0, width), height: 8)
-            NSColor.quaternaryLabelColor.withAlphaComponent(0.35).setFill()
-            NSBezierPath(roundedRect: bar, xRadius: 4, yRadius: 4).fill()
         case .loaded(let content):
             let primary: NSColor = selected ? .alternateSelectedControlTextColor : .labelColor
             let secondary: NSColor = selected ? .alternateSelectedControlTextColor.withAlphaComponent(0.75) : .secondaryLabelColor
@@ -162,10 +174,10 @@ final class ValueCellView: NSTableCellView {
     }
 }
 
-/// The leading row-number column.
+/// The leading row-number column. ``RowGutterView`` draws the numbers, pinned over this column,
+/// so the cell only carries the row's accessibility value.
 final class RowNumberCellView: NSTableCellView {
     static let identifier = NSUserInterfaceItemIdentifier("RowNumberCell")
-    private var line: TextLine?
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -180,32 +192,13 @@ final class RowNumberCellView: NSTableCellView {
     }
 
     func configure(row: Int, approximate: Bool) {
-        let text = approximate ? "≈\(row + 1)" : String(row + 1)
-        line = TextLine(text, font: GridFonts.rowNumber)
-        setAccessibilityValue("Row \(row + 1)")
-        needsDisplay = true
+        setAccessibilityValue(approximate ? "Row about \(row + 1)" : "Row \(row + 1)")
     }
 
-    override var backgroundStyle: NSView.BackgroundStyle {
-        didSet { if backgroundStyle != oldValue { needsDisplay = true } }
-    }
-
-    override func draw(_ dirtyRect: NSRect) {
-        guard let line, let context = NSGraphicsContext.current?.cgContext else { return }
-        let color: NSColor =
-            backgroundStyle == .emphasized
-            ? .alternateSelectedControlTextColor.withAlphaComponent(0.7)
-            : .tertiaryLabelColor
-        var ascent: CGFloat = 0
-        var descent: CGFloat = 0
-        _ = CTLineGetTypographicBounds(line.line, &ascent, &descent, nil)
-        context.saveGState()
-        context.setFillColor(color.cgColor)
-        context.textMatrix = .identity
-        context.textPosition = CGPoint(x: bounds.width - 6 - line.width, y: floor((bounds.height - (ascent + descent)) / 2 + descent))
-        CTLineDraw(line.line, context)
-        context.restoreGState()
-    }
+    /// Draws nothing, but must exist: ``GridRowView`` flattens its cells into one layer only while
+    /// every cell draws, and without this override AppKit gives every cell in the row its own
+    /// layer, which made each long jump about 5 ms slower.
+    override func draw(_ dirtyRect: NSRect) {}
 }
 
 /// Draws all of a row's cells into the row's single layer.
@@ -221,5 +214,20 @@ final class GridRowView: NSTableRowView {
     @available(*, unavailable)
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
+    }
+
+    override var isSelected: Bool {
+        didSet { if isSelected != oldValue { redrawGutter() } }
+    }
+
+    override var isEmphasized: Bool {
+        didSet { if isEmphasized != oldValue { redrawGutter() } }
+    }
+
+    /// The pinned row number draws this row's selection too.
+    private func redrawGutter() {
+        guard let tableView = superview as? GridTableView, let gutter = tableView.gutter else { return }
+        let row = tableView.row(for: self)
+        if row >= 0 { gutter.setNeedsDisplay(rows: row..<row + 1) }
     }
 }

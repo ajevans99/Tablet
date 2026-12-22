@@ -1,0 +1,73 @@
+import SQLiteCore
+import SwiftUI
+
+extension FocusedValues {
+    /// The database in the key window.
+    @Entry var session: DatabaseSession?
+}
+
+struct TabletCommands: Commands {
+    @FocusedValue(\.session) private var session
+
+    var body: some Commands {
+        // In the macOS 27 SDK `.saveItem` starts at Open Recent, so this lands just after Open….
+        CommandGroup(before: .saveItem) {
+            Button("Open in New Tab…") {
+                TabOpener.shared.chooseDatabases(tabbingWith: NSApp.keyWindow)
+            }
+            .keyboardShortcut("t")
+        }
+        CommandGroup(after: .pasteboard) {
+            Section {
+                Button("Copy with Column Names") { session?.copy(.rowsWithColumnNames) }
+                    .keyboardShortcut("c", modifiers: [.command, .option])
+                Button("Copy as JSON") { session?.copy(.json) }
+                Button("Copy Cell Value") { session?.copy(.cell) }
+                    .keyboardShortcut("c", modifiers: [.command, .shift])
+            }
+            .disabled(session?.grid?.focus == nil)
+        }
+        CommandGroup(after: .importExport) {
+            Menu("Export Rows") {
+                ForEach(RowFormat.allCases, id: \.self) { format in
+                    Button("\(format.rawValue.uppercased())…") { session?.exportRows(as: format) }
+                }
+            }
+            .disabled(session?.grid == nil || session?.isExporting == true)
+        }
+        CommandGroup(before: .sidebar) {
+            Section {
+                Button("Data") { session?.detailMode = .data }
+                    .keyboardShortcut("1")
+                Button("Structure") { session?.detailMode = .structure }
+                    .keyboardShortcut("2")
+            }
+            .disabled(session == nil)
+        }
+        CommandGroup(after: .sidebar) {
+            Button(session?.showsInspector == true ? "Hide Inspector" : "Show Inspector") {
+                session?.showsInspector.toggle()
+            }
+            .keyboardShortcut("i", modifiers: [.command, .control])
+            .disabled(session == nil)
+        }
+        CommandMenu("Go") {
+            Button("Jump To…") { session?.showCommandPalette() }
+                .keyboardShortcut("k")
+                .disabled(session == nil)
+            Divider()
+            Button("Back") { session?.goBack() }
+                .keyboardShortcut("[")
+                .disabled(session?.backStack.isEmpty ?? true)
+        }
+        CommandGroup(after: .textEditing) {
+            Section {
+                Button("Filter Rows…") { session?.focusFilter() }
+                    .keyboardShortcut("f")
+                    .disabled(session?.grid == nil)
+                Button("Clear Filters") { session?.filterBar.clear() }
+                    .disabled(session?.grid?.spec.filters.isEmpty ?? true)
+            }
+        }
+    }
+}

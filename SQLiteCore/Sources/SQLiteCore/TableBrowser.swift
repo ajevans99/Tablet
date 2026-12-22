@@ -6,18 +6,22 @@ import GRDB
 /// A grid asks for page *n*; the browser decides how to reach it without ever scanning from
 /// the start:
 ///
-/// 1. a background anchor scan (``SQLiteDatabase/scanAnchors(_:stride:batch:)``) records
-///    the cursor that starts each page, so page *n* is a keyset seek;
-/// 2. otherwise a neighboring page that is already loaded gives a cursor to continue from;
-/// 3. otherwise, for rowid order, the rowid is interpolated from `min/max(rowid)`, which is
-///    exact for dense rowids and approximate otherwise (``LoadedPage/isApproximate``);
-/// 4. views (no key) use `LIMIT/OFFSET`.
+/// 1. when the background scan collected a rowid snapshot of the browse order, page *n* is
+///    256 rowid lookups, however the rows are sorted or filtered;
+/// 2. otherwise the scan's anchors record the cursor that starts each page, so page *n* is a
+///    keyset seek;
+/// 3. otherwise a neighboring page that is already loaded gives a cursor to continue from;
+/// 4. otherwise, for unfiltered rowid order, the rowid is interpolated from `min/max(rowid)`,
+///    which is exact for dense rowids and approximate otherwise (``LoadedPage/isApproximate``);
+/// 5. views (no key) use `LIMIT/OFFSET`.
 ///
-/// When the anchor scan completes, the row count becomes exact and ``generation`` changes,
-/// telling the grid to refetch pages that were positioned approximately.
+/// The background scan is ``scan(on:)``. When it completes, the row count becomes exact and
+/// ``generation`` changes, telling the grid to refetch pages that were positioned approximately.
 public actor TableBrowser {
     public nonisolated let query: BrowseQuery
     public nonisolated let pageSize: Int
+    /// Most rowids a snapshot keeps (8 bytes each). Larger results page by keyset instead.
+    nonisolated let rowidSnapshotLimit: Int
     private let database: SQLiteDatabase
 
     private struct Bounds {
@@ -27,9 +31,16 @@ public actor TableBrowser {
         var isExact: Bool
     }
 
+    private enum SnapshotState {
+        case off, collecting, complete
+    }
+
     private var bounds: [Int: Bounds] = [:]
     /// `anchors[p]` is the cursor of the first row of page `p`, contiguous from page 0.
     private var anchors: [RowCursor] = []
+    /// Every rowid in browse order, contiguous from row 0, while ``snapshotState`` isn't `.off`.
+    private var snapshot: [Int64] = []
+    private var snapshotState: SnapshotState
     private var rowidRange: ClosedRange<Int64>?
     public private(set) var rowCount: RowCount
     /// Changes whenever previously returned approximate pages become stale.
@@ -38,6 +49,8 @@ public actor TableBrowser {
     public struct LoadedPage: Sendable {
         public var index: Int
         public var rows: [[Cell]]
+        /// Each row's key values; empty for relations without a key.
+        public var rowKeys: [[DatabaseValue]]
         public var firstCursor: RowCursor?
         public var isApproximate: Bool
         public var generation: Int
@@ -46,35 +59,87 @@ public actor TableBrowser {
         public var strategy: String
     }
 
-    public init(database: SQLiteDatabase, query: BrowseQuery, pageSize: Int = 256, rowCount: RowCount = .unknown) {
+    /// - Parameter rowCount: What's known about the table's row count. It's ignored for filtered
+    ///   queries, and capped by the query's limit.
+    public init(
+        database: SQLiteDatabase,
+        query: BrowseQuery,
+        pageSize: Int = 256,
+        rowCount: RowCount = .unknown,
+        rowidSnapshotLimit: Int = 8_000_000
+    ) {
         self.database = database
         self.query = query
         self.pageSize = pageSize
-        self.rowCount = rowCount
+        var count = query.isFiltered ? .unknown : rowCount
+        if let limit = query.limit, let value = count.value, value > limit {
+            count = count.isExact ? .exact(limit) : .estimated(limit)
+        }
+        self.rowCount = count
+        // Natural rowid order pages cheaply by keyset; anything sorted or filtered may cost a
+        // scan per page, which a snapshot turns into lookups.
+        let wantsSnapshot = !(query.isNaturalRowidOrder && !query.isFiltered)
+        if case .rowid = query.rowKey, wantsSnapshot, rowidSnapshotLimit > 0 {
+            self.rowidSnapshotLimit = rowidSnapshotLimit
+            snapshotState = .collecting
+        } else {
+            self.rowidSnapshotLimit = 0
+            snapshotState = .off
+        }
     }
 
     /// Number of rows the grid should show right now.
     public var displayRowCount: Int { rowCount.value ?? pageSize }
+
+    /// Whether pages now come from a complete rowid snapshot.
+    public var hasCompleteSnapshot: Bool { snapshotState == .complete }
 
     /// Enables rowid interpolation for jumps that happen before anchors are available.
     public func setRowidRange(_ range: ClosedRange<Int64>?) {
         rowidRange = range
     }
 
+    /// The background scan for this browser: feed each batch to ``apply(_:)``. Run it on a
+    /// connection from ``SQLiteDatabase/makeBackgroundConnection()`` so it never delays pages.
+    public nonisolated func scan(on connection: SQLiteDatabase) -> AsyncThrowingStream<AnchorBatch, Error> {
+        connection.scanAnchors(query, stride: pageSize, rowidLimit: rowidSnapshotLimit)
+    }
+
     public func loadPage(_ index: Int) async throws -> LoadedPage {
-        let (start, isExact, strategy) = plan(index)
-        let page = try await database.fetchPage(query, start: start, limit: pageSize)
+        let allowed = rowsAllowed(onPage: index)
+        guard allowed > 0 else {
+            return LoadedPage(
+                index: index, rows: [], rowKeys: [], firstCursor: nil, isApproximate: false, generation: generation,
+                rowCount: rowCount, elapsed: .zero, strategy: "limit"
+            )
+        }
+        let start = index * pageSize
+        let page: Page
+        let isExact: Bool
+        let strategy: String
+        var isForward = true
+        if let rowids = snapshotRowids(from: start, count: allowed) {
+            page = try await database.fetchRows(query, rowids: rowids)
+            (isExact, strategy) = (true, "snapshot")
+        } else {
+            let (pageStart, exact, planned) = plan(index)
+            page = try await database.fetchPage(query, start: pageStart, limit: allowed)
+            (isExact, strategy) = (exact, planned)
+            // A short backward page means "reached the start", which says nothing about the end.
+            if case .before = pageStart { isForward = false }
+        }
         try Task.checkCancellation()
 
         bounds[index] = Bounds(first: page.firstCursor, last: page.lastCursor, count: page.rows.count, isExact: isExact)
-        // A short backward page means "reached the start", which says nothing about the end.
-        let isForward = if case .before = start { false } else { true }
         if isExact, isForward {
-            noteExtent(page: index, rows: page.rows.count, reachedEnd: page.reachedEnd)
+            let reachedLimit = query.limit.map { start + page.rows.count >= $0 } ?? false
+            let reachedSnapshotEnd = strategy == "snapshot" && snapshotState == .complete && start + allowed >= snapshot.count
+            noteExtent(page: index, rows: page.rows.count, reachedEnd: page.reachedEnd || reachedLimit || reachedSnapshotEnd)
         }
         return LoadedPage(
             index: index,
             rows: page.rows,
+            rowKeys: page.rowKeys,
             firstCursor: page.firstCursor,
             isApproximate: !isExact,
             generation: generation,
@@ -84,11 +149,22 @@ public actor TableBrowser {
         )
     }
 
-    /// Records anchors from a background scan. Returns the row count afterwards.
+    /// Records anchors (and snapshot rowids) from the background scan. Returns the row count
+    /// afterwards.
     @discardableResult
     public func apply(_ batch: AnchorBatch) -> RowCount {
         if batch.firstPage == anchors.count {
             anchors.append(contentsOf: batch.anchors)
+        }
+        if snapshotState == .collecting {
+            snapshot.append(contentsOf: batch.rowids)
+            if snapshot.count != batch.rowsScanned {
+                // The scan passed the limit and stopped collecting.
+                snapshotState = .off
+                snapshot = []
+            } else if batch.isComplete {
+                snapshotState = .complete
+            }
         }
         if batch.isComplete {
             let hadApproximatePages = bounds.values.contains { !$0.isExact }
@@ -97,13 +173,30 @@ public actor TableBrowser {
             if hadApproximatePages || !query.supportsKeyset {
                 generation += 1
             }
-        } else if let current = rowCount.value, batch.rowsScanned > current, !rowCount.isExact {
+        } else if !rowCount.isExact, batch.rowsScanned > (rowCount.value ?? 0) {
             rowCount = .estimated(batch.rowsScanned)
         }
         return rowCount
     }
 
     // MARK: Planning
+
+    private func rowsAllowed(onPage index: Int) -> Int {
+        guard let limit = query.limit else { return pageSize }
+        return max(0, min(pageSize, limit - index * pageSize))
+    }
+
+    private func snapshotRowids(from start: Int, count: Int) -> [Int64]? {
+        guard snapshotState != .off else { return nil }
+        let end = start + count
+        if snapshot.count >= end {
+            return Array(snapshot[start..<end])
+        }
+        if snapshotState == .complete, start < snapshot.count {
+            return Array(snapshot[start...])
+        }
+        return nil
+    }
 
     private func plan(_ index: Int) -> (PageStart, Bool, String) {
         if index < anchors.count {
@@ -121,7 +214,7 @@ public actor TableBrowser {
         if let next = bounds[index + 1], next.isExact, let first = next.first {
             return (.before(first), true, "keyset-backward")
         }
-        if query.sort == nil, case .rowid = query.rowKey, let rowid = interpolatedRowid(page: index) {
+        if query.isNaturalRowidOrder, !query.isFiltered, let rowid = interpolatedRowid(page: index) {
             return (.atOrAfter(RowCursor(key: [rowid.databaseValue])), false, "interpolated")
         }
         if let previous = bounds[index - 1], let last = previous.last {

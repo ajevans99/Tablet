@@ -7,7 +7,7 @@ enum ColumnHeader {
     private static let measureFont = NSFont.systemFont(ofSize: 12)
     private static let measureNumberFont = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .regular)
 
-    static func symbolName(for presentation: ColumnPresentation) -> String {
+    nonisolated static func symbolName(for presentation: ColumnPresentation) -> String {
         switch presentation {
         case .integer: "number"
         case .real, .numeric: "x.squareroot"
@@ -15,6 +15,7 @@ enum ColumnHeader {
         case .blob: "shippingbox"
         case .boolean: "checkmark.square"
         case .date: "calendar"
+        case .json: "curlybraces"
         case .any: "circle.dashed"
         }
     }
@@ -72,7 +73,7 @@ enum ColumnHeader {
         case .boolean: 64
         case .date: 150
         case .blob: 120
-        case .text, .any: 160
+        case .text, .json, .any: 160
         }
     }
 

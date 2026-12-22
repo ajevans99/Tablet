@@ -7,10 +7,53 @@ that keeps each value's SQLite storage class visible (numbers, text, NULL, BLOBs
 in the App Sandbox. It's built with SwiftUI's 2027 document API, `NSTableView`, and
 [GRDB](https://github.com/groue/GRDB.swift).
 
-> **Status:** Phase 1, foundations. Browsing only: no SQL editor and no editing yet. Spike
+> **Status:** Phase 2, the read-only browser. Browsing only: no SQL editor and no editing yet. Spike
 > measurements and findings are in [docs/spike-results.md](docs/spike-results.md), and engine
 > decisions in [docs/decisions](docs/decisions/README.md). To help, start with
 > [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Browsing
+
+- **Row numbers** stay pinned at the leading edge while you scroll sideways. Click the corner
+  above them to go back to the table's natural order.
+- **Sort** by clicking a column header. Sorting a million-row table by a column without an index
+  takes about half a second in the background; the status bar says "not indexed" until then, and
+  rows are browsable meanwhile.
+- **Filter** with the search field in the toolbar (⌘F). Type a value to find rows where any
+  column contains it, or a condition on a column: `amount > 100`, `name contains smith`,
+  `note is null`, `"Order Date" >= 2024-01-01`. Press Return to keep a filter as a token and add
+  another; all tokens must match. The status bar shows the number of matches, and Stop (⌘.)
+  goes back to the previous rows while a filter or sort is still running.
+- **Structure** (⌘2, or the Data/Structure switch in the toolbar) lists columns with their
+  declared types and constraints, indexes, foreign keys (click one to open the referenced
+  table), triggers and the table's `CREATE` statement. Virtual tables that need a SQLite module
+  macOS doesn't include, such as sqlite-vec's `vec0`, open here with a note naming the module.
+- **Inspector** (⌃⌘I, or Return on a selected row) shows the focused cell in full: its storage
+  class (and a warning when it doesn't match the column's affinity), JSON as an outline, images,
+  property lists, a hex dump for other BLOBs, and readings such as hexadecimal, Unix and Julian
+  dates, ISO dates and links. Below it are all of the row's values; pick one to focus it. Move
+  the focused cell with ← and →, and Esc clears the selection.
+- **Keyboard**: the arrow keys move the selection and the focused cell, and typing the start of a
+  value jumps to the next row whose focused column (or, with no cell focused, sort column) begins
+  with it. Type-select only looks through rows already loaded (those near where you've scrolled,
+  up to about 24,000). Every cell, the structure tables and the inspector have VoiceOver labels; see
+  [Accessibility](docs/spike-results.md#accessibility) for what has and hasn't been checked.
+- **Tabs**: File ▸ Open in New Tab… (⌘T) or the + in the tab bar opens databases as tabs of the
+  current window; Window ▸ Merge All Windows gathers them. Windows come back after a relaunch as
+  they were left: the table, its sort and filter, the focused cell, and the sidebar and inspector.
+- **Jump To** (⌘K) finds any table, view or column by a few of its letters. Type `orders.tot` to
+  narrow columns to a table; choosing a column selects a row and focuses that column.
+- **Foreign keys**: ⌘-click a foreign-key cell, or use Open in the inspector, to show the row it
+  refers to. Go ▸ Back (⌘[) returns to where you were.
+- **Copy** (⌘C) copies the selected rows as tab-separated text that pastes into Numbers or Excel,
+  with every value in full. Edit ▸ Copy with Column Names (⌥⌘C) adds a header line, Copy as JSON
+  gives typed JSON, and Copy Cell Value (⇧⌘C) copies the focused cell. Right-click a row for the
+  same commands. Up to 100,000 rows at a time; export larger selections.
+- **Export** with File ▸ Export Rows: CSV, TSV or JSON of the current table or view, with its
+  filter and sort, every row in full. It runs in the background with progress and Stop in the
+  status bar (a million rows take about 1.5 s). NULL is an empty field and an empty string is
+  `""`; BLOBs are hex in CSV and TSV and base64 in JSON. Details are in
+  [0005](docs/decisions/0005-copy-and-export.md).
 
 ## Requirements
 
@@ -58,6 +101,7 @@ Or open `Tablet.xcodeproj` in Xcode and run the **Tablet** scheme.
 | Path | What's there |
 |---|---|
 | `Tablet/` | The app: `App/`, `Document/` (document API adoption), `Model/`, `Grid/` (the `NSTableView` grid), `Views/` (SwiftUI). This is a synchronized folder, so new files don't touch the project file. |
+| `Tablet/AppIcon.icon` | The app icon in Icon Composer's layered format: a table sheet and a glass selected row over a green field, as SVG layers. Open it in Icon Composer (it ships with Xcode) to edit; the system derives the dark, clear and tinted styles from the layers. |
 | `SQLiteCore/` | Swift package with the database engine: read-only opening, schema introspection, keyset paging, cancellation. Depends only on GRDB, so App Intents and extensions can reuse it. |
 | `Config/` | Build settings as `.xcconfig` files, the Info.plist (document types) and export options. |
 | `Scripts/` | Project-format check, formatter, test-corpus generator. |
@@ -116,7 +160,21 @@ The app logs machine-readable `TABLET_*` lines that the harness reads:
 log show --last 5m --predicate 'subsystem == "io.github.ajevans99.Tablet"' --style compact | grep TABLET_
 ```
 
-Launch arguments for experiments: `-TabletSelectTable <name>`, `-TabletScrollBenchmark <seconds>`,
+Sorted and filtered scrolling: add `--sort "note desc"` or `--filter "amount > 10"` to
+`bench.swift scroll`.
+
+**Comparing two builds.** One 8 s run is too short to compare builds: a single dropped frame
+is 2.08 ms/s, so two or three chance drops fail the gate, and the same build ranged from 0 to
+6.35 ms/s in one evening. Alternate the two builds, at least 5 runs each, in both steady and
+`--jump 0.25` mode, and fix the rule before looking: a regression is a median more than one
+frame (2.08 ms/s) worse **and** a page latency p50 at least 3 ms higher. Page latency is the
+steadier signal. When it moves, take a Time Profiler trace of one jump run
+(`xcrun xctrace record --template 'Time Profiler' --attach <pid> --time-limit 9s`) rather than
+counting hitches. Not done yet: runs at 120 Hz, longer (20–30 s) runs, and an A/B script in
+`Perf/`.
+
+Launch arguments for experiments: `-TabletSelectTable <name>`, `-TabletSort "<column> [desc]"`,
+`-TabletFilter <text>`, `-TabletScrollBenchmark <seconds>`,
 `-TabletScrollSpeed <points/s>`, `-TabletScrollJumpInterval <seconds>`,
 `-TabletScrollBenchmarkDelay <seconds>`, `-TabletOpenMode readOnly|immutable`,
 `-TabletSidecarAccess NO`, `-TabletFallbackToImmutable NO` and `-TabletQuitWhenDone YES`.

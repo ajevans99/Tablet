@@ -30,6 +30,8 @@ public enum Affinity: String, Sendable, Hashable, CaseIterable {
 /// these; cells always render from their actual storage class.
 public enum ColumnPresentation: Sendable, Hashable {
     case integer, real, numeric, text, blob, boolean, date
+    /// Declared `JSON`: SQLite gives it NUMERIC affinity, but it holds JSON text.
+    case json
     case any
 
     public init(declaredType: String) {
@@ -38,6 +40,8 @@ public enum ColumnPresentation: Sendable, Hashable {
             self = .boolean
         } else if type.contains("DATE") || type.contains("TIME") {
             self = .date
+        } else if type.contains("JSON") {
+            self = .json
         } else if type.trimmingCharacters(in: .whitespaces).isEmpty || type == "ANY" {
             self = .any
         } else {
@@ -52,7 +56,7 @@ public enum ColumnPresentation: Sendable, Hashable {
     }
 }
 
-public struct TableRef: Sendable, Hashable, CustomStringConvertible {
+public struct TableRef: Sendable, Hashable, Codable, CustomStringConvertible {
     public var schema: String
     public var name: String
 
@@ -116,7 +120,35 @@ public struct IndexInfo: Sendable, Hashable, Identifiable {
     /// `c` (CREATE INDEX), `u` (UNIQUE constraint) or `pk` (PRIMARY KEY).
     public var origin: String
     public var isPartial: Bool
+    /// The `CREATE INDEX` statement; `nil` for indexes SQLite made for a constraint.
+    public var sql: String?
     public var id: String { name }
+}
+
+public struct TriggerInfo: Sendable, Hashable, Identifiable {
+    public var name: String
+    /// The `CREATE TRIGGER` statement.
+    public var sql: String
+    public var id: String { name }
+}
+
+/// What a table's Structure tab shows. Unlike ``TableDescription`` it can be read for any table,
+/// including virtual tables whose module macOS's SQLite doesn't include.
+public struct TableStructure: Sendable, Hashable {
+    public var summary: TableSummary
+    /// The `CREATE` statement stored in `sqlite_schema`; `nil` for SQLite's own tables.
+    public var sql: String?
+    /// Columns, indexes and foreign keys, or `nil` when SQLite can't describe the table.
+    public var table: TableDescription?
+    /// Why ``table`` is `nil`, for example ``SQLiteCoreError/missingModule(_:)``.
+    public var unavailable: SQLiteCoreError?
+    public var triggers: [TriggerInfo]
+
+    /// For a virtual table, the module named after `USING`, such as `fts5` or `vec0`.
+    public var module: String? {
+        guard summary.kind == .virtual, let sql else { return nil }
+        return sql.firstMatch(of: /(?i)\bUSING\s+["`\[]?(\w+)/).map { String($0.1) }
+    }
 }
 
 /// How rows of a table can be addressed stably, which decides the paging strategy.
@@ -255,17 +287,22 @@ enum SchemaIntrospection {
                 indexes.append(
                     IndexInfo(
                         name: name, columns: indexColumns, isUnique: row["unique"],
-                        origin: row["origin"], isPartial: row["partial"]
+                        origin: row["origin"], isPartial: row["partial"], sql: nil
                     ))
             }
             indexes.sort { $0.name < $1.name }
         }
 
-        let sql = try String.fetchOne(
-            db,
-            sql: "SELECT sql FROM \(ref.schema.sqlIdentifier).sqlite_schema WHERE name = ? AND type IN ('table', 'view')",
-            arguments: [ref.name]
-        )
+        if !indexes.isEmpty {
+            let statements = try Row.fetchAll(
+                db,
+                sql: "SELECT name, sql FROM \(ref.schema.sqlIdentifier).sqlite_schema WHERE type = 'index' AND tbl_name = ?",
+                arguments: [ref.name]
+            ).reduce(into: [String: String]()) { $0[$1["name"]] = $1["sql"] }
+            for i in indexes.indices { indexes[i].sql = statements[indexes[i].name] }
+        }
+
+        let sql = try createStatement(db, ref)
 
         return TableDescription(
             summary: summary,
@@ -275,6 +312,36 @@ enum SchemaIntrospection {
             sql: sql,
             rowKey: rowKey(for: summary, columns: columns)
         )
+    }
+
+    static func createStatement(_ db: Database, _ ref: TableRef) throws -> String? {
+        try String.fetchOne(
+            db,
+            sql: "SELECT sql FROM \(ref.schema.sqlIdentifier).sqlite_schema WHERE name = ? AND type IN ('table', 'view')",
+            arguments: [ref.name]
+        )
+    }
+
+    static func structure(_ db: Database, _ summary: TableSummary) throws -> TableStructure {
+        let ref = summary.ref
+        let triggers = try Row.fetchAll(
+            db,
+            sql: """
+                SELECT name, sql FROM \(ref.schema.sqlIdentifier).sqlite_schema
+                WHERE type = 'trigger' AND tbl_name = ? AND sql IS NOT NULL ORDER BY name
+                """,
+            arguments: [ref.name]
+        ).map { TriggerInfo(name: $0["name"], sql: $0["sql"]) }
+        var structure = TableStructure(
+            summary: summary, sql: try createStatement(db, ref), table: nil, unavailable: nil, triggers: triggers
+        )
+        do {
+            structure.table = try describe(db, summary)
+        } catch {
+            guard let failure = SQLiteCoreError.normalize(error) as? SQLiteCoreError else { throw error }
+            structure.unavailable = failure
+        }
+        return structure
     }
 
     static func rowKey(for summary: TableSummary, columns: [ColumnInfo]) -> RowKey {

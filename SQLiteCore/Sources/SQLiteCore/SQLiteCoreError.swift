@@ -13,6 +13,8 @@ public enum SQLiteCoreError: Error, Sendable, Hashable, LocalizedError {
     case cannotRead(url: URL, underlying: String)
     /// The table or view no longer exists.
     case unknownTable(String)
+    /// A query names a column the table or view doesn't have.
+    case unknownColumn(String)
     /// SQLite found a damaged page (`SQLITE_CORRUPT`). Other tables, or other rows of the same
     /// table, may still be readable.
     case corrupt(message: String)
@@ -24,8 +26,13 @@ public enum SQLiteCoreError: Error, Sendable, Hashable, LocalizedError {
     case accessDenied(message: String)
     /// Another connection holds a conflicting lock (`SQLITE_BUSY`, `SQLITE_LOCKED`).
     case busy(message: String)
+    /// A virtual table needs a module that macOS's SQLite doesn't include, such as sqlite-vec's
+    /// `vec0` (see `docs/decisions/0001-sqlite-library.md`). Its definition is still readable
+    /// with ``SQLiteDatabase/structure(of:)``.
+    case missingModule(String)
+    /// An export couldn't write its file.
+    case cannotWrite(url: URL, underlying: String)
     /// Any other SQLite failure, with SQLite's primary result code and message. For example
-    /// "no such module: vec0" for a virtual table whose extension isn't available, or
     /// "no such table: main.gone" for a view that references a dropped table.
     case sqlite(code: Int32, message: String)
 
@@ -37,6 +44,8 @@ public enum SQLiteCoreError: Error, Sendable, Hashable, LocalizedError {
             "“\(url.lastPathComponent)” couldn’t be read. \(underlying)"
         case .unknownTable(let name):
             "The table “\(name)” no longer exists."
+        case .unknownColumn(let name):
+            "There’s no column named “\(name)”."
         case .corrupt(let message):
             "The database is damaged (\(message))."
         case .cannotOpen(let message):
@@ -45,6 +54,10 @@ public enum SQLiteCoreError: Error, Sendable, Hashable, LocalizedError {
             "Access to a file the database needs was denied (\(message))."
         case .busy(let message):
             "Another app is using the database (\(message))."
+        case .missingModule(let module):
+            "This table needs the SQLite module “\(module)”, which the SQLite built into macOS doesn’t include."
+        case .cannotWrite(let url, let underlying):
+            "“\(url.lastPathComponent)” couldn’t be saved. \(underlying)"
         case .sqlite(_, let message):
             "SQLite error: \(message)."
         }
@@ -71,6 +84,10 @@ public enum SQLiteCoreError: Error, Sendable, Hashable, LocalizedError {
         case .SQLITE_BUSY, .SQLITE_LOCKED:
             return SQLiteCoreError.busy(message: message)
         default:
+            let missingModule = "no such module: "
+            if message.hasPrefix(missingModule) {
+                return SQLiteCoreError.missingModule(String(message.dropFirst(missingModule.count)))
+            }
             return SQLiteCoreError.sqlite(code: error.resultCode.rawValue, message: message)
         }
     }

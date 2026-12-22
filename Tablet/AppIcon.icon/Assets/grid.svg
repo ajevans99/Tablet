@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <g transform="translate(512 512) scale(1.15) translate(-512 -512)">
+  <path d="M200 336 V296 A60 60 0 0 1 260 236 H764 A60 60 0 0 1 824 296 V336 Z" fill="#E3F1E8"/>
+  <rect x="200" y="333" width="624" height="4" fill="#B9D8C4"/>
+  <rect x="338" y="236" width="4" height="552" fill="#D3E2D8"/>
+  <rect x="580" y="236" width="3" height="552" fill="#E6ECE8"/>
+  <rect x="200" y="448" width="624" height="3" fill="#E6ECE8"/>
+  <rect x="200" y="561" width="624" height="3" fill="#E6ECE8"/>
+  <rect x="200" y="674" width="624" height="3" fill="#E6ECE8"/>
+  <g fill="#8CC5A2">
+    <rect x="266" y="276" width="34" height="20" rx="10"/>
+    <rect x="372" y="276" width="150" height="20" rx="10"/>
+    <rect x="612" y="276" width="120" height="20" rx="10"/>
+  </g>
+  <g fill="#C9D1CC">
+    <rect x="262" y="382" width="38" height="20" rx="10"/>
+    <rect x="262" y="608" width="38" height="20" rx="10"/>
+    <rect x="262" y="721" width="38" height="20" rx="10"/>
+  </g>
+  <g fill="#A3B0A8">
+    <rect x="372" y="382" width="170" height="20" rx="10"/>
+    <rect x="612" y="382" width="150" height="20" rx="10"/>
+    <rect x="372" y="608" width="140" height="20" rx="10"/>
+    <rect x="612" y="608" width="110" height="20" rx="10"/>
+    <rect x="372" y="721" width="180" height="20" rx="10"/>
+    <rect x="612" y="721" width="170" height="20" rx="10"/>
+  </g>
+  </g>
+</svg>

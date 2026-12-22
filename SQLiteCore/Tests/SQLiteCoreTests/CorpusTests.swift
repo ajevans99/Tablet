@@ -169,6 +169,11 @@ import Testing
         let query = BrowseQuery(docs)
         #expect(query.columns == ["title", "body"])
         #expect(try await database.browseAll(query, pageSize: 6).count == 20)
+
+        let structure = try await database.structure(of: summary)
+        #expect(structure.module == "fts5")
+        #expect(structure.table?.columns.map(\.name).prefix(2) == ["title", "body"])
+        #expect(structure.unavailable == nil)
     }
 
     @Test(.enabled(if: Corpus.includes(module: "rtree"), "the sqlite3 tool that generated the corpus has no R*Tree"))
@@ -192,9 +197,16 @@ import Testing
         // The sqlite-vec table can't be described without its extension, which Tablet can't load
         // (see docs/decisions/0001-sqlite-library.md). Nothing else on the connection is affected.
         let error = await #expect(throws: SQLiteCoreError.self) { try await database.describe(embeddings) }
-        #expect(error == .sqlite(code: 1, message: "no such module: vec0"))
+        #expect(error == .missingModule("vec0"))
         #expect(try await database.schema().tables.contains { $0.name == "embeddings" })
         #expect(try await database.info().pageSize > 0)
+
+        // Its definition is still shown on the Structure tab, with the reason it can't be browsed.
+        let structure = try await database.structure(of: embeddings)
+        #expect(structure.module == "vec0")
+        #expect(structure.sql?.contains("vec0") == true)
+        #expect(structure.table == nil)
+        #expect(structure.unavailable == .missingModule("vec0"))
     }
 
     @Test func generatedColumnsAreBrowsedAndSortable() async throws {
@@ -246,8 +258,8 @@ import Testing
         // marked as truncated. The full value is still reachable.
         #expect(cells[1].value == "a".databaseValue)
         #expect(cells[1].length == 1 && !cells[1].isTruncated)
-        let full = try await database.fetchValue(query, column: "value", at: RowCursor(key: [2.databaseValue]))
-        #expect(full == "a\u{0}b".databaseValue)
+        let full = try await database.fetchCell(query, column: "value", at: .key([2.databaseValue]))
+        #expect(full?.value == "a\u{0}b".databaseValue)
         // An empty BLOB isn't confused with a large BLOB that was left out.
         #expect(cells[3].value == Data().databaseValue && cells[3].length == 0 && !cells[3].isTruncated)
         // BLOBs up to the inline limit are loaded; one byte more and only the size comes back.

@@ -4,12 +4,12 @@ import SwiftUI
 /// The document window: tables on the left, rows in the middle, details on the right.
 struct DocumentWindow: View {
     var document: DatabaseDocument
-    @State private var showsInspector = false
+    @Environment(\.openDocument) private var openDocument
 
     var body: some View {
         Group {
             if let session = document.session {
-                SessionView(session: session, showsInspector: $showsInspector)
+                SessionView(session: session)
             } else if let failure = document.openFailure {
                 ContentUnavailableView {
                     Label(failure.title, systemImage: "exclamationmark.triangle")
@@ -28,37 +28,81 @@ struct DocumentWindow: View {
             }
         }
         .frame(minWidth: 720, minHeight: 420)
+        .background {
+            WindowReader { window in
+                TabOpener.shared.windowDidAppear(window, showing: document.configuration.fileURL)
+            }
+        }
+        .onAppear { TabOpener.shared.openDocument = openDocument }
     }
 }
 
 private struct SessionView: View {
     @Bindable var session: DatabaseSession
-    @Binding var showsInspector: Bool
-    @State private var columnVisibility = NavigationSplitViewVisibility.all
+    @SceneStorage("ShowsSidebar") private var showsSidebar = true
+    @FocusState private var filterFocused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
 
     var body: some View {
-        NavigationSplitView(columnVisibility: $columnVisibility) {
+        NavigationSplitView(columnVisibility: columnVisibility) {
             SidebarView(session: session)
                 .navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 360)
         } detail: {
             TableDetailView(session: session)
-                .inspector(isPresented: $showsInspector) {
+                .modifier(FilterField(model: session.filterBar, isFocused: $filterFocused))
+                .inspector(isPresented: $session.showsInspector) {
                     InspectorView(session: session)
                         .inspectorColumnWidth(min: 260, ideal: 300, max: 420)
                 }
         }
         .navigationSubtitle(subtitle)
         .toolbar {
+            ToolbarItem(placement: .principal) {
+                Picker("Show", selection: $session.detailMode) {
+                    Label("Data", systemImage: "tablecells").tag(DetailMode.data)
+                    Label("Structure", systemImage: "list.bullet.rectangle").tag(DetailMode.structure)
+                }
+                .pickerStyle(.segmented)
+                .labelStyle(.titleOnly)
+                .help("Show the table’s rows or its structure")
+            }
             ToolbarItem(placement: .primaryAction) {
                 Button {
-                    showsInspector.toggle()
+                    session.showsInspector.toggle()
                 } label: {
                     Label("Inspector", systemImage: "info.circle")
                 }
-                .help("Show table and database details")
+                .help("Show the selected row’s values and database details (⌃⌘I)")
             }
         }
+        .overlay(alignment: .top) {
+            if session.showsCommandPalette {
+                ZStack(alignment: .top) {
+                    // A light scrim keeps the glass legible over the grid; clicking it dismisses.
+                    Rectangle()
+                        .fill(.black.opacity(colorSchemeContrast == .increased ? 0.3 : 0.12))
+                        .ignoresSafeArea()
+                        .onTapGesture { session.showsCommandPalette = false }
+                        .accessibilityHidden(true)
+                    CommandPalette(session: session)
+                        .padding(.top, 64)
+                }
+            }
+        }
+        .animation(reduceMotion ? nil : .snappy(duration: 0.18), value: session.showsCommandPalette)
+        .background { WindowStateKeeper(session: session) }
+        .focusedSceneValue(\.session, session)
+        .onChange(of: session.filterFocusRequests) { filterFocused = true }
         .onDisappear { session.close() }
+    }
+
+    private var columnVisibility: Binding<NavigationSplitViewVisibility> {
+        Binding {
+            showsSidebar ? .all : .detailOnly
+        } set: {
+            showsSidebar = $0 != .detailOnly
+        }
     }
 
     private var subtitle: String {
@@ -69,5 +113,23 @@ private struct SessionView: View {
             parts.append(size.formatted(.byteCount(style: .file)))
         }
         return parts.joined(separator: " · ")
+    }
+}
+
+/// Saves what the window shows with its scene, and shows it again when macOS restores the window.
+private struct WindowStateKeeper: View {
+    var session: DatabaseSession
+    @SceneStorage("WindowState") private var saved: Data?
+
+    var body: some View {
+        Color.clear
+            .onAppear {
+                if let saved, let state = try? JSONDecoder().decode(WindowState.self, from: saved) {
+                    session.restore(state)
+                }
+            }
+            .onChange(of: session.windowState) { _, state in
+                saved = try? JSONEncoder().encode(state)
+            }
     }
 }
