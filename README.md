@@ -7,8 +7,10 @@ that keeps each value's SQLite storage class visible (numbers, text, NULL, BLOBs
 in the App Sandbox. It's built with SwiftUI's 2027 document API, `NSTableView`, and
 [GRDB](https://github.com/groue/GRDB.swift).
 
-> **Status:** week-one spike. Browsing only: no SQL editor and no editing yet. Measurements
-> and findings are in [docs/spike-results.md](docs/spike-results.md).
+> **Status:** Phase 1, foundations. Browsing only: no SQL editor and no editing yet. Spike
+> measurements and findings are in [docs/spike-results.md](docs/spike-results.md), and engine
+> decisions in [docs/decisions](docs/decisions/README.md). To help, start with
+> [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Requirements
 
@@ -38,7 +40,16 @@ xcodebuild -project Tablet.xcodeproj -scheme Tablet -configuration Release \
 
 # Check that project.xcproj is in canonical form (needs Xcode 27.3+)
 Scripts/check-project-format.sh
+
+# Format Swift sources with swift-format (ships with Xcode); --lint checks without writing
+Scripts/format.sh
+
+# Write the odd-case test corpus to Corpus/ to open in the app (the tests generate their own)
+Scripts/generate-corpus.sh
 ```
+
+CI runs the format checks, the engine tests and a Release build on every push and pull
+request; see [docs/ci.md](docs/ci.md).
 
 Or open `Tablet.xcodeproj` in Xcode and run the **Tablet** scheme.
 
@@ -49,8 +60,11 @@ Or open `Tablet.xcodeproj` in Xcode and run the **Tablet** scheme.
 | `Tablet/` | The app: `App/`, `Document/` (document API adoption), `Model/`, `Grid/` (the `NSTableView` grid), `Views/` (SwiftUI). This is a synchronized folder, so new files don't touch the project file. |
 | `SQLiteCore/` | Swift package with the database engine: read-only opening, schema introspection, keyset paging, cancellation. Depends only on GRDB, so App Intents and extensions can reuse it. |
 | `Config/` | Build settings as `.xcconfig` files, the Info.plist (document types) and export options. |
-| `Perf/` | Fixture generator and benchmark harness. |
+| `Scripts/` | Project-format check, formatter, test-corpus generator. |
+| `Perf/` | Fixture generator, benchmark harness and the performance check. |
 | `Probes/` | Throwaway experiments kept as evidence for the spike report. |
+| `docs/` | Spike results, CI notes, decision records. |
+| `.github/` | CI workflow, issue and pull request templates. |
 
 Build settings live in `Config/*.xcconfig` rather than in the project file, so changes are
 reviewable as plain text.
@@ -62,10 +76,28 @@ with your team, copy `Config/Local.xcconfig.example` to `Config/Local.xcconfig` 
 and set `DEVELOPMENT_TEAM`, then archive and export with
 `Config/ExportOptions-AppStore.plist` or `Config/ExportOptions-DeveloperID.plist`.
 
-## Performance harness
+## Performance
 
 The budgets: open a 10 GB database in under a second, and no scroll hitches on a
-million-row table.
+million-row table. Measured as:
+
+- **Open:** launch to first rows on screen for `large.sqlite` (~10 GB), cold page cache, worst
+  of 5 runs at most 1,000 ms.
+- **Scroll:** time lost to hitches (frames later than their deadline) on the million-row
+  `events` table at 6,000 and 20,000 points/s for 8 s each. The median of 3 runs must stay
+  under 5 ms per second of scrolling; single runs are noisy, so one bad run doesn't fail.
+
+Run the check on an idle Mac before merging changes to opening, paging, cell formatting or the
+grid. It isn't part of CI: it needs a display, an idle machine and a 10 GB fixture.
+
+```sh
+Perf/check.sh            # builds Release, generates fixtures once, runs both budgets
+Perf/check.sh --quick    # skips the 10 GB fixture: opens million.sqlite instead
+APP=/path/to/Tablet.app Perf/check.sh   # check an existing build
+```
+
+It exits non-zero if a budget is missed and saves the report in `Perf/Results/` (gitignored).
+The individual steps, for experiments:
 
 ```sh
 Perf/generate.sh            # million.sqlite (1M mixed-type rows) and sidecar fixtures, a few seconds

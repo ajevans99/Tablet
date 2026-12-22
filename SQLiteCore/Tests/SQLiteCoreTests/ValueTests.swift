@@ -1,6 +1,7 @@
 import Foundation
 import GRDB
 import Testing
+
 @testable import SQLiteCore
 
 @Suite struct ValueTests {
@@ -25,14 +26,15 @@ import Testing
         let page = try await database.fetchPage(BrowseQuery(table), start: .first, limit: 10)
 
         let classes = page.rows.map { $0.map(\.storageClass) }
-        #expect(classes == [
-            [.null, .null],
-            [.integer, .integer],  // "42" converted by INTEGER affinity
-            [.real, .real],        // "4.5" converted to REAL
-            [.text, .text],        // "42" stays TEXT without affinity; "abc" can't convert
-            [.text, .integer],     // empty string is TEXT, not NULL
-            [.blob, .blob],
-        ])
+        #expect(
+            classes == [
+                [.null, .null],
+                [.integer, .integer],  // "42" converted by INTEGER affinity
+                [.real, .real],  // "4.5" converted to REAL
+                [.text, .text],  // "42" stays TEXT without affinity; "abc" can't convert
+                [.text, .integer],  // empty string is TEXT, not NULL
+                [.blob, .blob],
+            ])
         #expect(page.rows[4][0].value == "".databaseValue)
         #expect(page.rows[4][0].value != .null)
         #expect(page.rows[5][0].value == Data([0xDE, 0xAD]).databaseValue)

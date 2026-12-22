@@ -1,0 +1,48 @@
+name: Bug report
+description: Something doesn't work or looks wrong.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a problem. Please don't attach databases that contain personal data;
+        the schema and a few details below are usually enough.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What did you expect, and what happened instead? Screenshots help.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open a database that…
+        2. Select the table…
+        3. Scroll to…
+    validations:
+      required: true
+  - type: textarea
+    id: database
+    attributes:
+      label: About the database
+      description: |
+        Whatever you can share: file size, journal mode (WAL or not), which app created it, and the
+        schema of the affected table (`sqlite3 your.db ".schema table_name"`).
+      render: sql
+  - type: input
+    id: version
+    attributes:
+      label: Tablet version or commit
+      placeholder: 0.1.0, or the commit you built
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version and Mac
+      placeholder: macOS 27.3 (26C5047e), MacBook Pro M5
+    validations:
+      required: true

@@ -71,20 +71,3 @@ public struct DatabaseFileHeader: Sendable, Hashable {
         try self.init(bytes: data ?? Data())
     }
 }
-
-public enum SQLiteCoreError: Error, Sendable, Hashable, LocalizedError {
-    case notADatabase
-    case cannotRead(url: URL, underlying: String)
-    case unknownTable(String)
-
-    public var errorDescription: String? {
-        switch self {
-        case .notADatabase:
-            "The file is not an SQLite database."
-        case .cannotRead(let url, let underlying):
-            "“\(url.lastPathComponent)” couldn’t be read. \(underlying)"
-        case .unknownTable(let name):
-            "The table “\(name)” no longer exists."
-        }
-    }
-}

@@ -17,4 +17,7 @@ Config/Local.xcconfig
 Perf/Fixtures/
 Perf/Results/
 
+# Generated test corpus (Scripts/generate-corpus.sh)
+Corpus/
+
 .DS_Store

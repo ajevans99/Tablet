@@ -48,11 +48,13 @@ private struct SnapshotBanner: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(mayBeStale ? "Showing a snapshot that may be out of date" : "Showing a read-only snapshot")
                     .font(.callout.weight(.semibold))
-                Text(mayBeStale
-                    ? "Tablet couldn't open this database's write-ahead log, so recent changes stored there aren't shown."
-                    : "Changes other apps make to this database while it's open won't appear until you reopen it.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                Text(
+                    mayBeStale
+                        ? "Tablet couldn't open this database's write-ahead log, so recent changes stored there aren't shown."
+                        : "Changes other apps make to this database while it's open won't appear until you reopen it."
+                )
+                .font(.caption)
+                .foregroundStyle(.secondary)
             }
             Spacer()
         }

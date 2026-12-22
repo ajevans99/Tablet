@@ -1,0 +1,11 @@
+# Decisions
+
+Short records of engine and project decisions: what was decided, the evidence, and when to
+revisit. Add a new numbered file when a pull request makes a decision that others will need to
+know about later, and update an existing one when its decision changes.
+
+| # | Decision |
+|---|---|
+| [0001](0001-sqlite-library.md) | Use the SQLite library that ships with macOS |
+| [0002](0002-sqlitecore-public-api.md) | The public API of SQLiteCore |
+| [0003](0003-cancellation-and-errors.md) | Cancellation and errors in SQLiteCore |

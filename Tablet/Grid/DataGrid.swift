@@ -165,13 +165,15 @@ struct DataGrid: NSViewRepresentable {
         func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
             guard let model, let tableColumn else { return nil }
             if tableColumn.identifier == Self.rowNumberColumn {
-                let view = tableView.makeView(withIdentifier: RowNumberCellView.identifier, owner: nil) as? RowNumberCellView
+                let view =
+                    tableView.makeView(withIdentifier: RowNumberCellView.identifier, owner: nil) as? RowNumberCellView
                     ?? RowNumberCellView()
                 view.configure(row: row, approximate: model.isRowApproximate(row))
                 return view
             }
             guard let index = columnIndex(tableColumn) else { return nil }
-            let view = tableView.makeView(withIdentifier: ValueCellView.identifier, owner: nil) as? ValueCellView
+            let view =
+                tableView.makeView(withIdentifier: ValueCellView.identifier, owner: nil) as? ValueCellView
                 ?? ValueCellView()
             let state = model.cell(row: row, column: index)
             view.configure(state, trailing: model.columns[index].prefersTrailingAlignment)
@@ -206,7 +208,7 @@ struct DataGrid: NSViewRepresentable {
         private func visibleRowsChanged() {
             guard let tableView, let model else { return }
             let visible = tableView.rows(in: tableView.visibleRect)
-            model.prefetch(rows: visible.location ..< visible.location + max(visible.length, 1))
+            model.prefetch(rows: visible.location..<visible.location + max(visible.length, 1))
         }
 
         // MARK: GridModelView
@@ -214,7 +216,7 @@ struct DataGrid: NSViewRepresentable {
         func gridModel(_ model: GridModel, didLoadRows rows: Range<Int>) {
             guard let tableView, model === self.model else { return }
             let visible = tableView.rows(in: tableView.visibleRect)
-            let visibleRange = visible.location ..< visible.location + visible.length
+            let visibleRange = visible.location..<visible.location + visible.length
             let update = rows.clamped(to: visibleRange)
             // Reconfigure the views already on screen instead of reloading rows: no view churn.
             for row in update {
@@ -252,7 +254,8 @@ struct DataGrid: NSViewRepresentable {
 
         private func startBenchmarkIfRequested() {
             guard benchmark == nil, let seconds = LaunchOptions.scrollBenchmarkSeconds,
-                  let scrollView, let model else { return }
+                let scrollView, let model
+            else { return }
             let benchmark = ScrollBenchmark(
                 scrollView: scrollView, model: model, seconds: seconds,
                 speed: LaunchOptions.scrollSpeed, jumpInterval: LaunchOptions.scrollJumpInterval
