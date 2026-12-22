@@ -395,7 +395,9 @@ final class GridModel {
         // The new order's first page replaces the rows kept from the old one.
         let staleCount = index == 0 ? staleRows.count : 0
         if staleCount > 0 { clearStaleRows() }
-        if loaded.rowCount != rowCount {
+        // A page that started loading before the background scan finished carries the estimate it
+        // saw then: it must not replace the exact count the scan has since found.
+        if loaded.rowCount != rowCount, loaded.rowCount.isExact || !rowCount.isExact {
             rowCount = loaded.rowCount
             view?.gridModelDidChangeRowCount(self)
             if rowCount.isExact { noteTableRowCount(rowCount) }
