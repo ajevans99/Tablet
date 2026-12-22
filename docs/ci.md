@@ -11,10 +11,12 @@ runner; every step runs even if an earlier one failed:
 
 A newer push to the same branch cancels a run still in progress.
 
-Hosted `xcode-27` runners are scarce: a job can wait in the queue until GitHub cancels it, with no
-runner ever assigned. [`ci-retry.yml`](../.github/workflows/ci-retry.yml) reruns a cancelled CI
-run, up to three attempts in all, as long as it's still the newest run on its branch. To stop a
-run for good, cancel it again after its third attempt, or push a newer commit.
+Hosted `xcode-27` runners are scarce: a job can wait in the queue until GitHub gives up on it,
+with no runner ever assigned. The job ends cancelled, and the run cancelled or failed ("The job was
+not acquired by Runner of type hosted"). [`ci-retry.yml`](../.github/workflows/ci-retry.yml)
+reruns such a run, up to three attempts in all, as long as none of its jobs got a runner and it's
+still the newest run on its branch. To stop a run for good, cancel it again after its third
+attempt, or push a newer commit.
 
 The performance budgets aren't checked in CI; see [Performance](../README.md#performance).
 

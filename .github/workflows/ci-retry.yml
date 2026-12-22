@@ -1,8 +1,10 @@
 name: Retry CI
 
-# GitHub cancels a CI job that waits too long for a hosted `xcode-27` runner, which are scarce.
-# When that happens to the newest CI run on its branch, run it again, up to three attempts in all.
-# Runs superseded by a newer commit are left cancelled. See docs/ci.md.
+# GitHub gives up on a CI job that waits too long for a hosted `xcode-27` runner, which are scarce:
+# the job ends cancelled with no runner, and the run as cancelled or failed ("The job was not
+# acquired by Runner of type hosted"). When that happens to the newest CI run on its branch, run it
+# again, up to three attempts in all. Runs superseded by a newer commit, and runs whose jobs
+# started, are left as they are. See docs/ci.md.
 
 on:
   workflow_run:
@@ -15,18 +17,27 @@ permissions:
 jobs:
   retry:
     name: Rerun a cancelled CI run
-    if: github.event.workflow_run.conclusion == 'cancelled' && github.event.workflow_run.run_attempt < 3
+    if: >-
+      (github.event.workflow_run.conclusion == 'cancelled' || github.event.workflow_run.conclusion == 'failure')
+      && github.event.workflow_run.run_attempt < 3
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Rerun it if it's still the newest run on its branch
+      - name: Rerun it if no job got a runner and it's still the newest run on its branch
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
           BRANCH: ${{ github.event.workflow_run.head_branch }}
           EVENT: ${{ github.event.workflow_run.event }}
         run: |
+          started=$(gh api "repos/$REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs" \
+            --jq '[.jobs[] | select((.runner_name // "") != "" or .conclusion != "cancelled")] | length')
+          if [ "$started" != 0 ]; then
+            echo "A job of run $RUN_ID ran or failed on its own; not retrying."
+            exit 0
+          fi
           newest=$(gh run list --repo "$REPO" --workflow CI --branch "$BRANCH" --event "$EVENT" \
             --limit 1 --json databaseId --jq '.[0].databaseId')
           if [ "$newest" != "$RUN_ID" ]; then
