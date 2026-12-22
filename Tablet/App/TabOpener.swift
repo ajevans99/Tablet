@@ -70,6 +70,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         DocumentMenuCleanup.install()
+        MCPServerController.shared.update()
         // A default launch is one that opens no files and restores no windows.
         let isDefaultLaunch = notification.userInfo?[NSApplication.launchIsDefaultUserInfoKey] as? Bool ?? false
         if isDefaultLaunch {

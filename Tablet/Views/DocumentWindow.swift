@@ -125,9 +125,13 @@ private struct SessionView: View {
         }
         .animation(reduceMotion ? nil : .snappy(duration: 0.18), value: session.showsCommandPalette)
         .background { WindowStateKeeper(session: session) }
+        .background { WindowReader { MCPRegistry.shared.register(session, window: $0) } }
         .focusedSceneValue(\.session, session)
         .onChange(of: session.filterFocusRequests) { filterFocused = true }
-        .onDisappear { session.close() }
+        .onDisappear {
+            MCPRegistry.shared.unregister(session)
+            session.close()
+        }
     }
 
     private var columnVisibility: Binding<NavigationSplitViewVisibility> {

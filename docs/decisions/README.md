@@ -13,3 +13,4 @@ know about later, and update an existing one when its decision changes.
 | [0005](0005-copy-and-export.md) | Copying and exporting rows |
 | [0006](0006-sql-queries.md) | Running SQL queries |
 | [0007](0007-live-changes.md) | Showing changes other apps make |
+| [0008](0008-mcp-server.md) | An MCP server for AI assistants |

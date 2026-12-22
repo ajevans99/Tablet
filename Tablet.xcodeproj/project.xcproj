@@ -47,6 +47,10 @@
           "package": "SQLiteCore",
           "product-name": "SQLiteCore",
           "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "SQLiteCore",
+          "product-name": "TabletMCP",
+          "build-phase": { "build-phase": "frameworks" },
         },
       ],
     },

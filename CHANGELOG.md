@@ -31,6 +31,9 @@ The first public release: a read-only SQLite browser for macOS 27 on Apple silic
   database.
 - Changes other apps make to an open database appear within about a second, in place, keeping
   the sort, filter, selection and scroll position. New, altered and dropped tables update too.
+- An MCP server for AI assistants, off until turned on in Settings: assistants on the Mac can
+  list and describe tables, run read-only queries, read the selected rows, and show a table or
+  query in Tablet's window. Local connections with an access token only.
 - Tabs, and windows that come back as they were left after a relaunch.
 - A welcome window with recent databases, a Settings window, and Help menu links.
 - Signed with Developer ID and notarized; also installable with Homebrew.

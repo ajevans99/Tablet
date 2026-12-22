@@ -101,6 +101,12 @@ an option to show performance details (page and open timings).
   screen are read again in place, keeping the sort, filter, selection and scroll position, and
   new or dropped tables and columns show up. "Updated" appears briefly in the status bar. Turn
   it off in Settings. Details are in [0007](docs/decisions/0007-live-changes.md).
+- **AI assistants** such as Claude Code, Codex and VS Code can read the databases open in
+  Tablet over the Model Context Protocol: turn on Settings ▸ MCP Server, then copy the
+  configuration (or the `claude mcp add` command) into the assistant. It can list tables,
+  describe them, run read-only queries, see the rows you've selected, and show a table, filter
+  or query in your window. The server listens on `127.0.0.1` only and needs the access token in
+  that configuration. Details are in [0008](docs/decisions/0008-mcp-server.md).
 - **Export** with File ▸ Export Rows: CSV, TSV or JSON of the current table, view or query
   result, with its filter and sort, every row in full. It runs in the background with progress
   and Stop in the status bar (a million rows take about 1.5 s). NULL is an empty field and an
@@ -182,9 +188,9 @@ Or open `Tablet.xcodeproj` in Xcode and run the **Tablet** scheme.
 
 | Path | What's there |
 |---|---|
-| `Tablet/` | The app: `App/`, `Document/` (document API adoption), `Model/`, `Grid/` (the `NSTableView` grid), `Views/` (SwiftUI). This is a synchronized folder, so new files don't touch the project file. |
+| `Tablet/` | The app: `App/`, `Document/` (document API adoption), `Model/`, `Grid/` (the `NSTableView` grid), `Views/` (SwiftUI), `MCP/` (the windows the MCP server sees, and its settings). This is a synchronized folder, so new files don't touch the project file. |
 | `Tablet/AppIcon.icon` | The app icon in Icon Composer's layered format: an arched stone tablet engraved with a table grid, crossed by a violet glass selected row, over a navy field, as SVG layers (with slate variants for Dark). Open it in Icon Composer (it ships with Xcode) to edit; the system derives the clear and tinted styles from the layers. `docs/images/` has rendered copies for this page. |
-| `SQLiteCore/` | Swift package with the database engine: read-only opening, schema introspection, keyset paging, cancellation. Depends only on GRDB, so App Intents and extensions can reuse it. |
+| `SQLiteCore/` | Swift package with the database engine: read-only opening, schema introspection, keyset paging, cancellation. Depends only on GRDB, so App Intents and extensions can reuse it. Its `TabletMCP` target is the MCP server (tools and a loopback HTTP server), built on the official MCP Swift SDK. |
 | `Config/` | Build settings as `.xcconfig` files, the Info.plist (document types) and export options. |
 | `Scripts/` | Project-format check, formatter, test-corpus generator; `Scripts/release/` builds, signs, notarizes and packages releases. |
 | `Packaging/` | The Homebrew cask template the release workflow fills in. |
