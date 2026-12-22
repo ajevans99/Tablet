@@ -1,12 +1,20 @@
 # Continuous integration
 
 [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs on every pull request, on pushes
-to `main`, and on demand. It has two jobs:
+to `main`, and on demand. It's one job, **Lint, test and build**, so each run waits for a single
+runner; every step runs even if an earlier one failed:
 
-| Job | Steps |
+| Steps | What they check |
 |---|---|
-| **Project format and Swift lint** | `Scripts/check-project-format.sh` (the JSON project file is canonical) and `Scripts/format.sh --lint` (swift-format) |
-| **Build and test** | `swift test` in `SQLiteCore` (generates the test corpus), a Release build of the app, then checks that it's ad-hoc signed with the hardened runtime and the App Sandbox |
+| Project format and Swift lint | `Scripts/check-project-format.sh` (the JSON project file is canonical) and `Scripts/format.sh --lint` (swift-format) |
+| Test and build | `swift test` in `SQLiteCore` (generates the test corpus), a Release build of the app, then checks that it's ad-hoc signed with the hardened runtime and the App Sandbox |
+
+A newer push to the same branch cancels a run still in progress.
+
+Hosted `xcode-27` runners are scarce: a job can wait in the queue until GitHub cancels it, with no
+runner ever assigned. [`ci-retry.yml`](../.github/workflows/ci-retry.yml) reruns a cancelled CI
+run, up to three attempts in all, as long as it's still the newest run on its branch. To stop a
+run for good, cancel it again after its third attempt, or push a newer commit.
 
 The performance budgets aren't checked in CI; see [Performance](../README.md#performance).
 

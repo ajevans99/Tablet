@@ -1,0 +1,37 @@
+name: Retry CI
+
+# GitHub cancels a CI job that waits too long for a hosted `xcode-27` runner, which are scarce.
+# When that happens to the newest CI run on its branch, run it again, up to three attempts in all.
+# Runs superseded by a newer commit are left cancelled. See docs/ci.md.
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  actions: write
+
+jobs:
+  retry:
+    name: Rerun a cancelled CI run
+    if: github.event.workflow_run.conclusion == 'cancelled' && github.event.workflow_run.run_attempt < 3
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Rerun it if it's still the newest run on its branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          EVENT: ${{ github.event.workflow_run.event }}
+        run: |
+          newest=$(gh run list --repo "$REPO" --workflow CI --branch "$BRANCH" --event "$EVENT" \
+            --limit 1 --json databaseId --jq '.[0].databaseId')
+          if [ "$newest" != "$RUN_ID" ]; then
+            echo "Run $RUN_ID was superseded by run $newest; not retrying."
+            exit 0
+          fi
+          gh run rerun "$RUN_ID" --repo "$REPO"
+          echo "Rerunning run $RUN_ID."
