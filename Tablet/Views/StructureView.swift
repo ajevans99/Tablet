@@ -39,7 +39,7 @@ private struct StructurePage: View {
             }
             if let table = structure.table {
                 StructureSection("Columns", count: table.columns.count) {
-                    ColumnsGrid(table: table)
+                    ColumnsGrid(table: table, coreData: session.coreData?.table(for: table.summary))
                 }
                 if !table.indexes.isEmpty {
                     StructureSection("Indexes", count: table.indexes.count) {
@@ -93,6 +93,29 @@ private struct StructurePage: View {
                         .foregroundStyle(.secondary)
                 }
             }
+            if let coreDataNote {
+                Text(coreDataNote)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    /// What the table holds in its store's Core Data model.
+    private var coreDataNote: String? {
+        guard let store = session.coreData, let table = store.table(for: structure.summary) else { return nil }
+        let entities = table.entities.compactMap { store.entities[$0]?.name }
+        switch table.kind {
+        case .entity:
+            guard let root = entities.first else { return nil }
+            let subentities = entities.dropFirst()
+            return subentities.isEmpty
+                ? "Rows of the Core Data entity \(root)"
+                : "Rows of the Core Data entity \(root) and its subentities \(subentities.formatted(.list(type: .and)))"
+        case .join:
+            return "Pairs of the Core Data many-to-many relationship \(table.title)"
+        case .system:
+            return "Kept by Core Data: \(table.title)"
         }
     }
 
@@ -230,6 +253,8 @@ private struct RuledGrid<Row: Identifiable, Cells: View>: View {
 
 private struct ColumnsGrid: View {
     var table: TableDescription
+    /// The table's place in a Core Data model, whose property names show beside the columns.
+    var coreData: CoreDataStore.Table?
 
     var body: some View {
         RuledGrid(headers: ["Name", "Type", "Constraints", "Default"], rows: table.columns, accessibilityRow: summary) { column in
@@ -239,6 +264,11 @@ private struct ColumnsGrid: View {
                     .frame(width: 16)
                     .accessibilityHidden(true)
                 Text(column.name).fontWeight(column.primaryKeyPosition > 0 ? .semibold : .regular)
+                if let property = propertyName(of: column) {
+                    Text(property)
+                        .foregroundStyle(.secondary)
+                        .help("The Core Data property stored in \(column.name)")
+                }
             }
             Text(column.declaredType.isEmpty ? "—" : column.declaredType)
                 .font(.body.monospaced())
@@ -252,8 +282,17 @@ private struct ColumnsGrid: View {
         }
     }
 
+    /// `firstName`, or `Novel.edition` in a table several entities share; `nil` when the model
+    /// doesn't name the column.
+    private func propertyName(of column: ColumnInfo) -> String? {
+        guard let coreData, let property = coreData.columns[column.name], property.name != column.name else { return nil }
+        guard coreData.entities.count > 1, let entity = property.entity else { return property.name }
+        return "\(entity).\(property.name)"
+    }
+
     private func summary(_ column: ColumnInfo) -> String {
         var parts = [column.name, column.declaredType.isEmpty ? "no declared type" : column.declaredType]
+        if let property = propertyName(of: column) { parts.insert("Core Data property \(property)", at: 1) }
         parts += constraints(for: column).map { $0.spokenText ?? $0.text }
         if let defaultValue = column.defaultValueSQL { parts.append("default \(defaultValue)") }
         return parts.joined(separator: ", ")
@@ -365,8 +404,7 @@ private struct ForeignKeysGrid: View {
             .buttonStyle(.link)
             .disabled(session.summary(named: fk.destinationTable) == nil)
             .help("Show \(fk.destinationTable)")
-            Text(fk.onUpdate).foregroundStyle(.secondary)
-            Text(fk.onDelete).foregroundStyle(.secondary)
+            keyActions(fk)
         }
     }
 }
@@ -392,9 +430,22 @@ private struct ReferencedByGrid: View {
             Text(incoming.key.destinationColumns.map { $0 ?? "primary key" }.joined(separator: ", "))
                 .font(.body.monospaced())
                 .foregroundStyle(.secondary)
-            Text(incoming.key.onUpdate).foregroundStyle(.secondary)
-            Text(incoming.key.onDelete).foregroundStyle(.secondary)
+            keyActions(incoming.key)
         }
+    }
+}
+
+/// A key's On Update and On Delete cells. A Core Data relationship has neither: Core Data, not
+/// SQLite, keeps it.
+@ViewBuilder private func keyActions(_ key: ForeignKeyInfo) -> some View {
+    if key.isFromCoreDataModel {
+        Text("Core Data model")
+            .foregroundStyle(.secondary)
+            .help("A relationship in the store’s Core Data model. SQLite doesn’t know about it; Core Data keeps it.")
+        Text("—").foregroundStyle(.tertiary)
+    } else {
+        Text(key.onUpdate).foregroundStyle(.secondary)
+        Text(key.onDelete).foregroundStyle(.secondary)
     }
 }
 

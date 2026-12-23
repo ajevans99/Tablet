@@ -95,6 +95,11 @@ an option to show performance details (page and open timings).
   rows the filters match: NULLs, distinct values, how values are stored, the minimum, maximum and
   mean, text lengths, a histogram of the numbers, and the most common values, each with a button
   that filters to it. Only the first million rows are read until you click Read All Rows.
+- **Core Data and SwiftData stores** show their model: entities instead of `ZLIBRARYITEM`,
+  attribute names instead of `ZFIRSTNAME` (SQL names are in help tags and still work in filters),
+  `Z_ENT` as entity names, dates as dates rather than seconds since 2001, and relationships as
+  foreign keys you can follow, list under Referenced By, and see in the diagram. The sidebar groups
+  Entities, Join Tables and Core Data's own tables.
 - **Copy** (⌘C) copies the selected rows as tab-separated text that pastes into Numbers or Excel,
   with every value in full. Edit ▸ Copy with Column Names (⌥⌘C) adds a header line, Copy as JSON
   gives typed JSON, and Copy Cell Value (⇧⌘C) copies the focused cell. Right-click a row for the

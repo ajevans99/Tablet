@@ -13,6 +13,10 @@ nonisolated struct PaletteItem: Identifiable, Hashable, Sendable {
     var tableID: TableSummary.ID
     var tableName: String
     var declaredType: String = ""
+    /// The name in SQL when ``name`` is a Core Data entity's or property's, still searchable.
+    var sqlName: String?
+    /// The same for ``tableName``.
+    var sqlTableName: String?
 
     var symbolName: String {
         switch kind {
@@ -34,7 +38,7 @@ nonisolated struct PaletteItem: Identifiable, Hashable, Sendable {
         }
     }
 
-    static func relation(_ table: TableSummary) -> PaletteItem {
+    static func relation(_ table: TableSummary, coreData: CoreDataStore? = nil) -> PaletteItem {
         let kind: Kind =
             if table.isSystem { .system } else {
                 switch table.kind {
@@ -43,19 +47,29 @@ nonisolated struct PaletteItem: Identifiable, Hashable, Sendable {
                 case .table, .shadow: .table
                 }
             }
-        return PaletteItem(id: "t:" + table.id, kind: kind, name: table.name, tableID: table.id, tableName: table.name)
+        guard let title = coreData?.title(of: table) else {
+            return PaletteItem(id: "t:" + table.id, kind: kind, name: table.name, tableID: table.id, tableName: table.name)
+        }
+        return PaletteItem(id: "t:" + table.id, kind: kind, name: title, tableID: table.id, tableName: title, sqlName: table.name)
     }
 
-    static func column(_ column: ColumnInfo, of table: TableSummary) -> PaletteItem {
-        PaletteItem(
+    static func column(_ column: ColumnInfo, of table: TableSummary, coreData: CoreDataStore? = nil) -> PaletteItem {
+        let title = coreData?.table(for: table)?.columns[column.name]?.name
+        let tableTitle = coreData?.title(of: table)
+        return PaletteItem(
             id: "c:\(table.id).\(column.name)",
             kind: .column,
-            name: column.name,
+            name: title ?? column.name,
             tableID: table.id,
-            tableName: table.name,
-            declaredType: column.declaredType
+            tableName: tableTitle ?? table.name,
+            declaredType: column.declaredType,
+            sqlName: title == nil || title == column.name ? nil : column.name,
+            sqlTableName: tableTitle == nil ? nil : table.name
         )
     }
+
+    /// The column to focus, as SQL names it.
+    var columnName: String { sqlName ?? name }
 }
 
 /// A palette result: the item and which characters of its name matched.
@@ -83,14 +97,14 @@ nonisolated enum PaletteSearch {
             let tablePart = String(query[..<dot])
             let columnPart = String(query[query.index(after: dot)...])
             for item in items where item.kind == .column {
-                guard let table = FuzzyMatch.match(tablePart, in: item.tableName),
-                    let column = FuzzyMatch.match(columnPart, in: item.name)
+                guard let table = match(tablePart, item.tableName, or: item.sqlTableName),
+                    let column = match(columnPart, item.name, or: item.sqlName)
                 else { continue }
                 results.append(PaletteResult(item: item, offsets: column.offsets, score: table.score + column.score))
             }
         } else {
             for item in items {
-                guard let match = FuzzyMatch.match(query, in: item.name) else { continue }
+                guard let match = match(query, item.name, or: item.sqlName) else { continue }
                 // Tables and views first when a column has the same name; system tables last.
                 let bias =
                     switch item.kind {
@@ -103,5 +117,12 @@ nonisolated enum PaletteSearch {
         }
         results.sort { $0.score != $1.score ? $0.score > $1.score : $0.item.name.count < $1.item.name.count }
         return Array(results.prefix(resultLimit))
+    }
+
+    /// A match of the shown name, or else of the SQL name (with nothing to highlight).
+    private static func match(_ query: String, _ name: String, or sqlName: String?) -> (score: Int, offsets: [Int])? {
+        if let match = FuzzyMatch.match(query, in: name) { return (match.score, match.offsets) }
+        guard let sqlName, let match = FuzzyMatch.match(query, in: sqlName) else { return nil }
+        return (match.score, [])
     }
 }

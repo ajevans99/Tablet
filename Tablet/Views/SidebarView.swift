@@ -9,10 +9,21 @@ struct SidebarView: View {
 
     var body: some View {
         List(selection: $session.sidebarSelection) {
-            section("Tables", items: session.schema.tables, systemImage: "tablecells")
-            section("Views", items: session.schema.views, systemImage: "eye")
-            queriesSection
-            section("System", items: session.schema.system, systemImage: "gearshape")
+            if let coreData = session.coreData {
+                // A Core Data store: its entities by name, then join tables, then any others.
+                let kinds = Dictionary(grouping: session.schema.tables) { coreData.table(for: $0)?.kind }
+                section("Entities", items: byTitle(kinds[.entity] ?? []), systemImage: "cube")
+                section("Join Tables", items: byTitle(kinds[.join] ?? []), systemImage: "arrow.left.arrow.right")
+                section("Tables", items: kinds[nil] ?? [], systemImage: "tablecells")
+                section("Views", items: session.schema.views, systemImage: "eye")
+                queriesSection
+                section("System", items: (kinds[.system] ?? []) + session.schema.system, systemImage: "gearshape")
+            } else {
+                section("Tables", items: session.schema.tables, systemImage: "tablecells")
+                section("Views", items: session.schema.views, systemImage: "eye")
+                queriesSection
+                section("System", items: session.schema.system, systemImage: "gearshape")
+            }
         }
         .listStyle(.sidebar)
         .searchable(text: $filter, placement: .sidebar, prompt: "Filter")
@@ -51,13 +62,16 @@ struct SidebarView: View {
         if !shown.isEmpty {
             Section(title) {
                 ForEach(shown) { table in
-                    SidebarRow(table: table, systemImage: icon(for: table, default: systemImage), count: session.rowCountBadges[table.id])
-                        .tag(DatabaseSession.SidebarItem.table(table.id))
-                        .contextMenu {
-                            Button("New Query") {
-                                session.newQuery(sql: "SELECT * FROM \(SQLCompletionCatalog.identifier(table.name))\n")
-                            }
+                    SidebarRow(
+                        table: table, title: self.title(of: table), systemImage: icon(for: table, default: systemImage),
+                        count: session.rowCountBadges[table.id]
+                    )
+                    .tag(DatabaseSession.SidebarItem.table(table.id))
+                    .contextMenu {
+                        Button("New Query") {
+                            session.newQuery(sql: "SELECT * FROM \(SQLCompletionCatalog.identifier(table.name))\n")
                         }
+                    }
                 }
             }
         }
@@ -99,7 +113,16 @@ struct SidebarView: View {
     }
 
     private func filtered(_ items: [TableSummary]) -> [TableSummary] {
-        filter.isEmpty ? items : items.filter { $0.name.localizedStandardContains(filter) }
+        filter.isEmpty ? items : items.filter { $0.name.localizedStandardContains(filter) || title(of: $0).localizedStandardContains(filter) }
+    }
+
+    /// A Core Data table's entity name, or the table's name.
+    private func title(of table: TableSummary) -> String {
+        session.coreData?.title(of: table) ?? table.name
+    }
+
+    private func byTitle(_ tables: [TableSummary]) -> [TableSummary] {
+        tables.sorted { title(of: $0).localizedStandardCompare(title(of: $1)) == .orderedAscending }
     }
 
     private func icon(for table: TableSummary, default systemImage: String) -> String {
@@ -142,11 +165,12 @@ private struct QueryRow: View {
 
 private struct SidebarRow: View {
     var table: TableSummary
+    var title: String
     var systemImage: String
     var count: RowCount?
 
     var body: some View {
-        Label(table.name, systemImage: systemImage)
+        Label(title, systemImage: systemImage)
             .lineLimit(1)
             .truncationMode(.middle)
             .badge(badge)
@@ -161,7 +185,7 @@ private struct SidebarRow: View {
     }
 
     private var help: String {
-        var parts = [table.name]
+        var parts = [title == table.name ? table.name : "\(title) (\(table.name))"]
         if table.isWithoutRowID { parts.append("WITHOUT ROWID") }
         if table.isStrict { parts.append("STRICT") }
         if let value = count?.value {

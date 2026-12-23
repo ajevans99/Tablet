@@ -19,6 +19,8 @@ final class DatabaseSession {
     var database: SQLiteDatabase { opened.database }
     /// The tables and views, read again when the database's schema changes.
     private(set) var schema: DatabaseSchema
+    /// The Core Data model of the store, read again with the schema; `nil` for other databases.
+    private(set) var coreData: CoreDataStore?
     var openMode: OpenMode { opened.fallbackReason == nil ? opened.requestedMode : .immutable }
 
     var selection: TableSummary.ID? {
@@ -157,11 +159,12 @@ final class DatabaseSession {
     init(opened: OpenedDatabase, documentCreatedAt: ContinuousClock.Instant) {
         self.opened = opened
         self.schema = opened.schema
+        self.coreData = opened.coreData
         self.documentCreatedAt = documentCreatedAt
         self.backgroundDatabase = try? opened.database.makeBackgroundConnection()
         self.queryStore = QueryStore(database: opened.database.url)
         let preferred = LaunchOptions.initialTable
-        let initial = opened.schema.all.first { $0.name == preferred } ?? opened.schema.tables.first ?? opened.schema.views.first
+        let initial = opened.schema.all.first { $0.name == preferred } ?? opened.schema.firstShown(coreData: opened.coreData)
         self.selection = initial?.id
         filterBar.onApply = { [weak self] in self?.detailMode = .data }
         loadSelection()
@@ -306,7 +309,8 @@ final class DatabaseSession {
 
     func showCommandPalette() {
         showsCommandPalette = true
-        if paletteItems.isEmpty { paletteItems = schema.all.map(PaletteItem.relation) }
+        let coreData = coreData
+        if paletteItems.isEmpty { paletteItems = schema.all.map { PaletteItem.relation($0, coreData: coreData) } }
         guard paletteColumnsTask == nil else { return }
         let database = backgroundDatabase ?? self.database
         let tables = schema.all.filter { $0.kind != .shadow }
@@ -315,10 +319,10 @@ final class DatabaseSession {
             for table in tables {
                 // Tables whose module is missing can't be described; they stay searchable by name.
                 guard let description = try? await database.describe(table) else { continue }
-                columns += description.browsableColumns.map { PaletteItem.column($0, of: table) }
+                columns += description.browsableColumns.map { PaletteItem.column($0, of: table, coreData: coreData) }
             }
             guard let self else { return }
-            paletteItems = schema.all.map(PaletteItem.relation) + columns
+            paletteItems = schema.all.map { PaletteItem.relation($0, coreData: coreData) } + columns
         }
     }
 
@@ -328,11 +332,11 @@ final class DatabaseSession {
         detailMode = .data
         if item.kind == .column {
             if activeQuery == nil, selection == item.tableID, let grid = tableGrid {
-                grid.requestSelection(row: grid.focus?.row ?? 0, column: item.name)
+                grid.requestSelection(row: grid.focus?.row ?? 0, column: item.columnName)
                 return
             }
             remember()
-            show(item.tableID) { description in (QuerySpec(table: description.ref), (row: 0, column: item.name)) }
+            show(item.tableID) { description in (QuerySpec(table: description.ref), (row: 0, column: item.columnName)) }
         } else if activeQuery != nil || selection != item.tableID {
             remember()
             showTable(item.tableID)
@@ -432,7 +436,7 @@ final class DatabaseSession {
         }
         let database = self.database
         let query = grid.query
-        let origin = Self.originName(of: fk, in: grid.description)
+        let origin = Self.originName(of: fk, in: grid.description, coreData: coreData)
         Task {
             do {
                 // Whole values: a preview of a long TEXT or BLOB key wouldn't match.
@@ -489,8 +493,12 @@ final class DatabaseSession {
             let query = try? BrowseQuery(table, spec: QuerySpec(table: table.ref, filters: filters)),
             let page = try? await database.fetchPage(query, start: .first, limit: 1)
         else { return nil }
-        guard let row = page.rows.first else { return .missing(table: destination.name) }
-        return .row(table: destination.name, label: Self.label(for: row, columns: query.columns, excluding: filters.compactMap(\.column)))
+        let coreDataTable = coreData?.table(for: destination)
+        let name = coreDataTable?.title ?? destination.name
+        guard let row = page.rows.first else { return .missing(table: name) }
+        let titles = query.columns.map { coreDataTable?.columns[$0]?.name ?? $0 }
+        let key = filters.compactMap(\.column).map { coreDataTable?.columns[$0]?.name ?? $0 }
+        return .row(table: name, label: Self.label(for: row, columns: titles, excluding: key))
     }
 
     // MARK: Referenced By
@@ -631,11 +639,26 @@ final class DatabaseSession {
         return described
     }
 
-    /// `books.author_id`, or `books (isbn, printing)` for a key of several columns.
-    static func originName(of fk: ForeignKeyInfo, in table: TableDescription) -> String {
-        fk.originColumns.count == 1
+    /// `books.author_id`, or `books (isbn, printing)` for a key of several columns; `Book.writer`
+    /// for a Core Data relationship.
+    static func originName(of fk: ForeignKeyInfo, in table: TableDescription, coreData: CoreDataStore? = nil) -> String {
+        if let coreDataTable = coreData?.table(for: table.summary), fk.originColumns.count == 1,
+            let column = coreDataTable.columns[fk.originColumns[0]]
+        {
+            return "\(column.entity ?? coreDataTable.title).\(column.name)"
+        }
+        return fk.originColumns.count == 1
             ? "\(table.ref.name).\(fk.originColumns[0])"
             : "\(table.ref.name) (\(fk.originColumns.joined(separator: ", ")))"
+    }
+
+    /// What the inspector calls a key that refers to a row: `orders.customer_id`, or
+    /// `Book.writer` for a Core Data relationship.
+    func name(of key: IncomingForeignKey) -> String {
+        guard let table = coreData?.table(named: key.table.name), key.key.originColumns.count == 1,
+            let column = table.columns[key.key.originColumns[0]]
+        else { return key.name }
+        return "\(column.entity ?? table.title).\(column.name)"
     }
 
     private static let labelColumns: Set<String> = [
@@ -769,6 +792,7 @@ final class DatabaseSession {
             queuedRefresh = nil
         }
         self.opened = opened
+        coreData = opened.coreData
         backgroundDatabase = try? opened.database.makeBackgroundConnection()
         referrersDatabase = nil
         statisticsDatabase = nil
@@ -805,9 +829,11 @@ final class DatabaseSession {
         refreshTask = Task { [weak self] in
             let info = try? await database.info()
             var newSchema: DatabaseSchema?
+            var newCoreData: CoreDataStore?
             var selectedDescription: TableDescription?
             if schemaChanged {
                 newSchema = try? await database.schema()
+                newCoreData = try? await database.coreDataStore()
                 if let selected, newSchema?.all.contains(where: { $0.id == selected.id }) == true {
                     selectedDescription = try? await database.describe(selected)
                 }
@@ -817,6 +843,7 @@ final class DatabaseSession {
             lastRefresh = .now
             dataVersion += 1
             if let info { opened.info = info }
+            if schemaChanged { coreData = newCoreData }
             if let newSchema, newSchema != schema { adopt(newSchema) }
             if let grid = tableGrid, selection == grid.description.summary.id {
                 if schemaChanged, let selectedDescription, selectedDescription.summary.id == grid.description.summary.id,
@@ -856,7 +883,7 @@ final class DatabaseSession {
         let ids = Set(newSchema.all.map(\.id))
         rowCountBadges = rowCountBadges.filter { ids.contains($0.key) }
         if let selection, !ids.contains(selection) {
-            self.selection = newSchema.tables.first?.id ?? newSchema.views.first?.id
+            self.selection = newSchema.firstShown(coreData: coreData)?.id
         }
     }
 

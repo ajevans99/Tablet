@@ -759,7 +759,8 @@ nonisolated struct PreparedTable: Sendable {
         await browser.setRowidRange(rowidRange)
         let firstPage = try await browser.loadPage(0)
         lap("page0")
-        let columns = GridColumn.columns(for: description)
+        let coreData = summary.kind == .table ? try? await database.coreDataStore() : nil
+        let columns = GridColumn.columns(for: description, coreData: coreData)
         let formatStart = ContinuousClock.now
         let contents = CellFormatter.format(firstPage.rows, columns: columns)
         let formatTime = ContinuousClock.now - formatStart

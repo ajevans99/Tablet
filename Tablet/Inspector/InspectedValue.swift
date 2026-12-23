@@ -72,10 +72,14 @@ nonisolated struct InspectedValue: @unchecked Sendable {
             result.modes = [.null]
         case .int64(let value):
             result.modes = [.number]
-            result.interpretations = integerInterpretations(value, dateLike: dateLike)
+            // A Core Data date isn't Unix time, so only it is offered.
+            result.interpretations =
+                coreDataInterpretations(Double(value), display: column.display, entity: value)
+                + integerInterpretations(value, dateLike: dateLike && column.display == .value)
         case .double(let value):
             result.modes = [.number]
-            result.interpretations = realInterpretations(value, dateLike: dateLike)
+            result.interpretations = coreDataInterpretations(value, display: column.display, entity: nil)
+            if column.display == .value { result.interpretations += realInterpretations(value, dateLike: dateLike) }
         case .string(let string):
             result.text = string
             if let json = JSONTreeParser.parse(string) {
@@ -129,6 +133,19 @@ nonisolated struct InspectedValue: @unchecked Sendable {
         let name = column.name.lowercased()
         return ["date", "time", "julian", "created", "updated", "modified", "expires", "deleted"].contains { name.contains($0) }
             || name.hasSuffix("_at") || (column.name.count > 2 && column.name.hasSuffix("At"))
+    }
+
+    /// What a Core Data column's number means: a date counted from 2001, or an entity.
+    private static func coreDataInterpretations(_ value: Double, display: CellDisplay, entity: Int64?) -> [Interpretation] {
+        switch display {
+        case .referenceDate where value.isFinite && abs(value) < 1e11:
+            return [dateInterpretation("Core Data date", Date(timeIntervalSinceReferenceDate: value))]
+        case .entityName(let names):
+            guard let entity, let name = names[entity] else { return [] }
+            return [Interpretation(label: "Entity", value: name)]
+        default:
+            return []
+        }
     }
 
     private static func integerInterpretations(_ value: Int64, dateLike: Bool) -> [Interpretation] {

@@ -48,7 +48,7 @@ extension SQLiteDatabase {
     /// including the table's own (a key to itself, such as `employees.manager_id`). Sorted by
     /// table, then by key.
     public func incomingForeignKeys(to name: String) async throws -> [IncomingForeignKey] {
-        try await read { db in try SchemaIntrospection.incomingForeignKeys(db, to: name) }
+        try await read { db in try SchemaIntrospection.incomingForeignKeys(db, to: name, coreData: coreData.store(db)) }
     }
 
     /// How many of `query`'s rows match its filters, counting at most `limit`: a result of
@@ -61,7 +61,7 @@ extension SQLiteDatabase {
 }
 
 extension SchemaIntrospection {
-    static func incomingForeignKeys(_ db: Database, to name: String) throws -> [IncomingForeignKey] {
+    static func incomingForeignKeys(_ db: Database, to name: String, coreData: CoreDataStore? = nil) throws -> [IncomingForeignKey] {
         let rows = try Row.fetchAll(
             db,
             sql: """
@@ -87,6 +87,14 @@ extension SchemaIntrospection {
             }
             keys[keys.count - 1].key.originColumns.append(row["from"])
             keys[keys.count - 1].key.destinationColumns.append(row["to"])
+        }
+        if let coreData {
+            for (table, tableKeys) in coreData.foreignKeys {
+                for key in tableKeys where key.destinationTable.isSameSQLName(as: name) {
+                    keys.append(IncomingForeignKey(table: TableRef(name: table), key: key))
+                }
+            }
+            keys.sort { ($0.table.name.lowercased(), $0.key.id) < ($1.table.name.lowercased(), $1.key.id) }
         }
         return keys
     }

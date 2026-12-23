@@ -77,7 +77,8 @@ private struct ColumnStatisticsView: View {
                         if isLoading && statistics != nil {
                             ProgressView().controlSize(.mini)
                         }
-                        Text(column.name)
+                        Text(column.title)
+                            .help(column.title == column.name ? "" : column.name)
                     }
                 }
                 if !column.declaredType.isEmpty {

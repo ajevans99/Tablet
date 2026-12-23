@@ -31,12 +31,12 @@ extension SQLiteDatabase {
         guard let range = statements.first else { throw SQLiteCoreError.emptyQuery }
         guard statements.count == 1 else { throw SQLiteCoreError.multipleStatements }
         let statement = String(sql[range])
-        return try await read { db in try QueryIntrospection.prepare(db, statement: statement, name: name) }
+        return try await read { db in try QueryIntrospection.prepare(db, statement: statement, name: name, coreData: coreData.store(db)) }
     }
 }
 
 enum QueryIntrospection {
-    static func prepare(_ db: Database, statement text: String, name: String) throws -> PreparedQuery {
+    static func prepare(_ db: Database, statement text: String, name: String, coreData: CoreDataStore? = nil) throws -> PreparedQuery {
         let keyword = SQLScript.firstKeyword(of: text) ?? ""
         var source = text
         var pragma: String?
@@ -94,7 +94,7 @@ enum QueryIntrospection {
         let description = TableDescription(
             summary: summary,
             columns: columns,
-            foreignKeys: try foreignKeys(db, names: names, origins: origins),
+            foreignKeys: try foreignKeys(db, names: names, origins: origins, coreData: coreData),
             indexes: [],
             sql: text,
             rowKey: .none
@@ -115,11 +115,11 @@ enum QueryIntrospection {
     /// The foreign keys of the tables result columns come from, renamed to the result's
     /// columns. A key counts only when each of its columns is in the result exactly once, so
     /// a self-join, which reads the same column twice, links neither copy.
-    static func foreignKeys(_ db: Database, names: [String], origins: [ColumnOrigin?]) throws -> [ForeignKeyInfo] {
+    static func foreignKeys(_ db: Database, names: [String], origins: [ColumnOrigin?], coreData: CoreDataStore? = nil) throws -> [ForeignKeyInfo] {
         var result: [ForeignKeyInfo] = []
         let tables = Set(origins.compactMap { $0?.table }).sorted { $0.description < $1.description }
         for table in tables {
-            for key in try SchemaIntrospection.foreignKeys(db, table) {
+            for key in try SchemaIntrospection.foreignKeys(db, table, coreData: coreData) {
                 var columns: [String] = []
                 for column in key.originColumns {
                     let matches = origins.indices.filter {

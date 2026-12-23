@@ -105,12 +105,17 @@ nonisolated enum GridFonts {
 /// Column facts the grid needs for layout and formatting.
 nonisolated struct GridColumn: Sendable, Hashable, Identifiable {
     var name: String
+    /// What the header and inspector call it: the name, or a Core Data property's name.
+    var title: String
     var declaredType: String
     var presentation: ColumnPresentation
     var isPrimaryKey: Bool
     var isNotNull: Bool
     var isIndexed: Bool
     var foreignKeyTarget: String?
+    var display = CellDisplay.value
+    /// More about the column for its header's tooltip, such as what a Core Data column holds.
+    var note: String?
 
     var id: String { name }
 
@@ -122,14 +127,16 @@ nonisolated struct GridColumn: Sendable, Hashable, Identifiable {
         }
     }
 
-    static func columns(for description: TableDescription) -> [GridColumn] {
+    static func columns(for description: TableDescription, coreData: CoreDataStore? = nil) -> [GridColumn] {
         let foreignKeys = Dictionary(
             description.foreignKeys.flatMap { fk in fk.originColumns.map { ($0, fk.destinationTable) } },
             uniquingKeysWith: { first, _ in first }
         )
-        return description.columns.filter { $0.hidden != 1 }.map { column in
-            GridColumn(
+        let coreDataTable = coreData?.table(for: description.summary)
+        var columns = description.columns.filter { $0.hidden != 1 }.map { column in
+            var result = GridColumn(
                 name: column.name,
+                title: column.name,
                 declaredType: column.declaredType,
                 presentation: column.presentation,
                 isPrimaryKey: column.primaryKeyPosition > 0,
@@ -137,8 +144,34 @@ nonisolated struct GridColumn: Sendable, Hashable, Identifiable {
                 isIndexed: description.isIndexedLeading(column.name),
                 foreignKeyTarget: foreignKeys[column.name]
             )
+            if let coreData, let property = coreDataTable?.columns[column.name] {
+                result.adopt(property, of: coreData)
+            }
+            return result
         }
+        // Sub-entities sharing a table can each have a property of one name (`ZEDITION`,
+        // `ZEDITION1`): those are titled by entity, `Book.edition`.
+        if let coreDataTable {
+            let counts = Dictionary(columns.map { ($0.title.lowercased(), 1) }, uniquingKeysWith: +)
+            for index in columns.indices where counts[columns[index].title.lowercased(), default: 0] > 1 {
+                if let entity = coreDataTable.columns[columns[index].name]?.entity {
+                    columns[index].title = "\(entity).\(columns[index].title)"
+                }
+            }
+        }
+        return columns
     }
+}
+
+/// How a column's values show, beyond their storage class.
+nonisolated enum CellDisplay: Sendable, Hashable {
+    case value
+    /// Numbers are seconds since 1 January 2001, as Core Data stores dates.
+    case referenceDate
+    /// Numbers are Core Data entity numbers, shown by name.
+    case entityName([Int64: String])
+    /// 16-byte BLOBs are UUIDs.
+    case uuid
 }
 
 nonisolated enum CellFormatter {
@@ -154,7 +187,12 @@ nonisolated enum CellFormatter {
         }
     }
 
+    /// `2026-12-22 19:33:11`, in the local time zone.
+    static let dateStyle = Date.ISO8601FormatStyle(timeZone: .current).year().month().day().dateSeparator(.dash)
+        .dateTimeSeparator(.space).time(includingFractionalSeconds: false).timeSeparator(.colon)
+
     static func content(for cell: Cell, column: GridColumn) -> CellContent {
+        if column.display != .value, let shown = displayed(cell, as: column.display) { return shown }
         switch cell.value.storage {
         case .null:
             return .null
@@ -179,6 +217,32 @@ nonisolated enum CellFormatter {
             let text = [label, size].compactMap(\.self).joined(separator: " · ")
             return CellContent(kind: .blob, text: text, accessibilityLabel: "Binary data, \(text)")
         }
+    }
+
+    /// The cell as `display` shows it, or `nil` for a value it doesn't apply to (text in a
+    /// date column), which shows as it's stored.
+    private static func displayed(_ cell: Cell, as display: CellDisplay) -> CellContent? {
+        switch (display, cell.value.storage) {
+        case (.referenceDate, .int64(let seconds)):
+            return referenceDate(Double(seconds))
+        case (.referenceDate, .double(let seconds)):
+            return referenceDate(seconds)
+        case (.entityName(let names), .int64(let number)):
+            guard let name = names[number] else { return nil }
+            return CellContent(kind: .text, text: name, accessibilityLabel: "\(name), entity \(number)")
+        case (.uuid, .blob(let data)) where data.count == 16 && !cell.isTruncated:
+            let uuid = data.withUnsafeBytes { UUID(uuid: $0.loadUnaligned(as: uuid_t.self)) }.uuidString
+            return CellContent(kind: .text, text: uuid, accessibilityLabel: "UUID \(uuid)")
+        default:
+            return nil
+        }
+    }
+
+    private static func referenceDate(_ seconds: Double) -> CellContent? {
+        // Beyond about 3,000 years either way it's not a date.
+        guard seconds.isFinite, abs(seconds) < 1e11 else { return nil }
+        let date = Date(timeIntervalSinceReferenceDate: seconds)
+        return CellContent(kind: .text, text: dateStyle.format(date), accessibilityLabel: date.formatted(date: .long, time: .standard))
     }
 
     /// One line of text: control characters become visible symbols, long values are cut.

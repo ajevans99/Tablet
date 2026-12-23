@@ -98,6 +98,8 @@ nonisolated struct OpenedDatabase: Sendable {
 
     var database: SQLiteDatabase
     var schema: DatabaseSchema
+    /// How a Core Data or SwiftData store's tables map onto its model; `nil` for other databases.
+    var coreData: CoreDataStore?
     var info: DatabaseInfo
     var requestedMode: OpenMode
     /// Why the database was opened `immutable` instead of the requested mode.
@@ -173,6 +175,7 @@ nonisolated struct DatabaseFileReader: DocumentReader {
         reporter.complete(count: 1)
 
         let schema = try await database.schema()
+        let coreData = try? await database.coreDataStore()
         mark("schema")
         reporter.complete(count: 1)
         let info = try await database.info()
@@ -180,7 +183,7 @@ nonisolated struct DatabaseFileReader: DocumentReader {
         reporter.complete(count: 1)
 
         let initialName = LaunchOptions.initialTable
-        let initialSummary = schema.all.first { $0.name == initialName } ?? schema.tables.first ?? schema.views.first
+        let initialSummary = schema.all.first { $0.name == initialName } ?? schema.firstShown(coreData: coreData)
         var initialTable: PreparedTable?
         if let initialSummary {
             initialTable = try? await PreparedTable.prepare(initialSummary, database: database)
@@ -213,6 +216,7 @@ nonisolated struct DatabaseFileReader: DocumentReader {
         return OpenedDatabase(
             database: database,
             schema: schema,
+            coreData: coreData,
             info: info,
             requestedMode: mode,
             fallbackReason: fallbackReason,

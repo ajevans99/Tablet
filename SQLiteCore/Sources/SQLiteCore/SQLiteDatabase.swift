@@ -66,6 +66,8 @@ public final class SQLiteDatabase: Sendable {
     public let mode: OpenMode
     public let header: DatabaseFileHeader
     let queue: DatabaseQueue
+    /// Shared with ``makeBackgroundConnection()``'s connections.
+    let coreData: CoreDataCache
 
     static let signposter = OSSignposter(subsystem: "io.github.ajevans99.Tablet", category: "SQLiteCore")
 
@@ -87,6 +89,7 @@ public final class SQLiteDatabase: Sendable {
         // Don't wait long for a writer in another process holding a lock.
         configuration.busyMode = .timeout(1)
         configuration.foreignKeysEnabled = false
+        self.coreData = CoreDataCache()
         do {
             self.queue = try DatabaseQueue(path: Self.sqlitePath(for: url, mode: mode), configuration: configuration)
         } catch {
@@ -94,11 +97,12 @@ public final class SQLiteDatabase: Sendable {
         }
     }
 
-    private init(url: URL, mode: OpenMode, header: DatabaseFileHeader, queue: DatabaseQueue) {
+    private init(url: URL, mode: OpenMode, header: DatabaseFileHeader, queue: DatabaseQueue, coreData: CoreDataCache) {
         self.url = url
         self.mode = mode
         self.header = header
         self.queue = queue
+        self.coreData = coreData
     }
 
     /// The filename handed to SQLite. Immutable mode needs a URI; the system SQLite is
@@ -122,7 +126,7 @@ public final class SQLiteDatabase: Sendable {
         configuration.label = (configuration.label ?? "SQLiteCore") + ".background"
         do {
             let queue = try DatabaseQueue(path: Self.sqlitePath(for: url, mode: mode), configuration: configuration)
-            return SQLiteDatabase(url: url, mode: mode, header: header, queue: queue)
+            return SQLiteDatabase(url: url, mode: mode, header: header, queue: queue, coreData: coreData)
         } catch {
             throw SQLiteCoreError.normalize(error)
         }
@@ -170,7 +174,7 @@ public final class SQLiteDatabase: Sendable {
     }
 
     public func describe(_ table: TableSummary) async throws -> TableDescription {
-        try await read { db in try SchemaIntrospection.describe(db, table) }
+        try await read { db in try SchemaIntrospection.describe(db, table, coreData: coreData.store(db)) }
     }
 
     /// The table's definition, triggers and, when SQLite can read them, its columns, indexes and
@@ -178,7 +182,7 @@ public final class SQLiteDatabase: Sendable {
     /// table) still returns its `CREATE` statement, with the reason in
     /// ``TableStructure/unavailable``.
     public func structure(of table: TableSummary) async throws -> TableStructure {
-        try await read { db in try SchemaIntrospection.structure(db, table) }
+        try await read { db in try SchemaIntrospection.structure(db, table, coreData: coreData.store(db)) }
     }
 
     // MARK: Rows

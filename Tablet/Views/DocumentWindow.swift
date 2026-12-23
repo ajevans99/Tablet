@@ -148,7 +148,8 @@ private struct SessionView: View {
         if let query = session.activeQuery {
             parts.append(query.name)
         } else if let table = session.selectedTableName {
-            parts.append(table)
+            let title = session.summary(for: session.selection).flatMap { session.coreData?.title(of: $0) }
+            parts.append(title.map { "\($0) (\(table))" } ?? table)
         }
         parts.append(session.openMode == .immutable ? "Read-only snapshot" : "Read-only")
         if let size = session.opened.info.fileSize {

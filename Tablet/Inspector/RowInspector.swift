@@ -231,7 +231,7 @@ private struct ColumnTitle: View {
                 .foregroundStyle(.secondary)
                 .frame(width: 16)
                 .accessibilityHidden(true)
-            Text(column.name)
+            Text(column.title)
                 .font(.title3.weight(.semibold))
                 .lineLimit(1)
                 .truncationMode(.middle)
@@ -426,8 +426,9 @@ private struct RowFields: View {
                 .frame(width: 16)
                 .help(cell?.storageClass.rawValue ?? "")
                 .accessibilityHidden(true)
-            Text(column.name)
+            Text(column.title)
                 .lineLimit(1)
+                .help(column.title == column.name ? "" : column.name)
             Spacer(minLength: 8)
             if let cell {
                 preview(cell, column: column)
@@ -461,7 +462,8 @@ private struct RowFields: View {
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
         default:
-            Text(cell.value.plainText)
+            // A Core Data date or entity number shows as the grid shows it.
+            Text(column.display == .value ? cell.value.plainText : CellFormatter.content(for: cell, column: column).text)
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
@@ -483,9 +485,10 @@ private struct ReferrersRow: View {
                 .foregroundStyle(.secondary)
                 .frame(width: 16)
                 .accessibilityHidden(true)
-            Text(referrers.key.name)
+            Text(session.name(of: referrers.key))
                 .lineLimit(1)
                 .truncationMode(.middle)
+                .help(referrers.key.name)
             Spacer(minLength: 8)
             count
             Button {

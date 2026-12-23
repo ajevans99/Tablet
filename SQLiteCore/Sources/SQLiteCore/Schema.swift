@@ -122,6 +122,9 @@ public struct ForeignKeyInfo: Sendable, Hashable, Identifiable {
     public var destinationColumns: [String?]
     public var onUpdate: String
     public var onDelete: String
+    /// A relationship of a Core Data store's model, which SQLite doesn't know about; see
+    /// ``CoreDataStore``.
+    public var isFromCoreDataModel = false
 }
 
 public struct IndexInfo: Sendable, Hashable, Identifiable {
@@ -276,7 +279,7 @@ enum SchemaIntrospection {
         return DatabaseSchema(tables: tables, views: views, system: system)
     }
 
-    static func describe(_ db: Database, _ summary: TableSummary) throws -> TableDescription {
+    static func describe(_ db: Database, _ summary: TableSummary, coreData: CoreDataStore? = nil) throws -> TableDescription {
         let ref = summary.ref
         let columns = try Row.fetchAll(
             db,
@@ -296,7 +299,7 @@ enum SchemaIntrospection {
 
         var foreignKeys: [ForeignKeyInfo] = []
         if summary.kind == .table {
-            foreignKeys = try Self.foreignKeys(db, ref)
+            foreignKeys = try Self.foreignKeys(db, ref, coreData: coreData)
         }
 
         var indexes: [IndexInfo] = []
@@ -343,7 +346,7 @@ enum SchemaIntrospection {
     }
 
     /// A table's foreign keys, in `PRAGMA foreign_key_list` order.
-    static func foreignKeys(_ db: Database, _ ref: TableRef) throws -> [ForeignKeyInfo] {
+    static func foreignKeys(_ db: Database, _ ref: TableRef, coreData: CoreDataStore? = nil) throws -> [ForeignKeyInfo] {
         var foreignKeys: [Int: ForeignKeyInfo] = [:]
         for row in try Row.fetchAll(
             db,
@@ -361,7 +364,11 @@ enum SchemaIntrospection {
             fk.destinationColumns.append(row["to"])
             foreignKeys[id] = fk
         }
-        return foreignKeys.values.sorted { $0.id < $1.id }
+        var keys = foreignKeys.values.sorted { $0.id < $1.id }
+        if ref.schema == "main", ref.subquery == nil, let table = coreData?.table(named: ref.name) {
+            keys += coreData?.foreignKeys[table.name] ?? []
+        }
+        return keys
     }
 
     static func createStatement(_ db: Database, _ ref: TableRef) throws -> String? {
@@ -372,7 +379,7 @@ enum SchemaIntrospection {
         )
     }
 
-    static func structure(_ db: Database, _ summary: TableSummary) throws -> TableStructure {
+    static func structure(_ db: Database, _ summary: TableSummary, coreData: CoreDataStore? = nil) throws -> TableStructure {
         let ref = summary.ref
         let triggers = try Row.fetchAll(
             db,
@@ -386,13 +393,13 @@ enum SchemaIntrospection {
             summary: summary, sql: try createStatement(db, ref), table: nil, unavailable: nil, triggers: triggers
         )
         do {
-            structure.table = try describe(db, summary)
+            structure.table = try describe(db, summary, coreData: coreData)
         } catch {
             guard let failure = SQLiteCoreError.normalize(error) as? SQLiteCoreError else { throw error }
             structure.unavailable = failure
         }
         if summary.kind == .table, ref.schema == "main" {
-            structure.referencedBy = try incomingForeignKeys(db, to: ref.name)
+            structure.referencedBy = try incomingForeignKeys(db, to: ref.name, coreData: coreData)
         }
         return structure
     }

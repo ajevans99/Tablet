@@ -64,6 +64,9 @@
 				<string>sl3-wal</string>
 				<string>sl3-shm</string>
 				<string>sl3-journal</string>
+				<string>store-wal</string>
+				<string>store-shm</string>
+				<string>store-journal</string>
 			</array>
 		</dict>
 	</array>

@@ -35,7 +35,7 @@ enum ColumnHeader {
         result.append(glyph(symbolName(for: column.presentation), color: glyphColor))
         result.append(
             NSAttributedString(
-                string: " " + column.name,
+                string: " " + column.title,
                 attributes: [
                     .font: font,
                     .foregroundColor: NSColor.headerTextColor,
@@ -61,7 +61,8 @@ enum ColumnHeader {
     }
 
     static func toolTip(for column: GridColumn, sortIsCheap: Bool) -> String {
-        var lines = ["\(column.name): \(typeName(for: column))"]
+        var lines = [column.title == column.name ? "\(column.name): \(typeName(for: column))" : "\(column.title) (\(column.name)): \(typeName(for: column))"]
+        if let note = column.note { lines.append(note) }
         var facts: [String] = []
         if column.isPrimaryKey { facts.append("primary key") }
         if column.isNotNull { facts.append("not null") }

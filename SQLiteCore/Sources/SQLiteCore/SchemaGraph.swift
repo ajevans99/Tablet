@@ -101,6 +101,13 @@ extension SQLiteDatabase {
                 keys[keys.count - 1].fromColumns.append(row["from"])
                 keys[keys.count - 1].toColumns.append(row["to"])
             }
+            if let coreData = try coreData.store(db) {
+                for (table, tableKeys) in coreData.foreignKeys.sorted(by: { $0.key < $1.key }) {
+                    for key in tableKeys {
+                        keys.append((table, key.id, key.destinationTable, key.originColumns, key.destinationColumns))
+                    }
+                }
+            }
 
             var edges: [SchemaGraph.Edge] = []
             for key in keys {

@@ -31,6 +31,9 @@ The first public release: a read-only SQLite browser for macOS 27 on Apple silic
 - Column statistics in the inspector: NULLs, distinct values, storage classes, range, mean, a
   histogram and the most common values of the focused column, over the filtered rows, with a
   filter button for each common value.
+- Core Data and SwiftData stores show entity and attribute names, entity numbers and dates
+  decoded, and relationships as foreign keys for following, Referenced By and the diagram,
+  using the model saved in the store.
 - Copy as tab-separated text or JSON, and export to CSV, TSV or JSON.
 - Read-only SQL queries (⌥⌘N): an editor with syntax colors and name completion that runs the
   statement at the cursor (⌘Return), results in the same grid with sorting, filters, export and

@@ -188,22 +188,25 @@ private struct DiagramCanvas: View {
                 edges(scale: scale)
                 ForEach(shown) { table in
                     if let card = model.cards[table.name], let frame = layout.frames[table.name] {
-                        CardView(card: card, scale: scale, isSelected: table.name == session.selectedTableName)
-                            .onHover { hovered = $0 ? table.name : (hovered == table.name ? nil : hovered) }
-                            .onTapGesture(count: 2) { show(table.name) }
-                            .simultaneousGesture(TapGesture().onEnded { select(table.name) })
-                            .accessibilityAction { select(table.name) }
-                            .contextMenu {
-                                Button("Show Rows") { show(table.name) }
-                                Button("Show Structure") {
-                                    select(table.name)
-                                    session.detailMode = .structure
-                                }
+                        CardView(
+                            card: card, scale: scale, isSelected: table.name == session.selectedTableName,
+                            coreData: session.coreData?.table(named: table.name)
+                        )
+                        .onHover { hovered = $0 ? table.name : (hovered == table.name ? nil : hovered) }
+                        .onTapGesture(count: 2) { show(table.name) }
+                        .simultaneousGesture(TapGesture().onEnded { select(table.name) })
+                        .accessibilityAction { select(table.name) }
+                        .contextMenu {
+                            Button("Show Rows") { show(table.name) }
+                            Button("Show Structure") {
+                                select(table.name)
+                                session.detailMode = .structure
                             }
-                            .accessibilityAction(named: "Show Rows") { show(table.name) }
-                            .accessibilityValue(model.relations[table.name] ?? "")
-                            .padding(.leading, Metrics.margin + frame.minX * scale)
-                            .padding(.top, Metrics.margin + frame.minY * scale)
+                        }
+                        .accessibilityAction(named: "Show Rows") { show(table.name) }
+                        .accessibilityValue(model.relations[table.name] ?? "")
+                        .padding(.leading, Metrics.margin + frame.minX * scale)
+                        .padding(.top, Metrics.margin + frame.minY * scale)
                     }
                 }
             }
@@ -412,6 +415,10 @@ private struct CardView: View {
     var card: Card
     var scale: CGFloat
     var isSelected: Bool
+    /// What Core Data calls the table and its columns.
+    var coreData: CoreDataStore.Table?
+
+    private var title: String { coreData?.title ?? card.table.name }
 
     var body: some View {
         let size = card.size
@@ -419,7 +426,7 @@ private struct CardView: View {
             HStack(spacing: 5 * scale) {
                 Image(systemName: "tablecells")
                     .foregroundStyle(.secondary)
-                Text(card.table.name)
+                Text(title)
                     .fontWeight(.semibold)
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -444,7 +451,7 @@ private struct CardView: View {
         }
         .contentShape(.rect(cornerRadius: 8 * scale))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(card.table.name), \(card.table.columns.count) columns")
+        .accessibilityLabel("\(title), \(card.table.columns.count) columns")
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 
@@ -463,7 +470,7 @@ private struct CardView: View {
                 }
                 .font(.system(size: 9 * scale))
                 .frame(width: 11 * scale)
-                Text(column.name)
+                Text(coreData?.columns[column.name]?.name ?? column.name)
                     .lineLimit(1)
                     .truncationMode(.middle)
                 Spacer(minLength: 6 * scale)

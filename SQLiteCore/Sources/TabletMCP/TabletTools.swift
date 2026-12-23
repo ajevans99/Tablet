@@ -65,7 +65,7 @@ struct TabletTools {
     static let listTables = Tool(
         name: "list_tables",
         description:
-            "Lists a database’s tables and views with their column counts and approximate row counts.",
+            "Lists a database’s tables and views with their column counts and approximate row counts. In a Core Data or SwiftData store, `core_data` names the entity (or many-to-many relationship) a table holds.",
         inputSchema: [
             "type": "object",
             "properties": [
@@ -79,7 +79,7 @@ struct TabletTools {
     static let describeTable = Tool(
         name: "describe_table",
         description:
-            "Describes a table or view: its columns and types, primary key, foreign keys, the foreign keys in other tables that refer to it (referenced_by), indexes, triggers, the SQL that created it, and an approximate row count.",
+            "Describes a table or view: its columns and types, primary key, foreign keys, the foreign keys in other tables that refer to it (referenced_by), indexes, triggers, the SQL that created it, and an approximate row count. In a Core Data or SwiftData store it also gives the entity, each column’s attribute or relationship name and role, and the relationships as foreign keys (from_core_data_model); Core Data dates are seconds since 2001-01-01, so use datetime(col + 978307200, 'unixepoch') to read them.",
         inputSchema: [
             "type": "object",
             "properties": [
@@ -170,6 +170,7 @@ struct TabletTools {
         let open = try await database(named: arguments.database)
         let connection = try open.database.makeBackgroundConnection()
         let schema = try await connection.schema()
+        let coreData = try? await connection.coreDataStore()
         var summaries = schema.tables + schema.views
         if arguments.includeSystem == true { summaries += schema.system }
         var tables: [Value] = []
@@ -181,6 +182,9 @@ struct TabletTools {
             ]
             if summary.isWithoutRowID { entry["without_rowid"] = true }
             if summary.isStrict { entry["strict"] = true }
+            if summary.kind == .table, let table = coreData?.table(named: summary.name) {
+                entry["core_data"] = Self.coreData(table, in: coreData)
+            }
             if summary.kind == .table, let description = try? await connection.describe(summary) {
                 Self.add(try? await connection.estimatedRowCount(description), to: &entry)
             }
@@ -194,6 +198,8 @@ struct TabletTools {
         let connection = try open.database.makeBackgroundConnection()
         let summary = try Self.summary(named: arguments.table, in: try await connection.schema())
         let structure = try await connection.structure(of: summary)
+        let coreData = summary.kind == .table && summary.ref.schema == "main" ? try? await connection.coreDataStore() : nil
+        let coreDataTable = coreData?.table(named: summary.name)
         var entry: [String: Value] = [
             "name": .string(summary.name),
             "type": .string(summary.kind.rawValue),
@@ -203,8 +209,9 @@ struct TabletTools {
         if let sql = structure.sql { entry["sql"] = .string(sql) }
         if let module = structure.module { entry["module"] = .string(module) }
         if let unavailable = structure.unavailable { entry["unavailable"] = .string(unavailable.localizedDescription) }
+        if let coreDataTable { entry["core_data"] = Self.coreData(coreDataTable, in: coreData) }
         if let table = structure.table {
-            entry["columns"] = .array(table.columns.map(Self.column))
+            entry["columns"] = .array(table.columns.map { Self.column($0, coreData: coreDataTable?.columns[$0.name]) })
             if !table.foreignKeys.isEmpty { entry["foreign_keys"] = .array(Self.foreignKeys(table.foreignKeys)) }
             if !table.indexes.isEmpty { entry["indexes"] = .array(table.indexes.map(Self.index)) }
             if summary.kind == .table {
@@ -214,11 +221,13 @@ struct TabletTools {
         if !structure.referencedBy.isEmpty {
             entry["referenced_by"] = .array(
                 structure.referencedBy.map { incoming in
-                    [
+                    var reference: [String: Value] = [
                         "table": .string(incoming.table.name),
                         "columns": .array(incoming.key.originColumns.map(Value.string)),
                         "references_columns": .array(incoming.key.destinationColumns.map { $0.map(Value.string) ?? .null }),
                     ]
+                    if incoming.key.isFromCoreDataModel { reference["from_core_data_model"] = true }
+                    return .object(reference)
                 })
         }
         if !structure.triggers.isEmpty {
@@ -399,8 +408,41 @@ struct TabletTools {
         }
     }
 
-    static func column(_ column: SQLiteCore.ColumnInfo) -> Value {
+    /// What a Core Data table is: its entity (or relationship), and the entities whose rows it holds.
+    static func coreData(_ table: CoreDataStore.Table, in store: CoreDataStore?) -> Value {
+        var entry: [String: Value] = ["name": .string(table.title)]
+        switch table.kind {
+        case .entity: entry["kind"] = "entity"
+        case .join: entry["kind"] = "many_to_many_join"
+        case .system: entry["kind"] = "core_data_internal"
+        }
+        if table.entities.count > 1 {
+            entry["entities"] = .object(
+                Dictionary(
+                    table.entities.compactMap { id in store?.entities[id].map { (String(id), Value.string($0.name)) } },
+                    uniquingKeysWith: { first, _ in first }))
+        }
+        return .object(entry)
+    }
+
+    static func column(_ column: SQLiteCore.ColumnInfo, coreData: CoreDataStore.Column? = nil) -> Value {
         var entry: [String: Value] = ["name": .string(column.name), "type": .string(column.declaredType)]
+        if let coreData {
+            if coreData.name != column.name { entry["core_data_name"] = .string(coreData.name) }
+            let role: String =
+                switch coreData.role {
+                case .primaryKey: "primary_key"
+                case .entity: "entity_number (Z_ENT; see core_data.entities)"
+                case .version: "save_count"
+                case .attribute(.date): "date (seconds since 2001-01-01 00:00:00 UTC)"
+                case .attribute(let type): type.rawValue
+                case .toOne(let table): "to_one (Z_PK of \(table))"
+                case .toOneEntity: "entity_number of the to-one destination"
+                case .order: "position in an ordered relationship"
+                case .joinKey(let table): "Z_PK of \(table)"
+                }
+            entry["core_data_role"] = .string(role)
+        }
         if column.isNotNull { entry["not_null"] = true }
         if column.primaryKeyPosition > 0 { entry["primary_key_position"] = .int(column.primaryKeyPosition) }
         if let value = column.defaultValueSQL { entry["default"] = .string(value) }
@@ -417,6 +459,7 @@ struct TabletTools {
             ]
             if key.onUpdate != "NO ACTION" { entry["on_update"] = .string(key.onUpdate) }
             if key.onDelete != "NO ACTION" { entry["on_delete"] = .string(key.onDelete) }
+            if key.isFromCoreDataModel { entry["from_core_data_model"] = true }
             return .object(entry)
         }
     }
