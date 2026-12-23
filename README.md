@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/icon-dark.png">
-    <img src="docs/images/icon.png" alt="Tablet's icon: a stone tablet engraved with a table, crossed by a violet selected row" width="128" height="128">
+    <img src="docs/images/icon.png" alt="Tablet's icon: a white tablet with an asterisk cut through it, on violet" width="128" height="128">
   </picture>
 </p>
 
@@ -222,7 +222,7 @@ Or open `Tablet.xcodeproj` in Xcode and run the **Tablet** scheme.
 | Path | What's there |
 |---|---|
 | `Tablet/` | The app: `App/`, `Document/` (document API adoption), `Model/`, `Grid/` (the `NSTableView` grid), `Views/` (SwiftUI), and `MCP/` (the windows the MCP server sees, and its settings). This is a synchronized folder, so new files don't touch the project file. |
-| `Tablet/AppIcon.icon` | The app icon in Icon Composer's layered format: an arched stone tablet engraved with a table grid, crossed by a violet glass selected row, over a navy field, as SVG layers (with slate variants for Dark). Open it in Icon Composer (it ships with Xcode) to edit; the system derives the clear and tinted styles from the layers. `docs/images/` has rendered copies for this page. |
+| `Tablet/AppIcon.icon` | The app icon in Icon Composer's format: a white glass tablet with the asterisk of `SELECT *` cut through it, over a violet field that matches the accent color. The tablet is one SVG layer, and Dark has its own field. Open it in Icon Composer (it ships with Xcode) to edit; the system derives the clear and tinted styles. `docs/images/` has rendered copies for this page. |
 | `TabletQuickLook/` | The Quick Look preview extension embedded in the app. It renders SQLiteCore's `DatabasePreview` as HTML. |
 | `SQLiteCore/` | Swift package with the database engine: read-only opening, schema introspection, keyset paging, and cancellation. Depends only on GRDB, so App Intents and extensions can reuse it. Its `TabletMCP` target is the MCP server (tools and a loopback HTTP server), built on the official MCP Swift SDK. |
 | `Config/` | Build settings as `.xcconfig` files (the version is in `Project.xcconfig`), the Info.plists (document types and the Quick Look extension), and export options. |

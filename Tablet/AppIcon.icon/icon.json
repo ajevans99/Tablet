@@ -2,13 +2,19 @@
   "fill-specializations" : [
     {
       "value" : {
-        "automatic-gradient" : "extended-srgb:0.12157,0.16863,0.40000,1.00000"
+        "linear-gradient" : [
+          "extended-srgb:0.43529,0.40000,0.94902,1.00000",
+          "extended-srgb:0.24706,0.20392,0.80000,1.00000"
+        ]
       }
     },
     {
       "appearance" : "dark",
       "value" : {
-        "automatic-gradient" : "extended-srgb:0.07451,0.09804,0.21961,1.00000"
+        "linear-gradient" : [
+          "extended-srgb:0.16863,0.14510,0.50196,1.00000",
+          "extended-srgb:0.06667,0.05098,0.22745,1.00000"
+        ]
       }
     }
   ],
@@ -16,63 +22,14 @@
     {
       "layers" : [
         {
-          "fill-specializations" : [
-            {
-              "appearance" : "dark",
-              "value" : {
-                "solid" : "srgb:1.00000,1.00000,1.00000,1.00000"
-              }
-            }
-          ],
           "glass" : true,
-          "image-name" : "row-text.svg",
-          "name" : "Row Text"
-        },
-        {
-          "glass" : true,
-          "image-name" : "row.svg",
-          "name" : "Selected Row"
-        }
-      ],
-      "shadow" : {
-        "kind" : "layer-color",
-        "opacity" : 0.5
-      },
-      "translucency" : {
-        "enabled" : true,
-        "value" : 0.2
-      }
-    },
-    {
-      "layers" : [
-        {
-          "image-name-specializations" : [
-            {
-              "value" : "inscription.svg"
-            },
-            {
-              "appearance" : "dark",
-              "value" : "inscription-dark.svg"
-            }
-          ],
-          "name" : "Inscription"
-        },
-        {
-          "image-name-specializations" : [
-            {
-              "value" : "tablet.svg"
-            },
-            {
-              "appearance" : "dark",
-              "value" : "tablet-dark.svg"
-            }
-          ],
+          "image-name" : "tablet.svg",
           "name" : "Tablet"
         }
       ],
       "shadow" : {
         "kind" : "neutral",
-        "opacity" : 0.5
+        "opacity" : 0.7
       },
       "translucency" : {
         "enabled" : false,
