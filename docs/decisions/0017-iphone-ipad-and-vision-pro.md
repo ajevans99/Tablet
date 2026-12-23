@@ -1,0 +1,76 @@
+# 0017: iPhone, iPad and Apple Vision Pro
+
+**Status:** accepted (December 2026)
+
+## Context
+
+Tablet was a Mac app: a SwiftUI document app with an `NSTableView` grid. The engine,
+`SQLiteCore`, uses no AppKit, and SwiftUI's `DocumentGroup` runs on iOS, iPadOS and visionOS.
+On iPhone and iPad, databases arrive through Files, iCloud Drive and other apps, and developers
+want to read an app's database on the device that runs it.
+
+## Decision
+
+### One target per product
+
+`Tablet` and `TabletQuickLook` each build for macOS, iOS and visionOS from a single target, with
+`SDKROOT = auto` and `SUPPORTED_PLATFORMS` in `Config/Project.xcconfig`. `TARGETED_DEVICE_FAMILY`
+is `1,2,7`, and there's no Mac Catalyst or "Designed for iPad" build. Settings that only apply to
+the Mac use `[sdk=macosx*]` conditions: the App Sandbox, hardened runtime, user-selected files,
+incoming connections, entitlements and run paths. Code that differs uses `#if os(macOS)`, and
+files named `…+UIKit.swift` hold the UIKit counterparts of Mac views. SQLiteCore declares iOS and
+visionOS 27, and the app links `TabletMCP` only on macOS (`"platforms": [ "macos" ]` in the
+project file).
+
+### The grid
+
+The Mac keeps its `NSTableView`. On the other platforms, the grid is a `UICollectionView` with
+`GridLayout`, which computes every frame from the row height and the column widths and keeps no
+attributes for cells off screen. Both grids page through the same `GridModel`, so sorting,
+filters, live changes and foreign keys work the same way. Cells draw text typeset off the main
+thread, with no subviews, and headers and row numbers are pinned supplementary views. With a
+hardware keyboard (`GCKeyboard.coalesced`), the grid becomes first responder, and the arrow keys,
+Return and type-select work as they do on the Mac. Without one, the grid doesn't take focus,
+because UIKit would otherwise show the onscreen keyboard when a menu opens.
+
+### Opening files
+
+`DocumentGroup` shows the system document browser, and `LSSupportsOpeningDocumentsInPlace` lets
+Tablet read the file itself rather than a copy. Opening a file grants only that file, not the
+`-wal` and `-shm` files beside it, so a WAL database opens `immutable` and Tablet says recent
+changes may be missing, as Quick Look does ([0014](0014-quick-look.md)). Under Folder Access in
+Settings, you can grant a folder. `FolderAccess` keeps it as a bookmark, and databases in it open
+with their log and show live changes. The Simulator grants the log files anyway, so test there
+with `-TabletDenySidecars YES`, which blocks them outside a granted folder.
+
+An app can't create or open a document in a `DocumentGroup` from code on iOS. Open Sample Database
+on the launch screen copies a small bookshop database into Tablet's folder in Files, then shows it
+in a full-screen cover: the document window's `SessionView`, with its own title and Close button.
+UIKit presents the cover, because SwiftUI drops one attached to the launch screen.
+This also works where the document browser doesn't. In the iOS 27.3 beta (24C5049d) simulator, the
+browser inside any document app shows the app's own folder as empty.
+
+### What each platform has
+
+| | Mac | iPhone, iPad, Apple Vision Pro |
+|---|---|---|
+| Browsing, structure, inspector, statistics, diagram, queries, export, Compare | Yes | Yes |
+| Commands | Menu bar | More menu, plus the menu bar on iPad |
+| Settings | Settings window | A sheet that also has About and Help |
+| Compare | A window | A sheet |
+| Inspector | A column | A column on iPad, a panel on Apple Vision Pro, and a sheet with its own bar on iPhone |
+| Query editor | A split view, with a completion menu | Results in a panel that drags like a sheet, with completions in a row below the SQL |
+| Quick Look extension | Finder | Files |
+| iOS Simulator databases, MCP server | Yes | No |
+
+## Consequences
+
+- The Mac app keeps its bundle, sandbox, signing and release process. `archive.sh` builds
+  `generic/platform=macOS`, and `xcodebuild` without a destination still picks macOS.
+- CI builds Release for generic iOS and visionOS devices without signing
+  ([docs/ci.md](../ci.md)). The release workflow ships only the Mac app. Distributing the
+  others needs an App Store Connect record, distribution signing and a TestFlight workflow.
+- `.swift-format` sets `indentConditionalCompilationBlocks` to `false`, so an `#if` inside a
+  modifier chain doesn't reindent the whole view.
+- iPhone and iPad were checked in the iOS 27.3 simulator. The visionOS app builds but hasn't run,
+  because the visionOS simulator runtime wasn't installed.

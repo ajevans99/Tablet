@@ -1,4 +1,3 @@
-import AppKit
 import GRDB
 import SQLiteCore
 import UniformTypeIdentifiers
@@ -22,34 +21,38 @@ extension DatabaseSession {
     /// Copies the selected rows, or the focused cell, in full: long text and large BLOBs aren't
     /// cut to the grid's preview.
     func copy(_ format: CopyFormat) {
-        guard let grid else { return NSSound.beep() }
+        guard let grid else { return Platform.beep() }
         var rows = grid.selectedRows
         if rows.isEmpty, let focus = grid.focus { rows = [focus.row] }
-        guard !rows.isEmpty else { return NSSound.beep() }
+        guard !rows.isEmpty else { return Platform.beep() }
         let query = grid.query
         let database = self.database
         tasks[.copy] = nil
 
         if format == .cell {
-            guard let focus = grid.focus else { return NSSound.beep() }
+            guard let focus = grid.focus else { return Platform.beep() }
             let column = grid.columns[focus.column].name
             let locator = grid.copyLocator(forRow: focus.row)
             tasks[.copy] = Task {
                 guard let cell = try? await database.fetchCell(query, column: column, at: locator), !Task.isCancelled
                 else { return }
-                Self.writeToPasteboard(cell.value.copyText, type: nil)
+                Platform.copy(cell.value.copyText)
             }
             return
         }
 
         guard rows.count <= Self.copyLimit else {
-            let alert = NSAlert()
-            alert.messageText = String(localized: "Too Many Rows to Copy")
-            alert.informativeText = String(
-                localized:
-                    "Tablet can copy up to \(Self.copyLimit.formatted()) rows at a time, and \(rows.count.formatted()) are selected. To save all of them, choose File > Export Rows."
+            #if os(macOS)
+            let advice = String(localized: "To save all of them, choose File > Export Rows.")
+            #else
+            let advice = String(localized: "To save all of them, export the rows.")
+            #endif
+            presentAlert(
+                String(localized: "Too Many Rows to Copy"),
+                message: String(
+                    localized: "Tablet can copy up to \(Self.copyLimit.formatted()) rows at a time, and \(rows.count.formatted()) are selected. \(advice)"
+                )
             )
-            if let window = NSApp.keyWindow { alert.beginSheetModal(for: window) } else { alert.runModal() }
             return
         }
         let locators = rows.map { grid.copyLocator(forRow: $0) }
@@ -60,10 +63,10 @@ extension DatabaseSession {
                 let values = try await database.fetchValues(query, at: locators)
                 let text = await Self.text(values, writer: writer)
                 try Task.checkCancellation()
-                Self.writeToPasteboard(text, type: format == .json ? .json : .utf8TabSeparatedText)
+                Platform.copy(text, as: format == .json ? .json : .utf8TabSeparatedText)
             } catch is CancellationError {
             } catch {
-                NSSound.beep()
+                Platform.beep()
             }
         }
     }
@@ -72,14 +75,5 @@ extension DatabaseSession {
     @concurrent
     private static func text(_ values: [[DatabaseValue]], writer: RowWriter) async -> String {
         writer.text(values)
-    }
-
-    private static func writeToPasteboard(_ text: String, type: UTType?) {
-        let pasteboard = NSPasteboard.general
-        pasteboard.clearContents()
-        pasteboard.setString(text, forType: .string)
-        if let type {
-            pasteboard.setString(text, forType: NSPasteboard.PasteboardType(type.identifier))
-        }
     }
 }

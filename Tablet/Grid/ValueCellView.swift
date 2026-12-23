@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 import CoreText
 
@@ -312,3 +313,4 @@ final class GridRowView: NSTableRowView {
         if row >= 0 { gutter.setNeedsDisplay(rows: row..<row + 1) }
     }
 }
+#endif

@@ -1,8 +1,16 @@
+import AppIntents
 import SwiftUI
 
 @main
 struct TabletApp: App {
+    #if os(macOS)
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    #endif
+
+    init() {
+        // Shortcuts forgets the databases and tables in App Shortcuts when Tablet updates.
+        TabletShortcuts.updateAppShortcutParameters()
+    }
 
     var body: some Scene {
         DocumentGroup { (document: DatabaseDocument) in
@@ -10,13 +18,20 @@ struct TabletApp: App {
         } makeReadableDocument: { configuration, _ in
             DatabaseDocument(configuration: configuration)
         }
+        #if os(macOS)
         .defaultSize(width: 1200, height: 780)
+        #endif
         .commands {
+            #if os(macOS)
             SidebarCommands()
+            #endif
             TabletCommands()
+            #if os(macOS)
             AboutAndHelpCommands()
+            #endif
         }
 
+        #if os(macOS)
         // Also listed in the Window menu. Never restored: it's shown only when nothing else is.
         Window("Welcome to Tablet", id: WelcomeWindow.id) {
             WelcomeView()
@@ -39,5 +54,14 @@ struct TabletApp: App {
         Settings {
             SettingsView()
         }
+        #else
+        // Tablet only views databases, so the launch screen offers the sample instead of the
+        // default Create Document button, which does nothing for a viewer.
+        DocumentGroupLaunchScene("Tablet", backgroundStyle: LaunchBackground.style) {
+            OpenSampleButton()
+        } backgroundAccessoryView: { _ in
+            LaunchBackground.Rules()
+        }
+        #endif
     }
 }

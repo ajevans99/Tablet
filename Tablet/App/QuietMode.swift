@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 
 /// Runs a performance-harness launch (`-TabletQuiet YES`) without getting in the way of whoever
@@ -51,3 +52,4 @@ import AppKit
         Telemetry.report("QUIET_WINDOW", ["visibleBefore": wasVisible, "active": NSApp.isActive])
     }
 }
+#endif

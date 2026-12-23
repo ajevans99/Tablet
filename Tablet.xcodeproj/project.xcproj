@@ -60,7 +60,7 @@
         }, {
           "package": "SQLiteCore",
           "product-name": "TabletMCP",
-          "build-phase": { "build-phase": "frameworks" },
+          "build-phase": { "build-phase": "frameworks", "platforms": [ "macos" ] },
         },
       ],
     }, {

@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 import SwiftUI
 
@@ -90,7 +91,10 @@ struct WelcomeView: View {
         } isTargeted: {
             isDropTargeted = $0
         }
-        .onAppear { recents = NSDocumentController.shared.recentDocumentURLs }
+        .onAppear {
+            recents = NSDocumentController.shared.recentDocumentURLs
+            TabOpener.shared.openDocument = openDocument
+        }
     }
 
     private var intro: some View {
@@ -121,6 +125,10 @@ struct WelcomeView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .padding(.top, 10)
+            Button("Open Sample Database", action: openSample)
+                .buttonStyle(.link)
+                .font(.caption)
+                .padding(.top, 6)
             Spacer(minLength: 24)
             Link("Tablet on GitHub", destination: ProjectLinks.repository)
                 .font(.caption)
@@ -166,6 +174,14 @@ struct WelcomeView: View {
                 }
             }
             dismissWindow(id: WelcomeWindow.id)
+        }
+    }
+
+    private func openSample() {
+        do {
+            open([try SampleDatabase.make(in: .applicationSupportDirectory.appending(path: "Sample"))])
+        } catch {
+            NSApp.presentError(error)
         }
     }
 
@@ -215,3 +231,4 @@ private struct RecentRow: View {
         return String(cString: directory)
     }()
 }
+#endif

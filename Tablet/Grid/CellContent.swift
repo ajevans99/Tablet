@@ -1,7 +1,12 @@
-import AppKit
 @preconcurrency import CoreText
 import GRDB
 import SQLiteCore
+
+#if os(macOS)
+import AppKit
+#else
+import UIKit
+#endif
 
 /// What one grid cell displays. Built off the main thread; the text is typeset on first draw
 /// and cached, so a row that scrolls back into view only draws glyphs.
@@ -64,7 +69,7 @@ nonisolated struct TextLine: @unchecked Sendable {
     let line: CTLine
     let width: CGFloat
 
-    init(_ string: String, font: NSFont) {
+    init(_ string: String, font: PlatformFont) {
         let attributed = NSAttributedString(
             string: string,
             attributes: [
@@ -83,17 +88,53 @@ nonisolated struct TextLine: @unchecked Sendable {
 }
 
 /// Core Text documents fonts and lines as safe to use from multiple threads at once; `NSFont`
-/// is toll-free bridged to `CTFont`. These are immutable, hence `nonisolated(unsafe)`.
+/// and `UIFont` are toll-free bridged to `CTFont`. These are immutable, hence `nonisolated(unsafe)`.
 nonisolated enum GridFonts {
-    nonisolated(unsafe) static let text = NSFont.systemFont(ofSize: 12)
-    nonisolated(unsafe) static let number = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .regular)
-    nonisolated(unsafe) static let badge = NSFont.systemFont(ofSize: 11, weight: .medium)
-    nonisolated(unsafe) static let chip: NSFont = {
-        let base = NSFont.systemFont(ofSize: 10, weight: .medium)
+    /// The text size: the Mac's small grid text, and larger where it's read at arm's length.
+    #if os(macOS)
+    static let textSize: CGFloat = 12
+    #elseif os(visionOS)
+    static let textSize: CGFloat = 17
+    #else
+    static let textSize: CGFloat = 15
+    #endif
+    /// How much larger the text is than on the Mac, to scale widths measured there.
+    static let scale = textSize / 12
+
+    #if os(macOS)
+    nonisolated(unsafe) static let text = PlatformFont.systemFont(ofSize: textSize)
+    nonisolated(unsafe) static let number = PlatformFont.monospacedDigitSystemFont(ofSize: textSize, weight: .regular)
+    nonisolated(unsafe) static let badge = PlatformFont.systemFont(ofSize: textSize - 1, weight: .medium)
+    nonisolated(unsafe) static let chip: PlatformFont = {
+        let size = textSize - 2
+        let base = PlatformFont.systemFont(ofSize: size, weight: .medium)
+        #if os(macOS)
         let descriptor = base.fontDescriptor.withSymbolicTraits(.italic)
-        return NSFont(descriptor: descriptor, size: 10) ?? base
+        return NSFont(descriptor: descriptor, size: size) ?? base
+        #else
+        guard let descriptor = base.fontDescriptor.withSymbolicTraits(.traitItalic) else { return base }
+        return UIFont(descriptor: descriptor, size: size)
+        #endif
     }()
-    nonisolated(unsafe) static let rowNumber = NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .regular)
+    nonisolated(unsafe) static let rowNumber = PlatformFont.monospacedDigitSystemFont(ofSize: textSize - 2, weight: .regular)
+    #else
+    // UIFont is Sendable; NSFont isn't marked so.
+    static let text = PlatformFont.systemFont(ofSize: textSize)
+    static let number = PlatformFont.monospacedDigitSystemFont(ofSize: textSize, weight: .regular)
+    static let badge = PlatformFont.systemFont(ofSize: textSize - 1, weight: .medium)
+    static let chip: PlatformFont = {
+        let size = textSize - 2
+        let base = PlatformFont.systemFont(ofSize: size, weight: .medium)
+        #if os(macOS)
+        let descriptor = base.fontDescriptor.withSymbolicTraits(.italic)
+        return NSFont(descriptor: descriptor, size: size) ?? base
+        #else
+        guard let descriptor = base.fontDescriptor.withSymbolicTraits(.traitItalic) else { return base }
+        return UIFont(descriptor: descriptor, size: size)
+        #endif
+    }()
+    static let rowNumber = PlatformFont.monospacedDigitSystemFont(ofSize: textSize - 2, weight: .regular)
+    #endif
     nonisolated(unsafe) static let ellipsis: CTLine = {
         let attributed = NSAttributedString(
             string: "…",

@@ -1,9 +1,14 @@
 import Foundation
-import QuickLookUI
 import SQLiteCore
 import UniformTypeIdentifiers
 
-/// Previews SQLite databases in Finder and Quick Look as an HTML page: a summary of the file, its
+#if os(macOS)
+import QuickLookUI
+#else
+import QuickLook
+#endif
+
+/// Previews SQLite databases in Finder, Files and Quick Look as an HTML page: a summary of the file, its
 /// tables with their row counts and the first rows of a few. A file that isn't a database throws,
 /// and Quick Look falls back to its generic preview. See `docs/decisions/0014-quick-look.md`.
 final class PreviewProvider: QLPreviewProvider, QLPreviewingController {

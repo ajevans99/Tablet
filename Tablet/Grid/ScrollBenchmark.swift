@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 import QuartzCore
 import SQLiteCore
@@ -170,3 +171,4 @@ final class ScrollBenchmark: NSObject {
         }
     }
 }
+#endif

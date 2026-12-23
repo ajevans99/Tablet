@@ -1,4 +1,5 @@
-// Settings for TabletQuickLook, the Quick Look preview extension embedded in Tablet.app.
+// Settings for TabletQuickLook, the Quick Look preview extension embedded in Tablet.app: Finder
+// on the Mac, Files and Quick Look on iPhone, iPad and Apple Vision Pro.
 
 PRODUCT_NAME = TabletQuickLook
 // Archived inside Tablet.app, not as a product of its own.
@@ -10,11 +11,12 @@ INFOPLIST_KEY_CFBundleDisplayName = Tablet
 INFOPLIST_KEY_NSHumanReadableCopyright = Copyright © 2026 Tablet contributors. Released under the MIT License.
 
 // Quick Look grants read access to the file it previews; nothing else is reachable.
-ENABLE_APP_SANDBOX = YES
-ENABLE_USER_SELECTED_FILES = readonly
-ENABLE_HARDENED_RUNTIME = YES
+ENABLE_APP_SANDBOX[sdk=macosx*] = YES
+ENABLE_USER_SELECTED_FILES[sdk=macosx*] = readonly
+ENABLE_HARDENED_RUNTIME[sdk=macosx*] = YES
 APPLICATION_EXTENSION_API_ONLY = YES
-LD_RUNPATH_SEARCH_PATHS = $(inherited) @executable_path/../Frameworks @executable_path/../../../../Frameworks
+LD_RUNPATH_SEARCH_PATHS = $(inherited) @executable_path/Frameworks @executable_path/../../Frameworks
+LD_RUNPATH_SEARCH_PATHS[sdk=macosx*] = $(inherited) @executable_path/../Frameworks @executable_path/../../../../Frameworks
 
 SWIFT_APPROACHABLE_CONCURRENCY = YES
 SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES

@@ -1,5 +1,11 @@
 import SwiftUI
 
+#if os(macOS)
+import AppKit
+#else
+import UIKit
+#endif
+
 /// Colors SQL for display: keywords, type names, strings, numbers, comments and quoted names.
 ///
 /// A small tokenizer, not a parser: it only has to make `CREATE` statements from `sqlite_schema`
@@ -112,4 +118,42 @@ enum SQLHighlighter {
         "NVARCHAR", "CLOB", "REAL", "DOUBLE", "FLOAT", "NUMERIC", "DECIMAL", "BOOLEAN", "BOOL", "DATE",
         "DATETIME", "TIMESTAMP", "BLOB", "ANY", "JSON", "UUID",
     ]
+}
+
+extension SQLHighlighter {
+    /// Colors an editor's `storage` by token, in `font`.
+    static func color(_ storage: NSTextStorage, font: PlatformFont) {
+        let text = storage.string
+        let length = (text as NSString).length
+        storage.setAttributes([.font: font, .foregroundColor: textColor], range: NSRange(location: 0, length: length))
+        // A huge paste stays plain rather than slowing every keystroke.
+        guard length < 200_000 else { return }
+        var location = 0
+        for token in tokens(in: text) {
+            let count = token.text.utf16.count
+            if let color = color(for: token.kind) {
+                storage.addAttribute(.foregroundColor, value: color, range: NSRange(location: location, length: count))
+            }
+            location += count
+        }
+    }
+
+    #if os(macOS)
+    static let textColor = NSColor.textColor
+    private static let commentColor = NSColor.secondaryLabelColor
+    #else
+    static let textColor = UIColor.label
+    private static let commentColor = UIColor.secondaryLabel
+    #endif
+
+    private static func color(for kind: Kind) -> PlatformColor? {
+        switch kind {
+        case .keyword: .systemPink
+        case .type: .systemTeal
+        case .string: .systemRed
+        case .number: .systemBlue
+        case .comment: commentColor
+        case .identifier, .quotedIdentifier, .punctuation, .whitespace: nil
+        }
+    }
 }

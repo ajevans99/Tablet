@@ -188,25 +188,7 @@ private struct DiagramCanvas: View {
                 edges(scale: scale)
                 ForEach(shown) { table in
                     if let card = model.cards[table.name], let frame = layout.frames[table.name] {
-                        CardView(
-                            card: card, scale: scale, isSelected: table.name == session.selectedTableName,
-                            coreData: session.coreData?.table(named: table.name)
-                        )
-                        .onHover { hovered = $0 ? table.name : (hovered == table.name ? nil : hovered) }
-                        .onTapGesture(count: 2) { show(table.name) }
-                        .simultaneousGesture(TapGesture().onEnded { select(table.name) })
-                        .accessibilityAction { select(table.name) }
-                        .contextMenu {
-                            Button("Show Rows") { show(table.name) }
-                            Button("Show Structure") {
-                                select(table.name)
-                                session.detailMode = .structure
-                            }
-                        }
-                        .accessibilityAction(named: "Show Rows") { show(table.name) }
-                        .accessibilityValue(model.relations[table.name] ?? "")
-                        .padding(.leading, Metrics.margin + frame.minX * scale)
-                        .padding(.top, Metrics.margin + frame.minY * scale)
+                        cardView(card, named: table.name, frame: frame, scale: scale)
                     }
                 }
             }
@@ -223,7 +205,7 @@ private struct DiagramCanvas: View {
                     pinch = 1
                 }
         )
-        .background(Color(nsColor: .underPageBackgroundColor))
+        .background(Self.canvasColor)
         .overlay(alignment: .bottomTrailing) {
             controls
                 .padding(12)
@@ -253,6 +235,31 @@ private struct DiagramCanvas: View {
                     y: max(middle.y * ratio + Metrics.margin - area.height / 2, 0)))
         }
         .accessibilityLabel(model.tables.count == 1 ? "Diagram of 1 table" : "Diagram of \(model.tables.count) tables")
+    }
+
+    #if os(macOS)
+    private static let canvasColor = Color(nsColor: .underPageBackgroundColor)
+    #else
+    private static let canvasColor = Color(uiColor: .secondarySystemBackground)
+    #endif
+
+    private func cardView(_ card: Card, named name: String, frame: CGRect, scale: CGFloat) -> some View {
+        CardView(card: card, scale: scale, isSelected: name == session.selectedTableName, coreData: session.coreData?.table(named: name))
+            .onHover { hovered = $0 ? name : (hovered == name ? nil : hovered) }
+            .onTapGesture(count: 2) { show(name) }
+            .simultaneousGesture(TapGesture().onEnded { select(name) })
+            .accessibilityAction { select(name) }
+            .contextMenu {
+                Button("Show Rows") { show(name) }
+                Button("Show Structure") {
+                    select(name)
+                    session.detailMode = .structure
+                }
+            }
+            .accessibilityAction(named: "Show Rows") { show(name) }
+            .accessibilityValue(model.relations[name] ?? "")
+            .padding(.leading, Metrics.margin + frame.minX * scale)
+            .padding(.top, Metrics.margin + frame.minY * scale)
     }
 
     private func select(_ name: String) {
@@ -402,7 +409,7 @@ private struct DiagramCanvas: View {
         .controlSize(.small)
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
-        .glassEffect(.regular, in: .capsule)
+        .panelGlass(in: .capsule)
     }
 
     private func setZoom(_ value: CGFloat) {

@@ -25,11 +25,7 @@ nonisolated final class DatabaseDocument: ReadableDocument {
     }
 
     func reader(configuration: sending ReadConfiguration) -> sending DatabaseFileReader {
-        DatabaseFileReader(
-            mode: LaunchOptions.openMode,
-            requestsSidecarAccess: LaunchOptions.requestsSidecarAccess,
-            fallsBackToImmutable: LaunchOptions.fallsBackToImmutable
-        )
+        .forWindow
     }
 
     @MainActor
@@ -39,11 +35,22 @@ nonisolated final class DatabaseDocument: ReadableDocument {
             // `previous` is non-nil when SwiftUI re-reads the file after another process changed
             // or replaced it. The window keeps its queries, table, sort, filter and scroll
             // position, and reads through the new connection.
+            if previous == nil, let session, session.database.url == opened.database.url {
+                // On iPhone and iPad, SwiftUI reads a document a second time as its window
+                // finishes opening. Keep the session that's already showing, unless the new read
+                // got the write-ahead log the first one couldn't.
+                if session.opened.fallbackReason != nil, opened.fallbackReason == nil {
+                    session.reopen(opened)
+                }
+                return
+            }
             if previous != nil, let session {
                 session.reopen(opened)
             } else {
                 session?.close()
-                session = DatabaseSession(opened: opened, documentCreatedAt: createdAt)
+                let session = DatabaseSession(opened: opened, documentCreatedAt: createdAt)
+                self.session = session
+                session.recordInLibrary()
             }
             openFailure = nil
             Telemetry.report(
@@ -121,10 +128,32 @@ nonisolated struct DatabaseFileReader: DocumentReader {
     var mode: OpenMode
     var requestsSidecarAccess: Bool
     var fallsBackToImmutable: Bool
+    /// Whether to fetch the first page of the table a window shows first. Actions in Shortcuts
+    /// don't show one.
+    var preparesFirstTable = true
+
+    /// Opens a database to show in a window.
+    static var forWindow: DatabaseFileReader {
+        DatabaseFileReader(
+            mode: LaunchOptions.openMode,
+            requestsSidecarAccess: LaunchOptions.requestsSidecarAccess,
+            fallsBackToImmutable: LaunchOptions.fallsBackToImmutable
+        )
+    }
 
     @concurrent
     func read(from source: URL, progress: consuming Subprogress) async throws -> sending DatabaseOpenResult {
-        let reporter = progress.start(totalCount: 5)
+        await result(from: source, reporter: progress.start(totalCount: 5))
+    }
+
+    /// Opens the database again outside SwiftUI's document reading, for example after someone
+    /// grants access to its folder.
+    @concurrent
+    func read(from source: URL) async -> sending DatabaseOpenResult {
+        await result(from: source, reporter: nil)
+    }
+
+    private func result(from source: URL, reporter: ProgressManager?) async -> DatabaseOpenResult {
         do {
             return .opened(try await open(source, reporter: reporter))
         } catch {
@@ -133,7 +162,7 @@ nonisolated struct DatabaseFileReader: DocumentReader {
         }
     }
 
-    private func open(_ source: URL, reporter: ProgressManager) async throws -> OpenedDatabase {
+    private func open(_ source: URL, reporter: ProgressManager?) async throws -> OpenedDatabase {
         let clock = ContinuousClock()
         var last = clock.now
         var steps: [OpenedDatabase.Step] = []
@@ -143,6 +172,12 @@ nonisolated struct DatabaseFileReader: DocumentReader {
             last = now
         }
 
+        #if !os(macOS)
+        // Access to a granted folder covers the -wal and -shm files beside the database.
+        let folderGranted = FolderAccess.shared.covers(source)
+        #else
+        let folderGranted = false
+        #endif
         let header = try DatabaseFileHeader(contentsOf: source)
         mark("header")
         let before = SidecarStatus.inspectAll(databaseURL: source)
@@ -157,12 +192,15 @@ nonisolated struct DatabaseFileReader: DocumentReader {
             access = related
             mark("sidecarAccess")
         }
-        reporter.complete(count: 1)
+        reporter?.complete(count: 1)
 
         var openedMode = mode
         var fallbackReason: String?
         let database: SQLiteDatabase
         do {
+            if LaunchOptions.deniesSidecars, header.isWAL, !folderGranted {
+                throw SQLiteCoreError.accessDenied(message: "Simulated sandbox denial (-TabletDenySidecars)")
+            }
             database = try SQLiteDatabase(url: source, mode: mode)
         } catch let error where mode == .readOnly && header.isWAL && fallsBackToImmutable {
             // Typically the sandbox denied a -wal/-shm sidecar. Immutable mode needs no
@@ -172,24 +210,24 @@ nonisolated struct DatabaseFileReader: DocumentReader {
             database = try SQLiteDatabase(url: source, mode: .immutable)
         }
         mark("connect")
-        reporter.complete(count: 1)
+        reporter?.complete(count: 1)
 
         let schema = try await database.schema()
         let coreData = try? await database.coreDataStore()
         mark("schema")
-        reporter.complete(count: 1)
+        reporter?.complete(count: 1)
         let info = try await database.info()
         mark("info")
-        reporter.complete(count: 1)
+        reporter?.complete(count: 1)
 
         let initialName = LaunchOptions.initialTable
         let initialSummary = schema.all.first { $0.name == initialName } ?? schema.firstShown(coreData: coreData)
         var initialTable: PreparedTable?
-        if let initialSummary {
+        if preparesFirstTable, let initialSummary {
             initialTable = try? await PreparedTable.prepare(initialSummary, database: database)
         }
         mark("firstPage")
-        reporter.complete(count: 1)
+        reporter?.complete(count: 1)
 
         let after = SidecarStatus.inspectAll(databaseURL: source)
         Telemetry.report(
@@ -205,6 +243,7 @@ nonisolated struct DatabaseFileReader: DocumentReader {
                 "fileSize": info.fileSize ?? -1,
                 "tables": schema.tables.count,
                 "sidecarAccessRequested": requestsSidecarAccess && needsSidecars,
+                "folderGranted": folderGranted,
                 "grants": grants.map { "\($0.kind.rawValue):\($0.succeeded ? "ok" : "failed \($0.error ?? "")")" }.joined(separator: " "),
                 "sidecarsBefore": before.map(Self.describe).joined(separator: " "),
                 "sidecarsAfter": after.map(Self.describe).joined(separator: " "),

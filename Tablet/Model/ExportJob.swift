@@ -1,7 +1,10 @@
-import AppKit
 import Observation
 import SQLiteCore
 import UniformTypeIdentifiers
+
+#if os(macOS)
+import AppKit
+#endif
 
 /// One export of a table's rows to a file, shown in the status bar while it runs.
 @Observable
@@ -29,9 +32,21 @@ final class ExportJob {
         task?.cancel()
     }
 
+    #if os(macOS)
     func showInFinder() {
         NSWorkspace.shared.activateFileViewerSelecting([url])
     }
+    #else
+    /// Where the file went after Save to Files, which moves it out of the temporary folder.
+    var savedURL: URL?
+
+    /// A folder of its own in the temporary directory, so the file keeps the table's name.
+    static func temporaryURL(for name: String, format: RowFormat) throws -> URL {
+        let folder = URL.temporaryDirectory.appending(path: "Exports/\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder.appending(path: "\(name).\(format.fileExtension)", directoryHint: .notDirectory)
+    }
+    #endif
 
     /// Writes `query` on a connection of its own, so browsing carries on meanwhile.
     fileprivate func start(_ query: BrowseQuery, database: SQLiteDatabase, onEnd: @escaping (ExportJob, (any Error)?) -> Void) {
@@ -69,11 +84,13 @@ extension DatabaseSession {
     var isExporting: Bool { export?.state == .running }
 
     /// Asks where to save, then exports every row the grid's query selects (its filter, sort
-    /// and limit) in full.
+    /// and limit) in full. On iPhone, iPad and Apple Vision Pro, exports to a temporary file
+    /// first; the status bar then offers to share it or save it to Files.
     func exportRows(as format: RowFormat) {
-        guard let grid, !isExporting else { return NSSound.beep() }
+        guard let grid, !isExporting else { return Platform.beep() }
         let query = grid.query
         let expected = grid.rowCount.isExact ? grid.rowCount.value : nil
+        #if os(macOS)
         let panel = NSSavePanel()
         panel.allowedContentTypes = [format == .json ? .json : format == .tsv ? .tabSeparatedText : .commaSeparatedText]
         panel.nameFieldStringValue = "\(query.table.name).\(format.fileExtension)"
@@ -91,6 +108,14 @@ extension DatabaseSession {
         } else {
             panel.begin(completionHandler: completion)
         }
+        #else
+        do {
+            let url = try ExportJob.temporaryURL(for: query.table.name, format: format)
+            startExport(query, as: format, to: url, expectedRows: expected)
+        } catch {
+            presentAlert(String(localized: "Couldn’t Export “\(query.table.name)”"), message: error.localizedDescription)
+        }
+        #endif
     }
 
     private func startExport(_ query: BrowseQuery, as format: RowFormat, to url: URL, expectedRows: Int?) {
@@ -100,9 +125,15 @@ extension DatabaseSession {
             guard let self else { return }
             switch error {
             case nil:
-                // Leave "Exported" showing for a while, unless another export replaced it.
+                // Leave "Exported" showing for a while, unless another export replaced it. Without
+                // Finder, the status bar is where the file is shared from, so it stays longer.
+                #if os(macOS)
+                let shownFor = Duration.seconds(12)
+                #else
+                let shownFor = Duration.seconds(120)
+                #endif
                 tasks[.exportStatus] = Task { [weak self] in
-                    try? await Task.sleep(for: .seconds(12))
+                    try? await Task.sleep(for: shownFor)
                     guard !Task.isCancelled else { return }
                     if self?.export === job { self?.export = nil }
                 }
@@ -110,10 +141,7 @@ extension DatabaseSession {
                 if export === job { export = nil }
             case let error?:
                 if export === job { export = nil }
-                let alert = NSAlert(error: error)
-                alert.messageText = String(localized: "Couldn’t Export “\(url.lastPathComponent)”")
-                alert.informativeText = error.localizedDescription
-                if let window = NSApp.keyWindow { alert.beginSheetModal(for: window) } else { alert.runModal() }
+                presentAlert(String(localized: "Couldn’t Export “\(url.lastPathComponent)”"), message: error.localizedDescription)
             }
         }
     }

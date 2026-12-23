@@ -1,7 +1,11 @@
-import AppKit
 import SQLiteCore
 import SwiftUI
 
+#if os(macOS)
+import AppKit
+#endif
+
+#if os(macOS)
 /// File > Compare With…: picks the file to compare the frontmost database with and opens a
 /// window listing what changed from one to the other.
 @MainActor enum ComparisonWindow {
@@ -46,26 +50,48 @@ struct ComparisonView: View {
         }
     }
 }
+#else
+/// Compare With…: the comparison in a sheet over the database it starts from.
+struct ComparisonSheet: View {
+    var model: ComparisonModel
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ComparisonContent(model: model, done: { dismiss() })
+            .onAppear { model.start() }
+            .onDisappear { model.close() }
+    }
+}
+#endif
 
 private struct ComparisonContent: View {
     @Bindable var model: ComparisonModel
+    /// Closes the sheet the comparison is in. On the Mac it's in a window instead.
+    var done: (() -> Void)?
     @AppStorage("CompareShowsOnlyDifferences") private var showsOnlyDifferences = false
 
     var body: some View {
         NavigationSplitView {
             sidebar
                 .navigationSplitViewColumnWidth(min: 200, ideal: 250, max: 400)
+                #if !os(macOS)
+            // In a sheet, and on iPhone where the columns collapse, only a column's own bar
+            // shows. Without the role, it takes on the document's leading title and Back button.
+            .navigationTitle("Comparison")
+            .windowSubtitle("\(model.beforeName) → \(model.afterName)")
+            .toolbarTitleDisplayMode(.inline)
+            .toolbarRole(.navigationStack)
+            .navigationBarBackButtonHidden()
+            .toolbar { toolbarContent }
+                #endif
         } detail: {
             detail
         }
+        #if os(macOS)
         .navigationTitle("\(model.beforeName) → \(model.afterName)")
-        .navigationSubtitle("Comparison")
-        .toolbar {
-            ToolbarItem {
-                Toggle("Only Differences", systemImage: "line.3.horizontal.decrease", isOn: $showsOnlyDifferences)
-                    .help("Show only tables that differ")
-            }
-        }
+        .windowSubtitle(String(localized: "Comparison"))
+        .toolbar { toolbarContent }
+        #endif
         .safeAreaInset(edge: .top, spacing: 0) {
             if let notice = staleNotice {
                 Label(notice, systemImage: "exclamationmark.triangle.fill")
@@ -76,6 +102,18 @@ private struct ComparisonContent: View {
                     .padding(.vertical, 6)
                     .background(.yellow.opacity(0.15))
             }
+        }
+    }
+
+    @ToolbarContentBuilder private var toolbarContent: some ToolbarContent {
+        if let done {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Done", systemImage: "xmark", action: done)
+            }
+        }
+        ToolbarItem {
+            Toggle("Only Differences", systemImage: "line.3.horizontal.decrease", isOn: $showsOnlyDifferences)
+                .help("Show only tables that differ")
         }
     }
 

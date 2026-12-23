@@ -9,9 +9,57 @@ enum InspectorPane: String {
 /// database details.
 struct InspectorView: View {
     var session: DatabaseSession
+    /// On iPhone the inspector is a sheet over the rows, with a bar of its own.
+    var isSheet = false
     @AppStorage("InspectorPane") private var pane = InspectorPane.selection
 
     var body: some View {
+        #if os(macOS)
+        panes
+        #else
+        if isSheet {
+            NavigationStack {
+                panes
+                    .navigationTitle(title)
+                    .windowSubtitle(subtitle)
+                    .toolbarTitleDisplayMode(.inline)
+                    // Without these, the bar takes on the document's title and Back button.
+                    .toolbarRole(.navigationStack)
+                    .navigationBarBackButtonHidden()
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Close", systemImage: "xmark") { session.showsInspector = false }
+                        }
+                    }
+            }
+            .presentationBackground(Color(.systemGroupedBackground))
+        } else {
+            panes
+        }
+        #endif
+    }
+
+    #if !os(macOS)
+    private var focus: (grid: GridModel, focus: GridModel.Focus)? {
+        guard let grid = session.grid, let focus = grid.focus, grid.columns.indices.contains(focus.column) else { return nil }
+        return (grid, focus)
+    }
+
+    private var title: String {
+        switch pane {
+        case .selection: focus.map { $0.grid.title(of: $0.focus) } ?? String(localized: "Selection")
+        case .column: String(localized: "Column Statistics")
+        case .database: session.database.url.lastPathComponent
+        }
+    }
+
+    private var subtitle: String {
+        guard pane == .selection, let focus else { return "" }
+        return focus.grid.keyDescription(of: focus.focus) ?? ""
+    }
+    #endif
+
+    private var panes: some View {
         VStack(spacing: 0) {
             Picker("Inspector", selection: $pane) {
                 Text("Selection").tag(InspectorPane.selection)
@@ -20,11 +68,11 @@ struct InspectorView: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .padding(.horizontal, 12)
+            .padding(.horizontal, isSheet ? 20 : 12)
             .padding(.vertical, 8)
             switch pane {
             case .selection:
-                SelectionInspector(session: session)
+                SelectionInspector(session: session, isSheet: isSheet)
             case .column:
                 ColumnInspector(session: session)
             case .database:
@@ -40,10 +88,11 @@ struct InspectorView: View {
 
 private struct SelectionInspector: View {
     var session: DatabaseSession
+    var isSheet: Bool
 
     var body: some View {
         if let grid = session.grid, let focus = grid.focus, grid.columns.indices.contains(focus.column) {
-            RowInspector(session: session, grid: grid, focus: focus)
+            RowInspector(session: session, grid: grid, focus: focus, isSheet: isSheet)
         } else {
             ContentUnavailableView {
                 Label("No Selection", systemImage: "tablecells")

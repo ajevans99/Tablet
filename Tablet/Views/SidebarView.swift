@@ -34,9 +34,11 @@ struct SidebarView: View {
                 ContentUnavailableView.search(text: filter)
             }
         }
+        #if os(macOS)
         .onDeleteCommand {
             if let query = session.activeQuery { deleting = query }
         }
+        #endif
         .confirmationDialog(
             "Delete “\(deleting?.name ?? "")”?",
             isPresented: Binding {

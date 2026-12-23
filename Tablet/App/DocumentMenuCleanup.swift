@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 
 /// `DocumentGroup` gives Tablet the File menu of a document editor: New, Save, Save As,
@@ -89,3 +90,4 @@ enum DocumentMenuCleanup {
         if let lastVisible, lastVisible.isSeparatorItem { lastVisible.isHidden = true }
     }
 }
+#endif

@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 import SQLiteCore
 import TabletMCP
@@ -22,6 +23,10 @@ final class MCPRegistry {
 
     func unregister(_ session: DatabaseSession) {
         entries[ObjectIdentifier(session)] = nil
+    }
+
+    func window(showing session: DatabaseSession) -> NSWindow? {
+        entries[ObjectIdentifier(session)]?.window
     }
 
     /// Open sessions, the frontmost window's first. Windows that aren't on screen, such as
@@ -116,3 +121,4 @@ nonisolated struct AppMCPHost: TabletMCPHost {
         try await MCPRegistry.shared.show(request, in: database)
     }
 }
+#endif

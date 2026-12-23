@@ -26,6 +26,8 @@ struct GridActions {
     var followForeignKey: ((Int, Int, Int?) -> Void)?
     var showInspector: (() -> Void)?
     var copy: ((CopyFormat) -> Void)?
+    /// Move to the filter field, for ⌘F on iPad, where Find in the Edit menu owns the shortcut.
+    var findRows: (() -> Void)?
 }
 
 /// Paged, cached rows of one table for the grid.

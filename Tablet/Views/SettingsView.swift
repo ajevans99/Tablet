@@ -1,6 +1,9 @@
-import AppKit
 import SwiftUI
+
+#if os(macOS)
+import AppKit
 import TabletMCP
+#endif
 
 /// Keys for preferences other than the grid's appearance, which `GridAppearance` names.
 enum Preferences {
@@ -14,6 +17,7 @@ enum Preferences {
         UserDefaults.standard.object(forKey: refreshesOnChangeKey) == nil || UserDefaults.standard.bool(forKey: refreshesOnChangeKey)
     }
 
+    #if os(macOS)
     /// Whether the MCP server runs; off unless turned on.
     static let mcpServerEnabledKey = "MCPServerEnabled"
     static let mcpServerPortKey = "MCPServerPort"
@@ -36,8 +40,10 @@ enum Preferences {
         UserDefaults.standard.set(token, forKey: mcpServerTokenKey)
         return token
     }
+    #endif
 }
 
+#if os(macOS)
 /// Tablet > Settings (⌘,). Row density and alternating rows are also in the View menu.
 struct SettingsView: View {
     @AppStorage(GridAppearance.densityKey) private var density = GridDensity.regular
@@ -171,3 +177,4 @@ private struct MCPServerSection: View {
         NSPasteboard.general.setString(text, forType: .string)
     }
 }
+#endif

@@ -1,4 +1,8 @@
+import Foundation
+
+#if os(macOS)
 import AppKit
+#endif
 
 /// How tall the grid's rows are. The text keeps its size; only the space around it changes.
 enum GridDensity: String, CaseIterable, Identifiable {
@@ -9,11 +13,25 @@ enum GridDensity: String, CaseIterable, Identifiable {
     var id: Self { self }
 
     var rowHeight: CGFloat {
+        #if os(macOS)
         switch self {
         case .compact: 18
         case .regular: 22
         case .comfortable: 28
         }
+        #elseif os(visionOS)
+        switch self {
+        case .compact: 36
+        case .regular: 44
+        case .comfortable: 52
+        }
+        #else
+        switch self {
+        case .compact: 28
+        case .regular: 34
+        case .comfortable: 44
+        }
+        #endif
     }
 
     var title: LocalizedStringResource {
@@ -34,7 +52,9 @@ struct GridAppearance: Equatable {
     /// Zebra stripes instead of a hairline under each row.
     var alternatesRows = false
 
+    #if os(macOS)
     var gridStyle: NSTableView.GridLineStyle {
         alternatesRows ? [.solidVerticalGridLineMask] : [.solidVerticalGridLineMask, .solidHorizontalGridLineMask]
     }
+    #endif
 }

@@ -1,6 +1,11 @@
-import AppKit
 import SQLiteCore
 import SwiftUI
+
+#if os(macOS)
+import AppKit
+#else
+import UIKit
+#endif
 
 /// Shows one inspected value in the ways that suit it, with a picker when there are several.
 struct ValueViewer: View {
@@ -29,9 +34,21 @@ struct ValueViewer: View {
                 .controlSize(.small)
             }
             content
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .frame(maxWidth: .infinity, maxHeight: fitsContent ? nil : .infinity, alignment: .topLeading)
             footer
         }
+    }
+
+    /// Whether the value takes only the height it needs, leaving the rest to the row's values.
+    private var fitsContent: Bool {
+        #if os(macOS)
+        false
+        #else
+        switch mode {
+        case .null?, .number?, .text?: true
+        default: false
+        }
+        #endif
     }
 
     @ViewBuilder private var content: some View {
@@ -59,7 +76,7 @@ struct ValueViewer: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         case .text?:
             ReadOnlyTextView(text: value.text ?? "", monospaced: false)
-                .framedValue()
+                .framedValue(minHeight: fitsContent ? 36 : 80)
         case .json?:
             if let json = value.json { TreeView(root: json.root, isTruncated: json.isTruncated) }
         case .propertyList?:
@@ -199,8 +216,7 @@ private struct TreeRow: View {
     }
 
     private func copy(_ string: String) {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(string, forType: .string)
+        Platform.copy(string)
     }
 }
 
@@ -220,14 +236,15 @@ private struct CheckerboardBackground: View {
 
 extension View {
     /// The inset well a long value scrolls in.
-    func framedValue() -> some View {
+    func framedValue(minHeight: CGFloat = 80) -> some View {
         self
             .background(.background.secondary, in: .rect(cornerRadius: 6))
             .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.separator))
-            .frame(minHeight: 80)
+            .frame(minHeight: minHeight)
     }
 }
 
+#if os(macOS)
 /// A selectable, find-enabled, non-editable text view for long values and hex dumps.
 struct ReadOnlyTextView: NSViewRepresentable {
     var text: String
@@ -276,3 +293,58 @@ struct ReadOnlyTextView: NSViewRepresentable {
         var text: String?
     }
 }
+#else
+/// A selectable, find-enabled, non-editable text view for long values and hex dumps.
+struct ReadOnlyTextView: UIViewRepresentable {
+    var text: String
+    var monospaced: Bool
+
+    func makeUIView(context: Context) -> UITextView {
+        let textView = UITextView(usingTextLayoutManager: true)
+        textView.isEditable = false
+        textView.isSelectable = true
+        textView.isFindInteractionEnabled = true
+        textView.backgroundColor = .clear
+        textView.textContainerInset = UIEdgeInsets(top: 6, left: 4, bottom: 6, right: 4)
+        textView.textColor = .label
+        textView.adjustsFontForContentSizeCategory = true
+        textView.accessibilityLabel = String(localized: "Value")
+        if monospaced {
+            // Hex dumps keep their lines and scroll sideways instead of wrapping.
+            textView.textContainer.widthTracksTextView = false
+            textView.textContainer.size = CGSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
+            textView.textContainer.lineBreakMode = .byClipping
+            textView.alwaysBounceHorizontal = false
+        }
+        return textView
+    }
+
+    func updateUIView(_ textView: UITextView, context: Context) {
+        let font =
+            monospaced
+            ? UIFontMetrics(forTextStyle: .footnote).scaledFont(for: .monospacedSystemFont(ofSize: 13, weight: .regular))
+            : UIFont.preferredFont(forTextStyle: .body)
+        if context.coordinator.text != text {
+            context.coordinator.text = text
+            textView.text = text
+            textView.font = font
+            textView.textColor = .label
+            textView.setContentOffset(.zero, animated: false)
+        }
+    }
+
+    /// Wrapped text is as tall as it needs to be, up to the space offered. Text that's sure to
+    /// fill that space isn't measured, which would lay out all of it.
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView textView: UITextView, context: Context) -> CGSize? {
+        guard !monospaced, text.utf16.count < 4_000, let width = proposal.width, width > 0, width < .infinity else { return nil }
+        let height = textView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
+        return CGSize(width: width, height: min(height, proposal.height ?? height))
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    final class Coordinator {
+        var text: String?
+    }
+}
+#endif

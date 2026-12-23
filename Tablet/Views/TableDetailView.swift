@@ -1,5 +1,6 @@
 import SQLiteCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct TableDetailView: View {
     var session: DatabaseSession
@@ -9,7 +10,7 @@ struct TableDetailView: View {
         // under the toolbar glass, which would also slide them under an inset banner.
         VStack(spacing: 0) {
             if let reason = session.opened.fallbackReason {
-                SnapshotBanner(reason: reason, mayBeStale: session.opened.hadWALContent)
+                SnapshotBanner(session: session, reason: reason, mayBeStale: session.opened.hadWALContent)
             }
             content
         }
@@ -71,7 +72,8 @@ extension DatabaseSession {
                 followForeignKey(grid: grid, row: row, column: column, key: key)
             },
             showInspector: { [weak self] in self?.showsInspector = true },
-            copy: { [weak self] format in self?.copy(format) }
+            copy: { [weak self] format in self?.copy(format) },
+            findRows: { [weak self] in self?.focusFilter() }
         )
     }
 }
@@ -122,7 +124,7 @@ private struct NoticeView: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 9)
         .frame(maxWidth: 460)
-        .glassEffect(.regular, in: .rect(cornerRadius: 14))
+        .panelGlass(in: .rect(cornerRadius: 14))
         .accessibilityElement(children: .combine)
     }
 }
@@ -144,7 +146,7 @@ private struct MissingReferenceView: View {
         }
         .frame(maxWidth: 420)
         .fixedSize(horizontal: false, vertical: true)
-        .glassEffect(.regular, in: .rect(cornerRadius: 18))
+        .panelGlass(in: .rect(cornerRadius: 18))
         .padding(24)
     }
 }
@@ -152,8 +154,12 @@ private struct MissingReferenceView: View {
 /// Shown when a WAL database had to be opened `immutable`, which ignores the write-ahead log
 /// and changes made by other apps while it is open.
 private struct SnapshotBanner: View {
+    var session: DatabaseSession
     var reason: String
     var mayBeStale: Bool
+    #if !os(macOS)
+    @State private var isChoosingFolder = false
+    #endif
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -162,13 +168,17 @@ private struct SnapshotBanner: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(mayBeStale ? "Showing a snapshot that may be out of date" : "Showing a read-only snapshot")
                     .font(.callout.weight(.semibold))
-                Text(
-                    mayBeStale
-                        ? "Tablet couldn’t open this database’s write-ahead log, so recent changes may be missing."
-                        : "Changes other apps make won’t appear until you reopen the database."
-                )
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                Text(detail)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                #if !os(macOS)
+                if offersFolderAccess {
+                    Button("Allow Folder Access…") { isChoosingFolder = true }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .padding(.top, 4)
+                }
+                #endif
             }
             Spacer()
         }
@@ -177,7 +187,50 @@ private struct SnapshotBanner: View {
         .background(.bar)
         .overlay(alignment: .bottom) { Divider() }
         .help(reason)
+        #if !os(macOS)
+        .fileImporter(isPresented: $isChoosingFolder, allowedContentTypes: [.folder]) { result in
+            guard case .success(let folder) = result else { return }
+            grant(folder)
+        }
+        .fileDialogDefaultDirectory(session.database.url.deletingLastPathComponent())
+        .fileDialogMessage("Choose the folder that contains “\(session.database.url.lastPathComponent)”.")
+        .fileDialogConfirmationLabel("Allow")
+        #endif
     }
+
+    private var detail: String {
+        #if os(macOS)
+        mayBeStale
+            ? String(localized: "Tablet couldn’t open this database’s write-ahead log, so recent changes may be missing.")
+            : String(localized: "Changes other apps make won’t appear until you reopen the database.")
+        #else
+        offersFolderAccess
+            ? String(localized: "To see recent changes, allow Tablet to read the folder that contains this database.")
+            : String(localized: "Tablet couldn’t open this database’s write-ahead log, so recent changes may be missing.")
+        #endif
+    }
+
+    #if !os(macOS)
+    private var offersFolderAccess: Bool { !FolderAccess.shared.covers(session.database.url) }
+
+    private func grant(_ folder: URL) {
+        let database = session.database.url
+        guard FolderAccess.folder(folder, contains: database) else {
+            session.presentAlert(
+                String(localized: "Choose the Database’s Folder"),
+                message: String(localized: "“\(folder.lastPathComponent)” doesn’t contain “\(database.lastPathComponent)”.")
+            )
+            return
+        }
+        do {
+            try FolderAccess.shared.grant(folder)
+        } catch {
+            session.presentAlert(String(localized: "Couldn’t Allow Access to the Folder"), message: error.localizedDescription)
+            return
+        }
+        Task { await session.reopenFromFile() }
+    }
+    #endif
 }
 
 /// "Updated" for a few seconds after the database changed under the window and its rows were
@@ -362,9 +415,30 @@ private struct ExportStatus: View {
                     systemImage: "checkmark.circle"
                 )
                 .help(job.url.path(percentEncoded: false))
+                #if os(macOS)
                 Button("Show in Finder") { job.showInFinder() }
                     .buttonStyle(.link)
+                #else
+                if let saved = job.savedURL {
+                    Text("Saved to “\(saved.deletingLastPathComponent().lastPathComponent)”")
+                } else {
+                    ShareLink(item: job.url) {
+                        Label("Share", systemImage: "square.and.arrow.up")
+                    }
+                    Button("Save to Files", systemImage: "folder") { isSaving = true }
+                        .fileMover(isPresented: $isSaving, file: job.url) { result in
+                            if case .success(let url) = result { job.savedURL = url }
+                        }
+                }
+                #endif
             }
         }
+        #if !os(macOS)
+        .labelStyle(.titleAndIcon)
+        #endif
     }
+
+    #if !os(macOS)
+    @State private var isSaving = false
+    #endif
 }

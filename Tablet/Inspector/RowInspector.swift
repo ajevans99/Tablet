@@ -7,6 +7,8 @@ struct RowInspector: View {
     var session: DatabaseSession
     var grid: GridModel
     var focus: GridModel.Focus
+    /// In a sheet, the bar names the row.
+    var isSheet = false
 
     @State private var row: Loadable<[Cell]> = .loading
     @State private var value: Loadable<InspectedValue> = .loading
@@ -39,13 +41,15 @@ struct RowInspector: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            RowHeader(grid: grid, focus: focus)
-                .padding(.horizontal, 12)
-                .padding(.bottom, 8)
-            Divider()
+            if !isSheet {
+                RowHeader(grid: grid, focus: focus)
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 8)
+                Divider()
+            }
             valueSection
-            Divider()
-            RowFields(session: session, grid: grid, focus: focus, cells: row.value)
+            if !isSheet { Divider() }
+            RowFields(session: session, grid: grid, focus: focus, isSheet: isSheet, cells: row.value)
                 .frame(maxHeight: .infinity)
         }
         .task(id: rowRequest) { await loadRow() }
@@ -103,7 +107,8 @@ struct RowInspector: View {
                 .id(focus.column)
             }
         }
-        .padding(12)
+        .padding(.horizontal, isSheet ? 20 : 12)
+        .padding(.vertical, 12)
     }
 
     /// Whether the column's declared type is spelled exactly as `storageClass` (`TEXT`, `INTEGER`…).
@@ -183,9 +188,9 @@ private struct RowHeader: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Row \((focus.row + 1).formatted())")
+                Text(grid.title(of: focus))
                     .font(.headline)
-                if let key = keyDescription {
+                if let key = grid.keyDescription(of: focus) {
                     Text(key)
                         .font(.caption.monospaced())
                         .foregroundStyle(.secondary)
@@ -203,11 +208,20 @@ private struct RowHeader: View {
         }
     }
 
-    private var keyDescription: String? {
+}
+
+extension GridModel {
+    /// The focused row, by its number in the grid.
+    func title(of focus: Focus) -> String {
+        String(localized: "Row \((focus.row + 1).formatted())")
+    }
+
+    /// The key that finds the focused row, for example `id = 7`.
+    func keyDescription(of focus: Focus) -> String? {
         switch focus.locator {
         case .key(let values)?:
-            let names = grid.query.rowKey.columns
-            if case .rowid = grid.query.rowKey, let alias = grid.description.rowIDAliasColumn {
+            let names = query.rowKey.columns
+            if case .rowid = query.rowKey, let alias = description.rowIDAliasColumn {
                 return "\(alias) = \(values.first?.plainText ?? "?")"
             }
             return zip(names, values).map { "\($0) = \($1.plainText)" }.joined(separator: ", ")
@@ -345,11 +359,29 @@ private struct ReferenceLabel: View {
     }
 }
 
+/// Plain rows beside the grid, and cards in a sheet, like the inspector's other panes.
+private struct FieldsStyle: ViewModifier {
+    var isSheet: Bool
+
+    func body(content: Content) -> some View {
+        #if os(macOS)
+        content.listStyle(.inset).scrollContentBackground(.hidden)
+        #else
+        if isSheet {
+            content.listStyle(.insetGrouped).contentMargins(.top, 8, for: .scrollContent)
+        } else {
+            content.listStyle(.inset).scrollContentBackground(.hidden)
+        }
+        #endif
+    }
+}
+
 /// Every value in the focused row; selecting one focuses that column.
 private struct RowFields: View {
     var session: DatabaseSession
     var grid: GridModel
     var focus: GridModel.Focus
+    var isSheet: Bool
     var cells: [Cell]?
     @State private var referrers: [DatabaseSession.Referrers] = []
 
@@ -376,8 +408,7 @@ private struct RowFields: View {
                 }
             }
         }
-        .listStyle(.inset)
-        .scrollContentBackground(.hidden)
+        .modifier(FieldsStyle(isSheet: isSheet))
         .accessibilityLabel("Values")
         .task(id: ReferrersLoad(grid: ObjectIdentifier(grid), row: focus.row, cells: cells, dataVersion: session.dataVersion)) {
             await loadReferrers()

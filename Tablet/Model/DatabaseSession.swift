@@ -1,7 +1,11 @@
-import AppKit
+import AppIntents
 import Foundation
 import Observation
 import SQLiteCore
+
+#if os(macOS)
+import AppKit
+#endif
 
 /// What the detail area shows for the selected table.
 enum DetailMode: String, CaseIterable, Codable {
@@ -111,6 +115,19 @@ final class DatabaseSession {
         var message: String
     }
 
+    /// An alert the window shows on iPhone, iPad and Apple Vision Pro. The Mac shows a sheet.
+    struct Alert: Identifiable {
+        let id = UUID()
+        var title: String
+        var message: String
+    }
+
+    var alert: Alert?
+    #if !os(macOS)
+    /// Compare With… asks for the other file in the document browser.
+    var isChoosingComparisonFile = false
+    #endif
+
     /// Descriptions of tables a foreign key refers to, kept until the schema changes.
     @ObservationIgnored private var describedTables: [TableSummary.ID: TableDescription] = [:]
     /// The foreign keys that refer to each table, kept until the schema changes.
@@ -154,6 +171,15 @@ final class DatabaseSession {
     /// `didSet` and the initializer both loading the initial selection.
     @ObservationIgnored private var loadedSelection: TableSummary.ID??
 
+    /// The database's entry in the ``DatabaseLibrary``, once it's recorded.
+    var libraryID: UUID?
+
+    /// The table on screen, for Siri and Apple Intelligence.
+    var tableEntityIdentifier: EntityIdentifier? {
+        guard let libraryID, activeQuery == nil, let name = selectedTableName else { return nil }
+        return EntityIdentifier(for: TableEntity.self, identifier: "\(libraryID.uuidString):\(name)")
+    }
+
     var selectedTableName: String? {
         schema.all.first { $0.id == selection }?.name
     }
@@ -165,7 +191,7 @@ final class DatabaseSession {
         self.documentCreatedAt = documentCreatedAt
         self.backgroundDatabase = try? opened.database.makeBackgroundConnection()
         self.queryStore = QueryStore(database: opened.database.url)
-        let preferred = LaunchOptions.initialTable
+        let preferred = IntentNavigator.shared.claimTable(for: opened.database.url) ?? LaunchOptions.initialTable
         let initial = opened.schema.all.first { $0.name == preferred } ?? opened.schema.firstShown(coreData: opened.coreData)
         self.selection = initial?.id
         filterBar.onApply = { [weak self] in self?.detailMode = .data }
@@ -173,6 +199,18 @@ final class DatabaseSession {
         loadBadges()
         loadQueries()
         startWatching()
+        IntentNavigator.shared.register(self)
+    }
+
+    /// Remembers the database, so Shortcuts and Siri can use it.
+    func recordInLibrary() {
+        let url = database.url
+        let schema = schema
+        let coreData = coreData
+        Task.detached(priority: .utility) { [weak self] in
+            let id = DatabaseLibrary.shared.record(url, schema: schema, coreData: coreData)
+            await MainActor.run { self?.libraryID = id }
+        }
     }
 
     func summary(for id: TableSummary.ID?) -> TableSummary? {
@@ -395,10 +433,19 @@ final class DatabaseSession {
     /// Says briefly, over the grid, why something couldn't be done; VoiceOver reads it too.
     func showNotice(_ message: String) {
         notice = Notice(message: message)
-        NSAccessibility.post(
-            element: NSApp.mainWindow ?? NSApp as Any, notification: .announcementRequested,
-            userInfo: [.announcement: message, .priority: NSAccessibilityPriorityLevel.high.rawValue]
-        )
+        Platform.announce(message)
+    }
+
+    /// Explains a failure the user needs to act on.
+    func presentAlert(_ title: String, message: String) {
+        #if os(macOS)
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = message
+        if let window = NSApp.keyWindow { alert.beginSheetModal(for: window) } else { alert.runModal() }
+        #else
+        alert = Alert(title: title, message: message)
+        #endif
     }
 
     func dismissNotice(_ id: Notice.ID) {
@@ -739,12 +786,14 @@ final class DatabaseSession {
                 "sinceProcessStartMs": (Date.now.timeIntervalSince(Telemetry.processStart) * 1_000).rounded(toPlaces: 1),
                 "openStepsMs": Dictionary(uniqueKeysWithValues: opened.steps.map { ($0.name, $0.milliseconds) }),
             ])
+        #if os(macOS)
         if LaunchOptions.quitsWhenDone, LaunchOptions.scrollBenchmarkSeconds == nil {
             Task {
                 try? await Task.sleep(for: .milliseconds(200))
                 NSApplication.shared.terminate(nil)
             }
         }
+        #endif
     }
 
     // MARK: Changes
@@ -781,6 +830,30 @@ final class DatabaseSession {
     /// wrote to it, or replaced it), keeping the queries, the table, its sort and filter, and the
     /// scroll position, rather than starting the window over. With changes turned off, the rows
     /// on screen stay unless the schema changed under them.
+    #if !os(macOS)
+    /// Opens the database again from its file, after access to its folder lets SQLite use the
+    /// write-ahead log. Keeps the window's tables, queries and place.
+    func reopenFromFile() async {
+        let reader = DatabaseFileReader(
+            mode: opened.requestedMode,
+            requestsSidecarAccess: LaunchOptions.requestsSidecarAccess,
+            fallsBackToImmutable: LaunchOptions.fallsBackToImmutable
+        )
+        switch await reader.read(from: database.url) {
+        case .opened(let reopened):
+            reopen(reopened)
+            if reopened.fallbackReason != nil {
+                presentAlert(
+                    String(localized: "Still Showing a Snapshot"),
+                    message: String(localized: "Tablet can read the folder, but SQLite still couldn’t open the write-ahead log.")
+                )
+            }
+        case .failed(let failure):
+            presentAlert(failure.title, message: failure.message)
+        }
+    }
+    #endif
+
     func reopen(_ opened: OpenedDatabase) {
         var schemaChanged = opened.schema != schema
         // A refresh reading through the old connection starts over on the new one.
@@ -904,6 +977,7 @@ final class DatabaseSession {
     }
 
     func close() {
+        IntentNavigator.shared.unregister(self)
         let savesQueries = tasks[.querySave] != nil
         tasks.cancelAll()
         export?.cancel()

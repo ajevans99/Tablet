@@ -7,7 +7,8 @@ runner; every step runs even if an earlier one failed:
 | Steps | What they check |
 |---|---|
 | Project format and Swift lint | `Scripts/check-project-format.sh` (the JSON project file is canonical) and `Scripts/format.sh --lint` (swift-format) |
-| Test and build | `swift test` in `SQLiteCore` (generates the test corpus), a Release build of the app, then checks that it's ad-hoc signed with the hardened runtime and the App Sandbox |
+| Test and build | `swift test` in `SQLiteCore` (generates the test corpus), a Release build of the Mac app, then checks that it's ad-hoc signed with the hardened runtime and the App Sandbox |
+| Other platforms | Unsigned Release builds for generic iOS and visionOS devices, and a Debug Mac build with `TABLET_SWIFT_CONDITIONS=SIRI_AI_PREVIEW`, which compiles the Siri AI actions that releases leave out ([0018](decisions/0018-app-intents.md)) |
 
 A newer push to the same branch cancels a run still in progress.
 
@@ -42,16 +43,18 @@ As of the image readme for version 20261216.0451.1
   27.3 is at `/Applications/Xcode_27.3_Release_Candidate.app`, with the stable symlink
   `/Applications/Xcode_27.3.app` that the workflow uses. The image policy replaces a patch
   version when a new one ships, and the symlink follows.
+- The iOS 27.3 and visionOS 27.3 SDKs are installed, so building for those platforms downloads
+  nothing. Building for a generic device needs no simulator.
 
 Nothing in CI needs a secret or a paid Apple Developer account: the build uses the repository's
 default ad-hoc signing, so pull requests from forks run the same checks.
 
 ### What hasn't been verified
 
-- **The workflow hasn't run on GitHub yet.** Every step was run locally on macOS 27.3 with
-  Xcode 27.3 Beta 2, and the file passes `actionlint`, but the hosted image may still differ.
-- **`xcprojformatter` in Xcode 27.3 RC.** It was confirmed in 27.3 Beta 2 only. If the RC drops
-  it or formats differently, the project-format step fails clearly.
+- **The iOS, visionOS and Siri AI steps haven't run on GitHub yet.** They were run locally with
+  Xcode 27.3 Beta 2, and the file passes `actionlint`. The Siri AI build needs `ToolIntent`, which
+  is new in the 27.3 SDKs. The other steps have passed on the hosted image, where a run takes
+  about 6 minutes once it gets a runner.
 - **macOS 27.0.1.** Development and the tests ran on 27.3. The Xcode 27.0, 27.1 and 27.3 SDKs all
   declare SQLite 3.54.0, which suggests the same library, but tests that read query plans
   (`rowidRangeSeeksInsteadOfScanning`) would be the first to notice a different SQLite.

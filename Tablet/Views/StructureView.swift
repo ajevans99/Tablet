@@ -1,4 +1,3 @@
-import AppKit
 import SQLiteCore
 import SwiftUI
 
@@ -222,14 +221,28 @@ private struct RuledGrid<Row: Identifiable, Cells: View>: View {
 
     @ViewBuilder var body: some View {
         if let accessibilityRow {
-            grid
+            fittedGrid
                 .accessibilityElement(children: .contain)
                 .accessibilityChildren {
                     ForEach(rows) { row in Text(accessibilityRow(row)) }
                 }
         } else {
-            grid
+            fittedGrid
         }
+    }
+
+    /// On a phone, a grid too wide for the screen scrolls sideways rather than hyphenating names.
+    @ViewBuilder private var fittedGrid: some View {
+        #if os(macOS)
+        grid
+        #else
+        ViewThatFits(in: .horizontal) {
+            grid
+            ScrollView(.horizontal) {
+                grid.fixedSize(horizontal: true, vertical: false)
+            }
+        }
+        #endif
     }
 
     private var grid: some View {
@@ -401,7 +414,7 @@ private struct ForeignKeysGrid: View {
                 Text("\(fk.destinationTable) (\(fk.destinationColumns.map { $0 ?? "primary key" }.joined(separator: ", ")))")
                     .font(.body.monospaced())
             }
-            .buttonStyle(.link)
+            .linkButtonStyle()
             .disabled(session.summary(named: fk.destinationTable) == nil)
             .help("Show \(fk.destinationTable)")
             keyActions(fk)
@@ -422,7 +435,7 @@ private struct ReferencedByGrid: View {
                 Text(incoming.table.name)
                     .font(.body.monospaced())
             }
-            .buttonStyle(.link)
+            .linkButtonStyle()
             .disabled(session.summary(named: incoming.table.name) == nil)
             .help("Show \(incoming.table.name)")
             Text(incoming.key.originColumns.joined(separator: ", "))
@@ -469,8 +482,7 @@ struct CodeBlock: View {
                 .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.separator))
                 .overlay(alignment: .topTrailing) {
                     Button(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc") {
-                        NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(sql, forType: .string)
+                        Platform.copy(sql)
                         copied = true
                     }
                     .labelStyle(.iconOnly)

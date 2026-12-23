@@ -54,6 +54,10 @@ The first public release: a read-only SQLite browser for macOS 27 on Apple silic
 - An MCP server for AI assistants, off until you turn it on in Settings. Assistants on your Mac
   can list and describe tables, run read-only queries, read the selected rows, and show a table or
   query in Tablet's window. It accepts only local connections that have the access token.
+- Shortcuts actions for the databases you've opened: Count Rows, Export Table, Run SQL, Run Saved
+  Query, Get Database Schema, Open Database, and Show Table. Ask About Database answers questions
+  with SQL written by Apple Intelligence's on-device model. App Shortcuts work with Siri, and
+  Spotlight finds your databases and tables.
 - Tabs, and windows that reopen as you left them after a relaunch.
 - A welcome window with recent databases, a Settings window, and Help menu links.
 - Signed with Developer ID and notarized by Apple; also available through Homebrew.

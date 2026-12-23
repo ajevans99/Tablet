@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 
 /// The row numbers, pinned to the grid's leading edge while it scrolls sideways.
@@ -366,3 +367,4 @@ final class GridScrollView: NSScrollView {
         if gutterHeader.frame != frame { gutterHeader.frame = frame }
     }
 }
+#endif

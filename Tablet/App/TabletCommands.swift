@@ -1,6 +1,10 @@
 import SQLiteCore
 import SwiftUI
 
+#if os(macOS)
+import AppKit
+#endif
+
 extension FocusedValues {
     /// The database in the key window.
     @Entry var session: DatabaseSession?
@@ -10,19 +14,29 @@ struct TabletCommands: Commands {
     @FocusedValue(\.session) private var session
     @AppStorage(GridAppearance.densityKey) private var density = GridDensity.regular
     @AppStorage(GridAppearance.alternatesRowsKey) private var alternatesRows = false
+    #if os(macOS)
     @Environment(\.openWindow) private var openWindow
+    #endif
 
     var body: some Commands {
+        #if os(macOS)
         let _ = WelcomeWindow.register(openWindow)
+        #endif
         // In the macOS 27 SDK `.saveItem` starts at Open Recent, so this lands just after Open….
         CommandGroup(before: .saveItem) {
+            #if os(macOS)
             Button("Open in New Tab…") {
                 TabOpener.shared.chooseDatabases(tabbingWith: NSApp.keyWindow)
             }
             .keyboardShortcut("t")
             Button("Open from Simulator…") { WelcomeWindow.show(.simulators) }
+            #endif
             Button("Compare With…") {
+                #if os(macOS)
                 if let session { ComparisonWindow.chooseFile(comparingWith: session, openWindow: openWindow) }
+                #else
+                session?.isChoosingComparisonFile = true
+                #endif
             }
             .disabled(session == nil)
         }
@@ -96,8 +110,12 @@ struct TabletCommands: Commands {
         }
         CommandGroup(after: .textEditing) {
             Section {
+                // On iPad, ⌘F is Find in the Edit menu; the grid answers it by filtering rows,
+                // and text views by finding text.
                 Button("Filter Rows…") { session?.focusFilter() }
-                    .keyboardShortcut("f")
+                    #if os(macOS)
+                .keyboardShortcut("f")
+                    #endif
                     .disabled(session?.grid == nil)
                 Button("Clear Filters") { session?.filterBar.clear() }
                     .disabled(session?.grid?.spec.filters.isEmpty ?? true)

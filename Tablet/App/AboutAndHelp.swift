@@ -1,5 +1,8 @@
-import AppKit
 import SwiftUI
+
+#if os(macOS)
+import AppKit
+#endif
 
 enum ProjectLinks {
     static let repository = URL(string: "https://github.com/ajevans99/Tablet")!
@@ -10,6 +13,7 @@ enum ProjectLinks {
     static let license = URL(string: "https://github.com/ajevans99/Tablet/blob/main/LICENSE")!
 }
 
+#if os(macOS)
 /// Tablet > About Tablet and the Help menu.
 struct AboutAndHelpCommands: Commands {
     @Environment(\.openURL) private var openURL
@@ -79,7 +83,9 @@ struct AboutAndHelpCommands: Commands {
     }
 }
 
-/// Third-party code built into Tablet. SQLite itself is the copy that ships with macOS.
+#endif
+
+/// Third-party code built into Tablet. SQLite itself is the copy that ships with the system.
 struct Acknowledgement {
     var name: String
     var url: URL

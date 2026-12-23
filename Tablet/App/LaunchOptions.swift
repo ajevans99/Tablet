@@ -17,6 +17,10 @@ nonisolated enum LaunchOptions {
     /// `-TabletFallbackToImmutable NO` reports WAL open failures instead of falling back.
     static var fallsBackToImmutable: Bool { flag("TabletFallbackToImmutable", default: true) }
 
+    /// `-TabletDenySidecars YES` acts as if the sandbox blocked the -wal and -shm files of a
+    /// database outside a granted folder, as on an iPhone or iPad, where the Simulator allows them.
+    static var deniesSidecars: Bool { flag("TabletDenySidecars", default: false) }
+
     /// `-TabletSelectTable name` selects a table when a document opens.
     static var initialTable: String? { defaults.string(forKey: "TabletSelectTable") }
 

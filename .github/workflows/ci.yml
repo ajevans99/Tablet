@@ -28,7 +28,7 @@ jobs:
     # failed, so one push reports all of them.
     name: Lint, test and build
     runs-on: ${{ vars.TABLET_RUNNER || 'xcode-27' }}
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Show toolchain
@@ -59,8 +59,8 @@ jobs:
         if: ${{ !cancelled() }}
         run: >-
           xcodebuild -project Tablet.xcodeproj -scheme Tablet -configuration Release
-          -derivedDataPath .build/DerivedData -onlyUsePackageVersionsFromResolvedFile
-          -quiet build
+          -destination 'generic/platform=macOS' -derivedDataPath .build/DerivedData
+          -onlyUsePackageVersionsFromResolvedFile -quiet build
       - name: Verify the ad-hoc signature, hardened runtime and App Sandbox
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
@@ -75,3 +75,25 @@ jobs:
             codesign --display --entitlements - --xml "$bundle" > "$RUNNER_TEMP/entitlements.plist"
             [ "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.app-sandbox' "$RUNNER_TEMP/entitlements.plist")" = true ]
           done
+      # The image includes the iOS and visionOS SDKs, and building for a generic device needs no
+      # simulator.
+      - name: Build Tablet for iPhone and iPad
+        if: ${{ !cancelled() }}
+        run: >-
+          xcodebuild -project Tablet.xcodeproj -scheme Tablet -configuration Release
+          -destination 'generic/platform=iOS' -derivedDataPath .build/DerivedData
+          -onlyUsePackageVersionsFromResolvedFile CODE_SIGNING_ALLOWED=NO -quiet build
+      - name: Build Tablet for Apple Vision Pro
+        if: ${{ !cancelled() }}
+        run: >-
+          xcodebuild -project Tablet.xcodeproj -scheme Tablet -configuration Release
+          -destination 'generic/platform=visionOS' -derivedDataPath .build/DerivedData
+          -onlyUsePackageVersionsFromResolvedFile CODE_SIGNING_ALLOWED=NO -quiet build
+      # Siri AI actions are off in shipping builds (docs/decisions/0018-app-intents.md), so
+      # build them here to keep them compiling.
+      - name: Build Tablet with Siri AI actions
+        if: ${{ !cancelled() }}
+        run: >-
+          xcodebuild -project Tablet.xcodeproj -scheme Tablet -configuration Debug
+          -destination 'platform=macOS' -derivedDataPath .build/DerivedData
+          -onlyUsePackageVersionsFromResolvedFile TABLET_SWIFT_CONDITIONS=SIRI_AI_PREVIEW -quiet build

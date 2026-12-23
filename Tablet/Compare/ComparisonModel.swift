@@ -1,5 +1,9 @@
-import AppKit
+import Foundation
 import SQLiteCore
+
+#if os(macOS)
+import AppKit
+#endif
 
 /// A comparison window's state: a database open in Tablet ("before") against another file
 /// ("after"), such as a copy taken after a migration.
@@ -57,6 +61,9 @@ final class ComparisonModel {
     @ObservationIgnored private var afterSidecars: RelatedItemAccess?
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var closeObserver: NSObjectProtocol?
+    #if !os(macOS)
+    @ObservationIgnored private var accessesAfterURL = false
+    #endif
 
     /// Comparisons by window, for the window scene to find its model by ID.
     private static var models: [UUID: ComparisonModel] = [:]
@@ -75,6 +82,10 @@ final class ComparisonModel {
             }
         }
         entityTitles = titles
+        #if !os(macOS)
+        // A file picked in the document browser is readable only while its scope is open.
+        accessesAfterURL = after.startAccessingSecurityScopedResource()
+        #endif
         Self.models[id] = self
     }
 
@@ -83,6 +94,7 @@ final class ComparisonModel {
 
     func entry(named name: String) -> TableEntry? { tables.first { $0.name == name } }
 
+    #if os(macOS)
     /// Starts comparing once the window shows, and stops when `window` closes.
     func attach(to window: NSWindow) {
         guard closeObserver == nil else { return }
@@ -91,15 +103,27 @@ final class ComparisonModel {
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.close() }
         }
+        start()
+    }
+    #endif
+
+    /// Starts comparing; does nothing if already started.
+    func start() {
+        guard task == nil else { return }
         task = Task { await run() }
     }
 
-    private func close() {
+    /// Stops comparing and lets go of the files.
+    func close() {
         task?.cancel()
         task = nil
         if let closeObserver { NotificationCenter.default.removeObserver(closeObserver) }
         closeObserver = nil
         Self.models[id] = nil
+        #if !os(macOS)
+        if accessesAfterURL { afterURL.stopAccessingSecurityScopedResource() }
+        accessesAfterURL = false
+        #endif
     }
 
     private func run() async {
@@ -177,3 +201,7 @@ final class ComparisonModel {
         return (comparison, sidecars)
     }
 }
+
+#if !os(macOS)
+extension ComparisonModel: Identifiable {}
+#endif

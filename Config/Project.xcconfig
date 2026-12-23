@@ -8,9 +8,18 @@ CURRENT_PROJECT_VERSION = 1
 // Tablet's bundle ID, which its extensions' IDs start with. Override it in Local.xcconfig.
 TABLET_BUNDLE_IDENTIFIER = io.github.ajevans99.Tablet
 
+// One target per product for Mac, iPhone, iPad and Apple Vision Pro. Platform-specific settings use
+// [sdk=…] conditions; platform-specific code uses #if os(…).
+SDKROOT = auto
+SUPPORTED_PLATFORMS = macosx iphoneos iphonesimulator xros xrsimulator
+SUPPORTS_MACCATALYST = NO
+SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO
+SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO
 MACOSX_DEPLOYMENT_TARGET = 27.0
-SDKROOT = macosx
-SUPPORTED_PLATFORMS = macosx
+IPHONEOS_DEPLOYMENT_TARGET = 27.0
+XROS_DEPLOYMENT_TARGET = 27.0
+// iPhone, iPad and Apple Vision Pro.
+TARGETED_DEVICE_FAMILY = 1,2,7
 // Apple silicon only.
 ARCHS = arm64
 

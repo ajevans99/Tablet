@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 import SQLiteCore
 import SwiftUI
@@ -214,3 +215,4 @@ private struct SimulatorDatabaseRow: View {
         return parts.joined(separator: " · ")
     }
 }
+#endif

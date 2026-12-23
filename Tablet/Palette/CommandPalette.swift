@@ -57,9 +57,16 @@ struct CommandPalette: View {
                     .frame(maxWidth: .infinity)
             }
         }
+        #if os(macOS)
         .frame(width: 560)
-        .glassEffect(.regular, in: .rect(cornerRadius: 18))
+        #else
+        .frame(maxWidth: 560)
+        #endif
+        .panelGlass(in: .rect(cornerRadius: 18))
         .shadow(color: .black.opacity(0.25), radius: 24, y: 10)
+        #if !os(macOS)
+        .padding(.horizontal, 16)
+        #endif
         .onChange(of: query) { highlighted = nil }
         .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
         .accessibilityAddTraits(.isModal)

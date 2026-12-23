@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 import Network
 import Observation
@@ -100,3 +101,4 @@ final class MCPServerController {
         return error.localizedDescription
     }
 }
+#endif

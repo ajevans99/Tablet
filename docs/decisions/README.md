@@ -22,3 +22,5 @@ know about later, and update an existing one when its decision changes.
 | [0014](0014-quick-look.md) | Quick Look previews |
 | [0015](0015-comparing-databases.md) | Comparing two databases |
 | [0016](0016-connections-and-background-work.md) | Connections and background work |
+| [0017](0017-iphone-ipad-and-vision-pro.md) | iPhone, iPad and Apple Vision Pro |
+| [0018](0018-app-intents.md) | Shortcuts, Siri and Spotlight |

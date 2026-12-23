@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 import SQLiteCore
 import SwiftUI
@@ -90,34 +91,6 @@ struct SQLEditorView: NSViewRepresentable {
         }
     }
 
-    /// Colors `storage` by token, in the editor's font.
-    static func highlight(_ storage: NSTextStorage) {
-        let text = storage.string
-        let length = (text as NSString).length
-        storage.setAttributes([.font: font, .foregroundColor: NSColor.textColor], range: NSRange(location: 0, length: length))
-        // A huge paste stays plain rather than slowing every keystroke.
-        guard length < 200_000 else { return }
-        var location = 0
-        for token in SQLHighlighter.tokens(in: text) {
-            let count = token.text.utf16.count
-            if let color = color(for: token.kind) {
-                storage.addAttribute(.foregroundColor, value: color, range: NSRange(location: location, length: count))
-            }
-            location += count
-        }
-    }
-
-    private static func color(for kind: SQLHighlighter.Kind) -> NSColor? {
-        switch kind {
-        case .keyword: .systemPink
-        case .type: .systemTeal
-        case .string: .systemRed
-        case .number: .systemBlue
-        case .comment: .secondaryLabelColor
-        case .identifier, .quotedIdentifier, .punctuation, .whitespace: nil
-        }
-    }
-
     final class Coordinator: NSObject, NSTextViewDelegate, NSTextStorageDelegate {
         weak var textView: SQLTextView?
         var editor: QueryEditor?
@@ -146,7 +119,7 @@ struct SQLEditorView: NSViewRepresentable {
             changeInLength delta: Int
         ) {
             guard editedMask.contains(.editedCharacters) else { return }
-            SQLEditorView.highlight(textStorage)
+            SQLHighlighter.color(textStorage, font: SQLEditorView.font)
         }
     }
 }
@@ -158,12 +131,7 @@ final class SQLTextView: NSTextView {
 
     /// The identifier before the cursor, with its opening `"` if it has one.
     override var rangeForUserCompletion: NSRange {
-        let text = string as NSString
-        let caret = NSMaxRange(selectedRange())
-        var start = caret
-        while start > 0, Self.isIdentifierUnit(text.character(at: start - 1)) { start -= 1 }
-        if start > 0, text.character(at: start - 1) == 0x22 { start -= 1 }
-        return NSRange(location: start, length: caret - start)
+        SQLCompletionContext.partialRange(endingAt: NSMaxRange(selectedRange()), in: string as NSString)
     }
 
     override func completions(forPartialWordRange charRange: NSRange, indexOfSelectedItem index: UnsafeMutablePointer<Int>) -> [String]? {
@@ -174,11 +142,7 @@ final class SQLTextView: NSTextView {
 
     private func completionCandidates(for range: NSRange) -> [String] {
         guard let completionProvider else { return [] }
-        let text = string as NSString
-        let partial = text.substring(with: range)
-        let caret = Range(NSRange(location: range.location, length: 0), in: string)?.lowerBound ?? string.endIndex
-        let statement = SQLScript.statement(at: caret, in: string).map { String(string[$0]) } ?? string
-        return completionProvider(partial, Self.qualifier(before: range.location, in: text), statement)
+        return SQLCompletionContext(range: range, in: string).candidates(from: completionProvider)
     }
 
     /// Esc offers completions. NSTextView would otherwise pass it up the responder chain.
@@ -197,32 +161,10 @@ final class SQLTextView: NSTextView {
         typedDot = false
         // After `orders.` offer the table's columns, if there are any to offer.
         let range = rangeForUserCompletion
-        guard Self.qualifier(before: range.location, in: string as NSString) != nil,
+        guard SQLCompletionContext.qualifier(before: range.location, in: string as NSString) != nil,
             !completionCandidates(for: range).isEmpty
         else { return }
         DispatchQueue.main.async { [weak self] in self?.complete(nil) }
     }
-
-    /// The name just before a `.` at `location`: `orders` in `orders.id`, or `order items` in
-    /// `"order items".id`.
-    static func qualifier(before location: Int, in text: NSString) -> String? {
-        var end = location
-        if end > 0, text.character(at: end - 1) == 0x22 { end -= 1 }  // `"` opening the partial
-        guard end > 0, text.character(at: end - 1) == 0x2E else { return nil }
-        end -= 1
-        var start = end
-        if start > 0, text.character(at: start - 1) == 0x22 {
-            start -= 1
-            while start > 0, text.character(at: start - 1) != 0x22 { start -= 1 }
-            guard start > 0 else { return nil }
-            return text.substring(with: NSRange(location: start, length: end - 1 - start))
-        }
-        while start > 0, isIdentifierUnit(text.character(at: start - 1)) { start -= 1 }
-        return start < end ? text.substring(with: NSRange(location: start, length: end - start)) : nil
-    }
-
-    private static func isIdentifierUnit(_ unit: unichar) -> Bool {
-        guard let scalar = Unicode.Scalar(unit) else { return false }
-        return scalar == "_" || scalar == "$" || scalar.properties.isAlphabetic || ("0"..."9").contains(scalar)
-    }
 }
+#endif

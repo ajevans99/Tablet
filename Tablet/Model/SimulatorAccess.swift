@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 import Observation
 import SQLiteCore
@@ -134,3 +135,4 @@ import SQLiteCore
         isAccessingScope = false
     }
 }
+#endif

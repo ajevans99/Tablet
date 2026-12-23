@@ -258,6 +258,7 @@ extension DatabasePreview {
         var out = """
             <!DOCTYPE html>
             <html><head><meta charset="utf-8"><meta name="color-scheme" content="light dark">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
             <title>\(Self.escape(fileName))</title>
             <style>\(Self.css)</style>
             </head><body>
@@ -401,6 +402,7 @@ extension DatabasePreview {
         :root { color-scheme: light dark; --text: #1d1d1f; --secondary: #6e6e73; --rule: #d2d2d7; }
         @media (prefers-color-scheme: dark) { :root { --text: #f5f5f7; --secondary: #98989d; --rule: #3a3a3c; } }
         body { font: 13px -apple-system, system-ui, sans-serif; color: var(--text); margin: 20px 24px; }
+        @media (max-width: 600px) { body { margin: 16px; } }
         h1 { font-size: 20px; font-weight: 600; margin: 0 0 2px; }
         h2 { font-size: 15px; font-weight: 600; margin: 28px 0 8px; }
         .meta, .more, .sub, .null { color: var(--secondary); }

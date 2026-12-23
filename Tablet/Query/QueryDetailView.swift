@@ -7,21 +7,42 @@ struct QueryDetailView: View {
     var query: QueryEditor
 
     var body: some View {
+        #if os(macOS)
         VSplitView {
-            SQLEditorView(editor: query) { [weak session] partial, qualifier, statement in
-                session?.completionCatalog.completions(partial: partial, qualifier: qualifier, statement: statement) ?? []
-            }
-            .frame(minHeight: 64, idealHeight: 170, maxHeight: .infinity)
-            VStack(spacing: 0) {
-                QueryBar(session: session, query: query)
-                results
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-            .frame(minHeight: 160, maxHeight: .infinity)
-            .layoutPriority(1)
+            editor
+                .frame(minHeight: 64, idealHeight: 170, maxHeight: .infinity)
+            resultsPane
+                .frame(minHeight: 160, maxHeight: .infinity)
+                .layoutPriority(1)
         }
         .modifier(NoticeOverlay(session: session))
+        #else
+        EditorSplit {
+            editor
+        } header: {
+            QueryBar(session: session, query: query)
+        } results: {
+            results
+        }
+        .modifier(NoticeOverlay(session: session))
+        #endif
     }
+
+    private var editor: some View {
+        SQLEditorView(editor: query) { [weak session] partial, qualifier, statement in
+            session?.completionCatalog.completions(partial: partial, qualifier: qualifier, statement: statement) ?? []
+        }
+    }
+
+    #if os(macOS)
+    private var resultsPane: some View {
+        VStack(spacing: 0) {
+            QueryBar(session: session, query: query)
+            results
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+    #endif
 
     @ViewBuilder private var results: some View {
         if let result = query.result {
@@ -58,9 +79,15 @@ struct QueryDetailView: View {
             ContentUnavailableView {
                 Label("Run a Query", systemImage: "play")
             } description: {
+                #if os(macOS)
                 Text(
                     "Type SQL above and press Command-Return to run the selected text or the statement at the insertion point. Press Esc to complete table and column names. Tablet opens databases read-only, so queries can’t change anything."
                 )
+                #else
+                Text(
+                    "Type SQL above and tap Run to run the selected text or the statement at the insertion point. Matching table and column names appear as you type. Tablet opens databases read-only, so queries can’t change anything."
+                )
+                #endif
             }
         }
     }
@@ -84,9 +111,14 @@ private struct QueryBar: View {
                 Button("Stop", systemImage: "stop.fill") { session.stop() }
                     .help("Stop the query (⌘.)")
             } else {
-                Button("Run", systemImage: "play.fill") { session.runQuery() }
-                    .buttonStyle(.borderedProminent)
-                    .help("Run the selected text or the statement at the insertion point (⌘Return)")
+                Button("Run", systemImage: "play.fill") {
+                    session.runQuery()
+                    #if !os(macOS)
+                    Platform.dismissKeyboard()
+                    #endif
+                }
+                .buttonStyle(.borderedProminent)
+                .help("Run the selected text or the statement at the insertion point (⌘Return)")
             }
             Spacer()
             Menu {
@@ -108,11 +140,16 @@ private struct QueryBar: View {
             .fixedSize()
             .help("Statements you’ve run in this database")
         }
-        .controlSize(.small)
         .labelStyle(.titleAndIcon)
+        #if os(macOS)
+        .controlSize(.small)
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
         .background(.bar)
+        #else
+        .padding(.horizontal, 16)
+        .padding(.bottom, 10)
+        #endif
         .overlay(alignment: .bottom) { Divider() }
     }
 
@@ -134,7 +171,7 @@ private struct RunningView: View {
             Button("Stop") { session.stop() }
         }
         .padding(20)
-        .glassEffect(.regular, in: .rect(cornerRadius: 16))
+        .panelGlass(in: .rect(cornerRadius: 16))
     }
 }
 
@@ -160,3 +197,133 @@ private struct QueryMessage: View {
         .overlay(alignment: .bottom) { Divider() }
     }
 }
+
+#if !os(macOS)
+/// The editor, and over its lower part a panel with the results. The panel's header drags to
+/// resize it, like a sheet's.
+private struct EditorSplit<Editor: View, Header: View, Results: View>: View {
+    @ViewBuilder var editor: Editor
+    @ViewBuilder var header: Header
+    @ViewBuilder var results: Results
+    /// The one height behind both dragging and settling, so letting go never makes it jump.
+    @State private var height = EditorHeight.saved
+    /// The height when the drag began, while there's one.
+    @State private var dragStart: Double?
+    @GestureState private var isDragging = false
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        GeometryReader { geometry in
+            let limits = EditorHeight.minimum...max(geometry.size.height - 160, EditorHeight.minimum)
+            VStack(spacing: 0) {
+                editor
+                    .frame(height: dragStart == nil ? height.clamped(to: limits) : height)
+                panel(limits: limits)
+            }
+        }
+        .background(Color(.systemBackground))
+    }
+
+    private func panel(limits: ClosedRange<Double>) -> some View {
+        let shape = UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24, style: .continuous)
+        return VStack(spacing: 0) {
+            VStack(spacing: 6) {
+                grabber(limits: limits)
+                header
+            }
+            .contentShape(.rect)
+            .gesture(resize(limits: limits))
+            // The system can cancel a drag, which then never ends.
+            .onChange(of: isDragging) {
+                if !isDragging, dragStart != nil { settle(at: rest(for: height, from: height, in: limits)) }
+            }
+            results
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .background(.bar)
+        .clipShape(shape)
+        .background { shape.fill(Color(.systemBackground).shadow(.drop(color: .black.opacity(0.14), radius: 8, y: -2))) }
+    }
+
+    private func grabber(limits: ClosedRange<Double>) -> some View {
+        Capsule()
+            .fill(.tertiary)
+            .frame(width: 36, height: 5)
+            .padding(.top, 6)
+            .frame(maxWidth: .infinity)
+            .accessibilityElement()
+            .accessibilityLabel("Editor height")
+            .accessibilityValue("\(Int(height)) points")
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment: settle(at: (height + 40).clamped(to: limits))
+                case .decrement: settle(at: (height - 40).clamped(to: limits))
+                @unknown default: break
+                }
+            }
+    }
+
+    private func resize(limits: ClosedRange<Double>) -> some Gesture {
+        // Measured in the window: the header moves with the drag, so in its own coordinates each
+        // move would undo the last.
+        DragGesture(minimumDistance: 4, coordinateSpace: .global)
+            .updating($isDragging) { _, isDragging, _ in isDragging = true }
+            .onChanged { value in
+                let start = dragStart ?? height.clamped(to: limits)
+                dragStart = start
+                height = Self.resist(start + value.translation.height, beyond: limits)
+            }
+            .onEnded { value in
+                let momentum = value.predictedEndTranslation.height - value.translation.height
+                settle(at: rest(for: height + momentum, from: height, in: limits))
+            }
+    }
+
+    private func settle(at target: Double) {
+        withAnimation(reduceMotion ? nil : .snappy(duration: 0.3)) {
+            dragStart = nil
+            height = target
+        }
+        EditorHeight.saved = target
+    }
+
+    /// Where the panel settles. On iPhone, as a sheet does, at the nearest of three heights to
+    /// where the drag was heading; with more room, where it was let go.
+    private func rest(for predicted: Double, from released: Double, in limits: ClosedRange<Double>) -> Double {
+        guard horizontalSizeClass == .compact else { return released.clamped(to: limits) }
+        let middle = min(EditorHeight.standard, limits.upperBound)
+        return [limits.lowerBound, middle, limits.upperBound].min { abs($0 - predicted) < abs($1 - predicted) } ?? middle
+    }
+
+    /// Follows the finger within `limits`, and gives less and less past them.
+    private static func resist(_ height: Double, beyond limits: ClosedRange<Double>) -> Double {
+        let clamped = height.clamped(to: limits)
+        let excess = height - clamped
+        return clamped + excess.sign.factor * 24 * (1 - exp(-abs(excess) / 80))
+    }
+}
+
+/// The height last chosen for the editor, for the next query. In the app's preferences, because
+/// scene storage keeps nothing for the sample, which is shown outside a document's scene.
+private enum EditorHeight {
+    static let standard = 180.0
+    static let minimum = 88.0
+    private static let key = "QueryEditorHeight"
+
+    static var saved: Double {
+        get { UserDefaults.standard.object(forKey: key) as? Double ?? standard }
+        set { UserDefaults.standard.set(newValue, forKey: key) }
+    }
+}
+
+extension Double {
+    fileprivate func clamped(to limits: ClosedRange<Double>) -> Double {
+        min(max(self, limits.lowerBound), limits.upperBound)
+    }
+}
+
+extension FloatingPointSign {
+    fileprivate var factor: Double { self == .minus ? -1 : 1 }
+}
+#endif

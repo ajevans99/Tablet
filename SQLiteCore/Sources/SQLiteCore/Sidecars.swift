@@ -51,6 +51,9 @@ public struct SidecarStatus: Sendable, Hashable {
 /// `primaryPresentedItemURL`. A coordinated access on the related URL then issues the
 /// sandbox extension. Outside the sandbox this is harmless.
 ///
+/// iOS and visionOS have no related items: there, coordinating grants nothing, and the app needs
+/// access to the database's folder instead.
+///
 /// Grant access *before* opening the database: SQLite opens the WAL sidecars on the first read.
 public final class RelatedItemAccess: Sendable {
     public struct Grant: Sendable, Hashable {
@@ -104,13 +107,17 @@ public final class RelatedItemAccess: Sendable {
 final class SidecarPresenter: NSObject, NSFilePresenter, @unchecked Sendable {
     // Immutable after init; NSFilePresenter requires an NSObject subclass.
     let kind: SidecarKind
+    #if os(macOS)
     let primaryPresentedItemURL: URL?
+    #endif
     let presentedItemURL: URL?
     let presentedItemOperationQueue: OperationQueue
 
     init(primary: URL, kind: SidecarKind) {
         self.kind = kind
+        #if os(macOS)
         self.primaryPresentedItemURL = primary
+        #endif
         self.presentedItemURL = kind.url(forDatabaseAt: primary)
         let queue = OperationQueue()
         queue.maxConcurrentOperationCount = 1

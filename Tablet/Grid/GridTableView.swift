@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 
 /// What the grid's table view reports beyond `NSTableViewDelegate`.
@@ -326,3 +327,4 @@ final class GridTableColumn: NSTableColumn {
         return super.accessibilityAttributeValue(attribute)
     }
 }
+#endif

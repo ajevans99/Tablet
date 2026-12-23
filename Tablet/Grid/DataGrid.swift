@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 import SQLiteCore
 import SwiftUI
@@ -650,3 +651,4 @@ struct DataGrid: NSViewRepresentable {
         }
     }
 }
+#endif

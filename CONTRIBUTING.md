@@ -1,9 +1,9 @@
 # Contributing to Tablet
 
-Thanks for helping build a native SQLite browser for the Mac. This guide covers building,
-testing, the project-file and formatting rules, and where code lives. By participating, you agree
-to follow the [Code of Conduct](CODE_OF_CONDUCT.md). Contributions are released under the
-[MIT License](LICENSE).
+Thanks for helping build a native SQLite browser for Mac, iPhone, iPad, and Apple Vision Pro.
+This guide covers building, testing, the project-file and formatting rules, and where code lives.
+By participating, you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md). Contributions
+are released under the [MIT License](LICENSE).
 
 ## Set up
 
@@ -16,6 +16,8 @@ to follow the [Code of Conduct](CODE_OF_CONDUCT.md). Contributions are released 
   export DEVELOPER_DIR=/Applications/Xcode-27.3.0-Beta.2.app/Contents/Developer
   ```
 
+- To build for iPhone, iPad, or Apple Vision Pro, add the iOS or visionOS platform in Xcode >
+  Settings > Components.
 - **No Apple Developer account.** Builds are signed ad hoc and keep the App Sandbox and hardened
   runtime, so you run what ships. The Release workflow signs and notarizes releases; see
   [docs/release.md](docs/release.md).
@@ -33,7 +35,18 @@ Run these before opening a pull request; CI runs the same steps ([docs/ci.md](do
 
 # The app, Release
 xcodebuild -project Tablet.xcodeproj -scheme Tablet -configuration Release \
-    -derivedDataPath .build/DerivedData build
+    -destination 'generic/platform=macOS' -derivedDataPath .build/DerivedData build
+
+# The app on iPhone and iPad, and Apple Vision Pro, as CI builds them
+for platform in iOS visionOS; do
+    xcodebuild -project Tablet.xcodeproj -scheme Tablet -configuration Release \
+        -destination "generic/platform=$platform" -derivedDataPath .build/DerivedData \
+        CODE_SIGNING_ALLOWED=NO build
+done
+
+# With the Siri AI developer preview's actions, which releases leave out
+xcodebuild -project Tablet.xcodeproj -scheme Tablet -destination 'platform=macOS' \
+    -derivedDataPath .build/DerivedData TABLET_SWIFT_CONDITIONS=SIRI_AI_PREVIEW build
 
 # Formatting: rewrite in place, or check without changing files
 Scripts/format.sh
@@ -43,7 +56,12 @@ Scripts/format.sh --lint
 Scripts/check-project-format.sh
 ```
 
-Or open `Tablet.xcodeproj` in Xcode and run the **Tablet** scheme.
+Or open `Tablet.xcodeproj` in Xcode and run the **Tablet** scheme on My Mac, an iPhone or iPad
+simulator, or the Apple Vision Pro simulator.
+
+To add a Swift compilation condition to the app only, set `TABLET_SWIFT_CONDITIONS`. Setting
+`SWIFT_ACTIVE_COMPILATION_CONDITIONS` on the command line also reaches the packages, and breaks
+some of them.
 
 ### Tests
 
@@ -120,12 +138,14 @@ Paste the summary into your pull request. See [Performance](README.md#performanc
 | `Tablet/App/` | App entry point, menus, About and Help, launch options, and telemetry |
 | `Tablet/Document/` | SwiftUI document API adoption: reading a database without loading it |
 | `Tablet/Model/` | Per-window session state, copying, exporting, and Core Data names |
-| `Tablet/Grid/` | The `NSTableView` grid: model, custom-drawn cells, and scroll benchmark |
+| `Tablet/Grid/` | The grid: `NSTableView` on the Mac, `UICollectionView` in the `+UIKit` files, their shared model, custom-drawn cells, and scroll benchmark |
 | `Tablet/Views/` | SwiftUI windows (document, welcome, and Settings), sidebar, structure, and diagram |
 | `Tablet/Inspector/` | The inspector: the focused cell, the row, Referenced By, and column statistics |
 | `Tablet/Query/` | The SQL editor, query results, and saved queries |
 | `Tablet/Palette/` | Jump To (⌘K) |
 | `Tablet/Compare/` | Comparing two databases |
+| `Tablet/Intents/` | Shortcuts, Siri, and Spotlight: actions, entities, and the library of opened databases |
+| `Tablet/Platform/` | The differences between AppKit and UIKit that the rest of the app uses |
 | `Tablet/MCP/` | The MCP server's settings and the windows it can see |
 | `TabletQuickLook/` | The Quick Look preview extension |
 | `SQLiteCore/` | The engine package (opening, schema, keyset paging, values, sidecars, and errors) and the `TabletMCP` server |

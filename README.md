@@ -7,12 +7,13 @@
 
 # Tablet
 
-A native macOS SQLite browser. Open source under the [MIT License](LICENSE).
+A native SQLite browser for Mac, iPhone, iPad, and Apple Vision Pro. Open source under the
+[MIT License](LICENSE).
 
-Tablet opens databases of any size read-only, browses tables in a virtualized AppKit grid
-that keeps each value's SQLite storage class visible (numbers, text, NULL, and BLOBs), and runs
-in the App Sandbox. It's built with SwiftUI's 2027 document API, `NSTableView`, and
-[GRDB](https://github.com/groue/GRDB.swift).
+Tablet opens databases of any size read-only, browses tables in a virtualized grid that keeps
+each value's SQLite storage class visible (numbers, text, NULL, and BLOBs), and runs in the App
+Sandbox. It's built with SwiftUI's 2027 document API, `NSTableView` on the Mac,
+`UICollectionView` on the other platforms, and [GRDB](https://github.com/groue/GRDB.swift).
 
 > **Status:** Version 0.1 is a read-only browser with read-only SQL queries. It doesn't edit
 > databases yet. See [CHANGELOG.md](CHANGELOG.md) for the changes in each version,
@@ -28,6 +29,9 @@ Tablet requires macOS 27 on a Mac with Apple silicon.
   open it, and drag Tablet to Applications.
 - **Homebrew:** Run `brew install --cask ajevans99/tap/tablet`. To update, run
   `brew upgrade --cask tablet`.
+
+The iPhone, iPad, and Apple Vision Pro versions aren't distributed yet. To try them, build from
+source; see [Build, run, and test](#build-run-and-test).
 
 Releases are signed with Developer ID and notarized by Apple, so they open without a Gatekeeper
 warning. Each release includes a SHA-256 checksum and a build attestation that you can verify with
@@ -146,6 +150,37 @@ colors, and an option to show performance details (page load and open times).
   becomes an empty field, and an empty string becomes `""`. BLOBs are hex in CSV and TSV, and
   base64 in JSON. For details, see [0005](docs/decisions/0005-copy-and-export.md).
 
+## Shortcuts, Siri, and Spotlight
+
+Tablet remembers the last 50 databases you opened, so the Shortcuts app and Siri can use them
+without a window. Each action opens the file read-only.
+
+- **Count Rows**, **Export Table** (CSV, TSV, or JSON), **Run SQL**, **Run Saved Query**, and
+  **Get Database Schema** run in the background and show the first rows of the result.
+- **Ask About Database** answers a question such as "Which five customers spent the most?" by
+  writing a SQL query with Apple Intelligence's on-device model. It shows the query with the rows,
+  and nothing leaves your device.
+- **Open Database** and **Show Table** bring the database to the front. On the Mac they open it
+  if it isn't already open. On iPhone, iPad, and Apple Vision Pro, open the database in Tablet
+  first.
+- App Shortcuts work without setup: say "Ask Tablet a question" or "How many rows are in orders
+  in Tablet". On the Mac, Spotlight finds your databases and tables.
+
+For details, see [0018](docs/decisions/0018-app-intents.md).
+
+## iPhone, iPad, and Apple Vision Pro
+
+Tablet opens databases from Files, iCloud Drive, and other apps, and reads each file in place
+rather than a copy. To try it without a file of your own, tap Open Sample Database. Everything in
+[Browsing](#browsing) works the same way except iOS Simulator databases and the MCP server, which
+are Mac only. Commands are in the More menu, and on iPad also in the menu bar with their keyboard
+shortcuts. Settings are in the More menu too.
+
+When you open a single file, iOS grants access to that file only. A database in WAL mode also
+needs the `-wal` and `-shm` files next to it, so without them Tablet shows a snapshot that may be
+missing recent changes. To fix this, add the folder under Folder Access in Settings. For
+details, see [0017](docs/decisions/0017-iphone-ipad-and-vision-pro.md).
+
 ## Keyboard shortcuts
 
 | Shortcut | Action |
@@ -178,7 +213,7 @@ colors, and an option to show performance details (page load and open times).
 
 ## Requirements
 
-- macOS 27 on Apple silicon.
+- macOS 27 on Apple silicon, or iOS 27, iPadOS 27, or visionOS 27.
 - **Xcode 27.0 or later** to build. The project uses Xcode's JSON project format
   (`Tablet.xcodeproj/project.xcproj`), which Xcode 27.0, 27.1, and 27.3 all open and build.
 - **Xcode 27.3 or later** to edit or reformat the project file. Only 27.3 ships
@@ -197,7 +232,18 @@ keep the App Sandbox and hardened runtime, so you run what ships.
 ```sh
 # App (Release build in .build/DerivedData/Build/Products/Release/Tablet.app)
 xcodebuild -project Tablet.xcodeproj -scheme Tablet -configuration Release \
-    -derivedDataPath .build/DerivedData build
+    -destination 'generic/platform=macOS' -derivedDataPath .build/DerivedData build
+
+# iPhone and iPad, or Apple Vision Pro: pass a simulator, or a generic device without signing
+xcodebuild -project Tablet.xcodeproj -scheme Tablet \
+    -destination 'platform=iOS Simulator,name=iPhone 17 Pro' -derivedDataPath .build/DerivedData build
+xcodebuild -project Tablet.xcodeproj -scheme Tablet -configuration Release \
+    -destination 'generic/platform=visionOS' -derivedDataPath .build/DerivedData \
+    CODE_SIGNING_ALLOWED=NO build
+
+# The Siri AI developer preview's actions, off in releases (see docs/decisions/0018)
+xcodebuild -project Tablet.xcodeproj -scheme Tablet -destination 'platform=macOS' \
+    -derivedDataPath .build/DerivedData TABLET_SWIFT_CONDITIONS=SIRI_AI_PREVIEW build
 
 # Engine tests (GRDB only, no UI)
 (cd SQLiteCore && swift test)
@@ -212,8 +258,8 @@ Scripts/format.sh
 Scripts/generate-corpus.sh
 ```
 
-CI runs the format checks, the engine tests, and a Release build on every push and pull
-request; see [docs/ci.md](docs/ci.md).
+CI runs the format checks, the engine tests, and Release builds for each platform on every push
+and pull request; see [docs/ci.md](docs/ci.md).
 
 Or open `Tablet.xcodeproj` in Xcode and run the **Tablet** scheme.
 
@@ -221,7 +267,7 @@ Or open `Tablet.xcodeproj` in Xcode and run the **Tablet** scheme.
 
 | Path | What's there |
 |---|---|
-| `Tablet/` | The app: `App/`, `Document/` (document API adoption), `Model/`, `Grid/` (the `NSTableView` grid), `Views/` (SwiftUI), and `MCP/` (the windows the MCP server sees, and its settings). This is a synchronized folder, so new files don't touch the project file. |
+| `Tablet/` | The app for every platform: `App/`, `Document/` (document API adoption), `Model/`, `Grid/` (the `NSTableView` grid, and the `UICollectionView` grid in `+UIKit` files), `Views/` (SwiftUI), `Intents/` (Shortcuts, Siri, and Spotlight), `Platform/` (AppKit and UIKit differences), and `MCP/` (the windows the MCP server sees, and its settings). This is a synchronized folder, so new files don't touch the project file. |
 | `Tablet/AppIcon.icon` | The app icon in Icon Composer's format: a white glass tablet with the asterisk of `SELECT *` cut through it, over a violet field that matches the accent color. The tablet is one SVG layer, and Dark has its own field. Open it in Icon Composer (it ships with Xcode) to edit; the system derives the clear and tinted styles. `docs/images/` has rendered copies for this page. |
 | `TabletQuickLook/` | The Quick Look preview extension embedded in the app. It renders SQLiteCore's `DatabasePreview` as HTML. |
 | `SQLiteCore/` | Swift package with the database engine: read-only opening, schema introspection, keyset paging, and cancellation. Depends only on GRDB, so App Intents and extensions can reuse it. Its `TabletMCP` target is the MCP server (tools and a loopback HTTP server), built on the official MCP Swift SDK. |
@@ -311,4 +357,6 @@ Launch arguments for experiments: `-TabletSelectTable <name>`, `-TabletSort "<co
 `-TabletFilter <text>`, `-TabletScrollBenchmark <seconds>`,
 `-TabletScrollSpeed <points/s>`, `-TabletScrollJumpInterval <seconds>`,
 `-TabletScrollBenchmarkDelay <seconds>`, `-TabletOpenMode readOnly|immutable`,
-`-TabletSidecarAccess NO`, `-TabletFallbackToImmutable NO` and `-TabletQuitWhenDone YES`.
+`-TabletSidecarAccess NO`, `-TabletDenySidecars YES` (blocks a WAL database's `-wal` and `-shm`
+files outside a granted folder, as an iPhone does but the Simulator doesn't),
+`-TabletFallbackToImmutable NO` and `-TabletQuitWhenDone YES`.
