@@ -36,9 +36,26 @@ nonisolated enum SampleDatabase {
                 moveError = error
             }
         }
-        if let error = coordinationError ?? moveError { throw error }
+        if let error = coordinationError ?? moveError {
+            // Another window, or a second tap, got there first.
+            if manager.fileExists(atPath: url.path(percentEncoded: false)) { return url }
+            throw error
+        }
         return url
     }
+
+    #if os(visionOS)
+    /// Puts the sample in Tablet's folder the first time it launches. Apple Vision Pro shows the
+    /// document browser without the launch screen, so there's no button to open the sample.
+    static func addOnFirstLaunch() {
+        let key = "AddedSampleDatabase"
+        guard !UserDefaults.standard.bool(forKey: key) else { return }
+        Task.detached(priority: .utility) {
+            guard (try? make(in: .documentsDirectory)) != nil else { return }
+            UserDefaults.standard.set(true, forKey: key)
+        }
+    }
+    #endif
 
     private static func build(at url: URL) throws {
         var handle: OpaquePointer?
@@ -94,6 +111,7 @@ nonisolated enum SampleDatabase {
             PRIMARY KEY (order_id, book_id)
         ) WITHOUT ROWID;
         CREATE INDEX books_by_author ON books(author_id);
+        CREATE INDEX order_items_by_book ON order_items(book_id);
         CREATE INDEX orders_by_customer ON orders(customer_id, placed_at);
 
         INSERT INTO authors (id, name, born, country) VALUES
@@ -217,6 +235,12 @@ struct OpenSampleButton: View {
             }
         }
         .disabled(isOpening)
+        .task {
+            guard LaunchOptions.opensSample else { return }
+            // The document browser is still being presented.
+            try? await Task.sleep(for: .seconds(2))
+            await open()
+        }
     }
 
     private func open() async {

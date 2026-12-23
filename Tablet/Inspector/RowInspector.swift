@@ -275,10 +275,17 @@ struct StorageBadge: View {
     var body: some View {
         Text(storageClass.rawValue)
             .font(.caption2.weight(.semibold))
-            .foregroundStyle(tint)
-            .padding(.horizontal, 5)
-            .padding(.vertical, 1)
-            .background(tint.opacity(0.14), in: .capsule)
+            #if os(visionOS)
+        .foregroundStyle(.white)
+        .padding(.horizontal, 7)
+        .padding(.vertical, 2)
+        .background(tint, in: .capsule)
+            #else
+        .foregroundStyle(tint)
+        .padding(.horizontal, 5)
+        .padding(.vertical, 1)
+        .background(tint.opacity(0.14), in: .capsule)
+            #endif
             .help("How SQLite stored this value")
     }
 

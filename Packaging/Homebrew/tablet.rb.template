@@ -21,11 +21,11 @@ cask "tablet" do
   app "Tablet.app"
 
   zap trash: [
-    "~/Library/Application Scripts/io.github.ajevans99.Tablet",
-    "~/Library/Application Support/com.apple.sharedfilelist/com.apple.LSSharedFileList.ApplicationRecentDocuments/io.github.ajevans99.tablet.sfl*",
-    "~/Library/Containers/io.github.ajevans99.Tablet",
-    "~/Library/Containers/io.github.ajevans99.Tablet.QuickLook",
-    "~/Library/Preferences/io.github.ajevans99.Tablet.plist",
-    "~/Library/Saved Application State/io.github.ajevans99.Tablet.savedState",
+    "~/Library/Application Scripts/us.atlasapps.apps.tablet",
+    "~/Library/Application Support/com.apple.sharedfilelist/com.apple.LSSharedFileList.ApplicationRecentDocuments/us.atlasapps.apps.tablet.sfl*",
+    "~/Library/Containers/us.atlasapps.apps.tablet",
+    "~/Library/Containers/us.atlasapps.apps.tablet.QuickLook",
+    "~/Library/Preferences/us.atlasapps.apps.tablet.plist",
+    "~/Library/Saved Application State/us.atlasapps.apps.tablet.savedState",
   ]
 end

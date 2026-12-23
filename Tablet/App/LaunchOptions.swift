@@ -24,6 +24,25 @@ nonisolated enum LaunchOptions {
     /// `-TabletSelectTable name` selects a table when a document opens.
     static var initialTable: String? { defaults.string(forKey: "TabletSelectTable") }
 
+    /// `-TabletOpenSample YES` opens the sample database at launch on iPhone, iPad and Apple Vision
+    /// Pro, for screenshots.
+    static var opensSample: Bool { flag("TabletOpenSample", default: false) }
+
+    /// `-TabletShow structure|diagram|inspector` opens that part of the window with the database,
+    /// for screenshots.
+    static var initialPane: String? { defaults.string(forKey: "TabletShow") }
+
+    /// `-TabletFocus "row column"` focuses a cell of the first table shown, for screenshots.
+    static var initialFocus: (row: Int, column: String)? {
+        guard let parts = defaults.string(forKey: "TabletFocus")?.split(separator: " ", maxSplits: 1), parts.count == 2,
+            let row = Int(parts[0]), row > 0
+        else { return nil }
+        return (row - 1, String(parts[1]))
+    }
+
+    /// `-TabletQuery "SQL"` runs a query and shows its rows, for screenshots.
+    static var initialQuery: String? { defaults.string(forKey: "TabletQuery") }
+
     /// `-TabletSort "column [desc]"` sorts the first table shown (performance harness).
     static var initialSort: SortSpec? {
         guard let text = defaults.string(forKey: "TabletSort"), !text.isEmpty else { return nil }

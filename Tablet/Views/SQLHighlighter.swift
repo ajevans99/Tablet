@@ -20,17 +20,32 @@ enum SQLHighlighter {
         var text: Substring
     }
 
+    private enum Palette {
+        #if os(visionOS)
+        // Paler than the system colors, which are hard to read on glass.
+        static let keyword = PlatformColor(red: 1, green: 0.68, blue: 0.84, alpha: 1)
+        static let type = PlatformColor(red: 0.60, green: 0.93, blue: 0.93, alpha: 1)
+        static let string = PlatformColor(red: 1, green: 0.79, blue: 0.62, alpha: 1)
+        static let number = PlatformColor(red: 0.72, green: 0.85, blue: 1, alpha: 1)
+        #else
+        static let keyword = PlatformColor.systemPink
+        static let type = PlatformColor.systemTeal
+        static let string = PlatformColor.systemRed
+        static let number = PlatformColor.systemBlue
+        #endif
+    }
+
     static func highlight(_ sql: String) -> AttributedString {
         var result = AttributedString()
         for token in tokens(in: sql) {
             var piece = AttributedString(token.text)
             switch token.kind {
             case .keyword:
-                piece.foregroundColor = .pink
+                piece.foregroundColor = Color(Palette.keyword)
                 piece.inlinePresentationIntent = .stronglyEmphasized
-            case .type: piece.foregroundColor = .teal
-            case .string: piece.foregroundColor = .red
-            case .number: piece.foregroundColor = .blue
+            case .type: piece.foregroundColor = Color(Palette.type)
+            case .string: piece.foregroundColor = Color(Palette.string)
+            case .number: piece.foregroundColor = Color(Palette.number)
             case .comment: piece.foregroundColor = .secondary
             case .quotedIdentifier: piece.foregroundColor = .primary
             case .identifier, .punctuation, .whitespace: break
@@ -148,10 +163,10 @@ extension SQLHighlighter {
 
     private static func color(for kind: Kind) -> PlatformColor? {
         switch kind {
-        case .keyword: .systemPink
-        case .type: .systemTeal
-        case .string: .systemRed
-        case .number: .systemBlue
+        case .keyword: Palette.keyword
+        case .type: Palette.type
+        case .string: Palette.string
+        case .number: Palette.number
         case .comment: commentColor
         case .identifier, .quotedIdentifier, .punctuation, .whitespace: nil
         }

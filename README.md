@@ -30,8 +30,8 @@ Tablet requires macOS 27 on a Mac with Apple silicon.
 - **Homebrew:** Run `brew install --cask ajevans99/tap/tablet`. To update, run
   `brew upgrade --cask tablet`.
 
-The iPhone, iPad, and Apple Vision Pro versions aren't distributed yet. To try them, build from
-source; see [Build, run, and test](#build-run-and-test).
+The iPhone, iPad, and Apple Vision Pro versions aren't in the App Store yet. To try them, build
+from source; see [Build, run, and test](#build-run-and-test).
 
 Releases are signed with Developer ID and notarized by Apple, so they open without a Gatekeeper
 warning. Each release includes a SHA-256 checksum and a build attestation that you can verify with
@@ -336,7 +336,7 @@ swift Perf/bench.swift scroll $APP Perf/Fixtures/million.sqlite --table events -
 The app logs machine-readable `TABLET_*` lines that the harness reads:
 
 ```sh
-log show --last 5m --predicate 'subsystem == "io.github.ajevans99.Tablet"' --style compact | grep TABLET_
+log show --last 5m --predicate 'subsystem == "us.atlasapps.apps.tablet"' --style compact | grep TABLET_
 ```
 
 Sorted and filtered scrolling: add `--sort "note desc"` or `--filter "amount > 10"` to
@@ -359,4 +359,6 @@ Launch arguments for experiments: `-TabletSelectTable <name>`, `-TabletSort "<co
 `-TabletScrollBenchmarkDelay <seconds>`, `-TabletOpenMode readOnly|immutable`,
 `-TabletSidecarAccess NO`, `-TabletDenySidecars YES` (blocks a WAL database's `-wal` and `-shm`
 files outside a granted folder, as an iPhone does but the Simulator doesn't),
-`-TabletFallbackToImmutable NO` and `-TabletQuitWhenDone YES`.
+`-TabletFallbackToImmutable NO` and `-TabletQuitWhenDone YES`. For screenshots:
+`-TabletOpenSample YES`, `-TabletShow structure|diagram|inspector`, `-TabletFocus "<row> <column>"`,
+and `-TabletQuery "<SQL>"`.

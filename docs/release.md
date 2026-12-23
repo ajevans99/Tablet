@@ -2,9 +2,9 @@
 
 Tablet for Mac ships as a disk image signed with a Developer ID certificate and notarized by
 Apple, on [GitHub Releases](https://github.com/ajevans99/Tablet/releases), and as a Homebrew cask
-in [ajevans99/homebrew-tap](https://github.com/ajevans99/homebrew-tap). The iPhone, iPad and Apple
-Vision Pro versions aren't distributed yet: that needs an App Store Connect record,
-distribution signing and a TestFlight workflow. For the Mac, two workflows do the work:
+in [ajevans99/homebrew-tap](https://github.com/ajevans99/homebrew-tap). The App Store
+versions, for every platform, are built and submitted by hand; see
+[docs/app-store.md](app-store.md). For the disk image, two workflows do the work:
 
 | Workflow | Runs on | Does |
 |---|---|---|

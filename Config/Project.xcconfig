@@ -6,7 +6,7 @@
 MARKETING_VERSION = 0.1.0
 CURRENT_PROJECT_VERSION = 1
 // Tablet's bundle ID, which its extensions' IDs start with. Override it in Local.xcconfig.
-TABLET_BUNDLE_IDENTIFIER = io.github.ajevans99.Tablet
+TABLET_BUNDLE_IDENTIFIER = us.atlasapps.apps.tablet
 
 // One target per product for Mac, iPhone, iPad and Apple Vision Pro. Platform-specific settings use
 // [sdk=…] conditions; platform-specific code uses #if os(…).

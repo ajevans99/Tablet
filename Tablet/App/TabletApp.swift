@@ -10,6 +10,9 @@ struct TabletApp: App {
     init() {
         // Shortcuts forgets the databases and tables in App Shortcuts when Tablet updates.
         TabletShortcuts.updateAppShortcutParameters()
+        #if os(visionOS)
+        SampleDatabase.addOnFirstLaunch()
+        #endif
     }
 
     var body: some Scene {

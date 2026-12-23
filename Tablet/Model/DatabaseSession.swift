@@ -276,6 +276,31 @@ final class DatabaseSession {
         }
     }
 
+    /// Shows what the launch options ask for, once the first table has rows.
+    private func applyLaunchOptions() {
+        if let focus = LaunchOptions.initialFocus, let grid = tableGrid,
+            grid.columns.contains(where: { $0.name == focus.column })
+        {
+            grid.requestSelection(row: focus.row, column: focus.column)
+        }
+        switch LaunchOptions.initialPane {
+        case "structure": detailMode = .structure
+        case "diagram": detailMode = .diagram
+        case "inspector": showsInspector = true
+        default: break
+        }
+        if let sql = LaunchOptions.initialQuery {
+            newQuery(sql: sql)
+            runQuery()
+            #if !os(macOS)
+            Task {
+                try? await Task.sleep(for: .seconds(1))
+                Platform.dismissKeyboard()
+            }
+            #endif
+        }
+    }
+
     private func install(_ prepared: PreparedTable?) {
         tableGrid?.stop()
         guard let prepared else {
@@ -288,7 +313,10 @@ final class DatabaseSession {
         if !reportedFirstRows {
             reportedFirstRows = true
             let table = prepared.description.ref.name
-            model.onFirstRows = { [weak self] stages in self?.reportFirstRows(table: table, stages: stages) }
+            model.onFirstRows = { [weak self] stages in
+                self?.reportFirstRows(table: table, stages: stages)
+                self?.applyLaunchOptions()
+            }
         }
         selectedDescription = prepared.description
         tableGrid = model

@@ -14,7 +14,14 @@ enum GridColors {
     static let stripe = UIColor.secondarySystemBackground.withAlphaComponent(0.6)
     static let separator = UIColor.separator
 
-    static func selection(_ tint: UIColor) -> UIColor { tint.withAlphaComponent(0.18) }
+    static func selection(_ tint: UIColor) -> UIColor {
+        #if os(visionOS)
+        // A tint this faint doesn't show on glass.
+        .white.withAlphaComponent(0.28)
+        #else
+        tint.withAlphaComponent(0.18)
+        #endif
+    }
 }
 
 /// Sizes the Mac grid uses, scaled with the text.

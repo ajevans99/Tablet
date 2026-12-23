@@ -63,14 +63,22 @@ browser inside any document app shows the app's own folder as empty.
 | Quick Look extension | Finder | Files |
 | iOS Simulator databases, MCP server | Yes | No |
 
+### On Apple Vision Pro
+
+visionOS shows the document browser without `DocumentGroupLaunchScene`, so there's no button for the
+sample. Tablet adds it to its folder in Files the first time it launches instead. Windows are glass,
+where the accent color, the system's red and pink, and a faint selection tint are hard to see, so
+visionOS has its own accent color, SQL colors and selection. It also doesn't take Icon Composer
+files: its icon is `AppIconVision` in the asset catalog, drawn from the same artwork.
+
 ## Consequences
 
 - The Mac app keeps its bundle, sandbox, signing and release process. `archive.sh` builds
   `generic/platform=macOS`, and `xcodebuild` without a destination still picks macOS.
 - CI builds Release for generic iOS and visionOS devices without signing
-  ([docs/ci.md](../ci.md)). The release workflow ships only the Mac app. Distributing the
-  others needs an App Store Connect record, distribution signing and a TestFlight workflow.
+  ([docs/ci.md](../ci.md)). The release workflow ships only the Mac app. The App
+  Store builds of all three are made by hand ([docs/app-store.md](../app-store.md)).
 - `.swift-format` sets `indentConditionalCompilationBlocks` to `false`, so an `#if` inside a
   modifier chain doesn't reindent the whole view.
-- iPhone and iPad were checked in the iOS 27.3 simulator. The visionOS app builds but hasn't run,
-  because the visionOS simulator runtime wasn't installed.
+- iPhone and iPad were checked in the iOS 27.3 simulator. The visionOS app was checked in the
+  visionOS 27.3 simulator by launching it into each view, not by hand: gestures there are untested.

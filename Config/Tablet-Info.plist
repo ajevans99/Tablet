@@ -42,6 +42,8 @@
 			<string>SQLite Sidecar File</string>
 			<key>CFBundleTypeRole</key>
 			<string>Editor</string>
+			<key>LSHandlerRank</key>
+			<string>None</string>
 			<key>NSIsRelatedItemType</key>
 			<true/>
 			<key>CFBundleTypeExtensions</key>

@@ -4,7 +4,7 @@ import os
 
 /// Logging and signposts. The performance harness reads `TABLET_*` lines with `log show`.
 nonisolated enum Telemetry {
-    static let subsystem = "io.github.ajevans99.Tablet"
+    static let subsystem = "us.atlasapps.apps.tablet"
     static let logger = Logger(subsystem: subsystem, category: "Tablet")
     static let signposter = OSSignposter(subsystem: subsystem, category: "Grid")
 

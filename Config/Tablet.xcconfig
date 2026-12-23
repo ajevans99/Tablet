@@ -7,6 +7,8 @@ GENERATE_INFOPLIST_FILE = YES
 INFOPLIST_FILE = Config/Tablet-Info.plist
 INFOPLIST_KEY_CFBundleDisplayName = Tablet
 INFOPLIST_KEY_LSApplicationCategoryType = public.app-category.developer-tools
+// Export compliance: Tablet's only cryptography is hashing and the MCP server's access token.
+INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO
 INFOPLIST_KEY_NSHumanReadableCopyright = Copyright © 2026 Tablet contributors. Released under the MIT License.
 
 // One codebase for the Mac App Store and Developer ID: both builds are sandboxed
@@ -31,7 +33,11 @@ INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPo
 INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
 
 ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon
+// visionOS doesn't take Icon Composer files, only an image stack: a violet back and the tablet.
+ASSETCATALOG_COMPILER_APPICON_NAME[sdk=xr*] = AppIconVision
 ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor
+// Paler, to show on glass.
+ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME[sdk=xr*] = AccentColorVision
 ENABLE_PREVIEWS = YES
 LD_RUNPATH_SEARCH_PATHS = $(inherited) @executable_path/Frameworks
 LD_RUNPATH_SEARCH_PATHS[sdk=macosx*] = $(inherited) @executable_path/../Frameworks

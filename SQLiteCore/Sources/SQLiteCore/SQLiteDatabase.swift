@@ -70,7 +70,7 @@ public final class SQLiteDatabase: Sendable {
     /// Shared with ``makeBackgroundConnection()``'s connections.
     let schemaCache: SchemaCache
 
-    static let signposter = OSSignposter(subsystem: "io.github.ajevans99.Tablet", category: "SQLiteCore")
+    static let signposter = OSSignposter(subsystem: "us.atlasapps.apps.tablet", category: "SQLiteCore")
 
     /// Opens `url` read-only. Cheap: reads the 100-byte header and the first page of the schema.
     ///

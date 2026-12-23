@@ -38,7 +38,9 @@ struct SettingsSheet: View {
                     LabeledContent("Version", value: Self.version)
                     Link("Tablet Help", destination: ProjectLinks.help)
                     Link("Release Notes", destination: ProjectLinks.releases)
+                    Link("Get Support", destination: ProjectLinks.support)
                     Link("Report an Issue", destination: ProjectLinks.newIssue)
+                    Link("Privacy Policy", destination: ProjectLinks.privacyPolicy)
                     NavigationLink("Acknowledgements") { AcknowledgementsView().toolbarRole(.navigationStack) }
                 }
             }

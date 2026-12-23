@@ -26,7 +26,7 @@ let budgetOpenMs = 1_000.0
 /// Budget 2, "no scroll hitches": hitch time per second of scrolling must stay in the range Apple
 /// calls good. A single dropped frame from system noise doesn't fail the check; sustained jank does.
 let budgetHitchMsPerSecond = 5.0
-let subsystem = "io.github.ajevans99.Tablet"
+let subsystem = "us.atlasapps.apps.tablet"
 
 // MARK: - Page cache
 

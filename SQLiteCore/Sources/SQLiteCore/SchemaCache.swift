@@ -12,7 +12,7 @@ final class SchemaCache: Sendable {
     }
 
     private let state = Mutex<Entry?>(nil)
-    private static let logger = Logger(subsystem: "io.github.ajevans99.Tablet", category: "CoreData")
+    private static let logger = Logger(subsystem: "us.atlasapps.apps.tablet", category: "CoreData")
 
     /// The database's Core Data model, or `nil` for a database Core Data didn't make.
     func coreDataStore(_ db: Database) throws -> CoreDataStore? {

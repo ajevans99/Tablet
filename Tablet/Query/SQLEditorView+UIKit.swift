@@ -61,8 +61,9 @@ struct SQLEditorView: UIViewRepresentable {
             coordinator.isLoading = true
             textView.text = editor.sql
             let length = (editor.sql as NSString).length
-            let selection = NSIntersectionRange(editor.selectedRange, NSRange(location: 0, length: length))
-            textView.selectedRange = selection.location == NSNotFound ? NSRange(location: length, length: 0) : selection
+            // Not NSIntersectionRange, which puts a cursor at the end of the text at its start.
+            let start = min(editor.selectedRange.location, length)
+            textView.selectedRange = NSRange(location: start, length: min(editor.selectedRange.length, length - start))
             textView.scrollRangeToVisible(textView.selectedRange)
             coordinator.isLoading = false
             textView.updateCompletions()
@@ -171,7 +172,10 @@ final class SQLTextView: UITextView {
         let context = SQLCompletionContext(range: range, in: text)
         // Only once something is typed, or right after `orders.`.
         guard !context.partial.isEmpty || context.qualifier != nil else { return [] }
-        return Array(context.candidates(from: completionProvider).prefix(30))
+        let candidates = context.candidates(from: completionProvider)
+        // Nothing to offer once the word is complete.
+        if candidates.count == 1, candidates[0].caseInsensitiveCompare(context.partial) == .orderedSame { return [] }
+        return Array(candidates.prefix(30))
     }
 
     override func becomeFirstResponder() -> Bool {
