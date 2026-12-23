@@ -22,7 +22,8 @@ struct DataGrid: NSViewRepresentable {
         tableView.style = .fullWidth
         tableView.usesAutomaticRowHeights = false
         tableView.intercellSpacing = NSSize(width: 0, height: 0)
-        tableView.gridColor = NSColor.separatorColor.withAlphaComponent(0.35)
+        // As is, to match the line AppKit draws under each row and follow light and dark mode.
+        tableView.gridColor = .separatorColor
         tableView.columnAutoresizingStyle = .noColumnAutoresizing
         tableView.allowsColumnReordering = true
         tableView.allowsColumnResizing = true
@@ -30,7 +31,6 @@ struct DataGrid: NSViewRepresentable {
         tableView.allowsEmptySelection = true
         tableView.selectionHighlightStyle = .regular
         tableView.setAccessibilityLabel("Rows")
-        tableView.headerView = GridHeaderView(frame: tableView.headerView?.frame ?? .zero)
 
         let scrollView = GridScrollView()
         scrollView.documentView = tableView
@@ -74,8 +74,6 @@ struct DataGrid: NSViewRepresentable {
         private var didAutosize = false
         /// A sort or filter changed after autosizing: widen the columns to the new first page.
         private var refitsColumnsOnFirstPage = false
-        /// The horizontal scroll offset the header was last drawn at.
-        private var drawnHeaderOffset: CGFloat = 0
         private var benchmark: ScrollBenchmark?
         private var appearance: GridAppearance?
         /// Columns whose width the user set, here or in an earlier session; autosizing leaves them.
@@ -531,11 +529,7 @@ struct DataGrid: NSViewRepresentable {
         private func visibleRowsChanged() {
             guard let tableView, let model else { return }
             let visibleRect = tableView.visibleRect
-            if visibleRect.minX != drawnHeaderOffset, let headerView = tableView.headerView {
-                // The header leaves the pinned corner blank wherever it is now.
-                drawnHeaderOffset = visibleRect.minX
-                headerView.setNeedsDisplay(headerView.visibleRect)
-            }
+            (scrollView as? GridScrollView)?.gutterHeader.coversTitles = visibleRect.minX > 0
             tableView.gutter?.layoutTiles()
             let visible = tableView.rows(in: visibleRect)
             model.prefetch(rows: visible.location..<visible.location + max(visible.length, 1))

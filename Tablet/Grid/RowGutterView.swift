@@ -16,8 +16,8 @@ import AppKit
 ///
 /// Instead a few layers of ``rowsPerTile`` rows each sit over the visible rows and one tile
 /// either side, recycled as the grid scrolls, and redraw only when their rows, selection,
-/// labels or appearance change. They draw what the table draws there: the row backgrounds or
-/// hairlines, the selection and the numbers.
+/// labels or appearance change. They draw what the table draws there: the alternating rows or
+/// hairlines, the selection and the numbers. ``GridScrollView`` puts the background behind them.
 final class RowGutterView: NSView {
     static let rowsPerTile = 32
 
@@ -133,7 +133,6 @@ final class RowGutterTile: CALayer {
 
     nonisolated override init() {
         super.init()
-        isOpaque = true
         needsDisplayOnBoundsChange = false
     }
 
@@ -195,8 +194,6 @@ final class RowGutterTile: CALayer {
         func rect(_ row: Int) -> CGRect {
             CGRect(x: 0, y: CGFloat(row - firstRow) * height, width: bounds.width, height: height)
         }
-        context.setFillColor(background)
-        context.fill(bounds)
         // The alternating colors are translucent over the table's background.
         for (phase, stripe) in stripes.enumerated() where stripe != background {
             context.setFillColor(stripe)
@@ -293,39 +290,70 @@ nonisolated final class RowNumberGlyphs: @unchecked Sendable {
     }
 }
 
-/// The table's header. It leaves the corner above ``RowGutterView`` empty however far the grid
-/// scrolls sideways, so the pinned row numbers have a blank header like the column they cover.
-/// The grid redraws it whenever it scrolls sideways.
-final class GridHeaderView: NSTableHeaderView {
-    override func draw(_ dirtyRect: NSRect) {
-        guard let gutter = (tableView as? GridTableView)?.gutter, visibleRect.minX > 0 else {
-            super.draw(dirtyRect)
-            return
-        }
-        let corner = NSRect(x: visibleRect.minX, y: bounds.minY, width: gutter.frame.width, height: bounds.height)
-        NSGraphicsContext.saveGraphicsState()
-        let clip = NSBezierPath(rect: bounds)
-        clip.append(NSBezierPath(rect: corner))
-        clip.windingRule = .evenOdd
-        clip.addClip()
-        super.draw(dirtyRect)
-        NSGraphicsContext.restoreGraphicsState()
-    }
-}
-
-/// A click target over the header's pinned corner: clicking it restores the table's natural
-/// order, like clicking the row-number column's header.
-final class RowGutterHeaderView: NSView {
-    weak var tableView: NSTableView?
-
+/// The header's background: the rows' background, which macOS tints with the desktop picture in dark
+/// mode, under a wash that sets the header apart. It hides the rows that scroll under the header.
+final class GridHeaderBackground: NSView {
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
-        toolTip = String(localized: "Row number. Click to clear the sort.")
+        for view in [NSVisualEffectView.contentBackground(), GridHeaderWash()] {
+            view.frame = bounds
+            view.autoresizingMask = [.width, .height]
+            addSubview(view)
+        }
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+}
+
+private final class GridHeaderWash: NSView {
+    override var wantsUpdateLayer: Bool { true }
+
+    override func updateLayer() {
+        let isDark = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        layer?.backgroundColor = isDark ? CGColor(gray: 1, alpha: 0.09) : CGColor(gray: 0, alpha: 0.035)
+    }
+}
+
+/// The header's pinned corner: clicking it restores the table's natural order, like clicking the
+/// row-number column's header. Once the grid scrolls sideways it also covers the column titles
+/// that pass under it, so the pinned row numbers have a blank header like the column they cover.
+final class RowGutterHeaderView: NSView {
+    weak var tableView: NSTableView?
+    private let cover = GridHeaderBackground()
+
+    /// Whether column titles are under the corner.
+    var coversTitles: Bool {
+        get { !cover.isHidden }
+        set { if cover.isHidden == newValue { cover.isHidden = !newValue } }
+    }
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        toolTip = String(localized: "Row number. Click to clear the sort.")
+        let line = NSBox(frame: NSRect(x: 0, y: 0, width: bounds.width, height: 1))
+        line.boxType = .custom
+        line.borderWidth = 0
+        line.fillColor = .separatorColor
+        line.autoresizingMask = [.width, .maxYMargin]
+        cover.frame = bounds
+        cover.autoresizingMask = [.width, .height]
+        cover.isHidden = true
+        cover.addSubview(line)
+        addSubview(cover)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        super.hitTest(point) == nil ? nil : self
     }
 
     override func mouseDown(with event: NSEvent) {
@@ -334,10 +362,28 @@ final class RowGutterHeaderView: NSView {
     }
 }
 
+extension NSVisualEffectView {
+    /// The background a scroll view gives its content, desktop tint included. Painting
+    /// `controlBackgroundColor` instead leaves the tint out, which looks brown beside it.
+    static func contentBackground() -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.material = .contentBackground
+        view.blendingMode = .behindWindow
+        view.state = .followsWindowActiveState
+        return view
+    }
+}
+
 /// The grid's scroll view: pins ``RowGutterHeaderView`` over the leading end of the table's
-/// header, which scrolls sideways with the rows.
+/// header, which scrolls sideways with the rows, and puts a background behind the row numbers,
+/// over the cells that scroll under them.
+///
+/// The header has to be a plain `NSTableHeaderView`. When a subclass overrides `draw(_:)`, AppKit
+/// paints the header a flat gray instead of blending it with the background.
 final class GridScrollView: NSScrollView {
     let gutterHeader = RowGutterHeaderView()
+    private let gutterBackground = NSVisualEffectView.contentBackground()
+    private let headerBackground = GridHeaderBackground()
     /// Called after the scroll view lays out its parts, which can move the floating subviews.
     var didTile: (() -> Void)?
 
@@ -348,12 +394,17 @@ final class GridScrollView: NSScrollView {
     }
 
     func layoutGutterHeader() {
-        guard let tableView = documentView as? NSTableView, let headerClip = tableView.headerView?.superview,
-            headerClip.superview === self, tableView.numberOfColumns > 0
+        guard let tableView = documentView as? NSTableView, let headerView = tableView.headerView,
+            let headerClip = headerView.superview, headerClip.superview === self, tableView.numberOfColumns > 0
         else {
             gutterHeader.isHidden = true
+            gutterBackground.isHidden = true
             return
         }
+        if headerBackground.superview !== headerClip {
+            headerClip.addSubview(headerBackground, positioned: .below, relativeTo: headerView)
+        }
+        if headerBackground.frame != headerView.frame { headerBackground.frame = headerView.frame }
         if let clipIndex = subviews.firstIndex(of: headerClip),
             (subviews.firstIndex(of: gutterHeader) ?? -1) < clipIndex
         {
@@ -365,6 +416,15 @@ final class GridScrollView: NSScrollView {
         let width = tableView.rect(ofColumn: 0).maxX
         let frame = NSRect(x: headerClip.frame.minX, y: headerClip.frame.minY, width: width, height: headerClip.frame.height)
         if gutterHeader.frame != frame { gutterHeader.frame = frame }
+        gutterHeader.coversTitles = tableView.visibleRect.minX > 0
+
+        // Just above the rows, so below the floating row numbers and the header.
+        if let rowsIndex = subviews.firstIndex(of: contentView), subviews.firstIndex(of: gutterBackground) != rowsIndex + 1 {
+            addSubview(gutterBackground, positioned: .above, relativeTo: contentView)
+        }
+        gutterBackground.isHidden = false
+        let background = NSRect(x: contentView.frame.minX, y: contentView.frame.minY, width: width, height: contentView.frame.height)
+        if gutterBackground.frame != background { gutterBackground.frame = background }
     }
 }
 #endif
