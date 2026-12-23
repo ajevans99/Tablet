@@ -246,7 +246,7 @@ struct SessionView: View {
             let title = session.summary(for: session.selection).flatMap { session.coreData?.title(of: $0) }
             parts.append(title.map { "\($0) (\(table))" } ?? table)
         }
-        parts.append(session.openMode == .immutable ? "Read-only snapshot" : "Read-only")
+        if session.openMode == .immutable { parts.append("Snapshot") }
         if let size = session.opened.info.fileSize {
             parts.append(size.formatted(.byteCount(style: .file)))
         }

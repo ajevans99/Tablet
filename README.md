@@ -10,13 +10,13 @@
 A native SQLite browser for Mac, iPhone, iPad, and Apple Vision Pro. Open source under the
 [MIT License](LICENSE).
 
-Tablet opens databases of any size read-only, browses tables in a virtualized grid that keeps
-each value's SQLite storage class visible (numbers, text, NULL, and BLOBs), and runs in the App
-Sandbox. It's built with SwiftUI's 2027 document API, `NSTableView` on the Mac,
+Tablet opens databases of any size, follows the keys between tables, and runs SQL. Its virtualized
+grid keeps each value's SQLite storage class visible (numbers, text, NULL, and BLOBs), and it runs in
+the App Sandbox. It's built with SwiftUI's 2027 document API, `NSTableView` on the Mac,
 `UICollectionView` on the other platforms, and [GRDB](https://github.com/groue/GRDB.swift).
 
-> **Status:** Version 0.1 is a read-only browser with read-only SQL queries. It doesn't edit
-> databases yet. See [CHANGELOG.md](CHANGELOG.md) for the changes in each version,
+> **Status:** Version 0.1 browses and queries databases. It doesn't edit them yet. See
+> [CHANGELOG.md](CHANGELOG.md) for the changes in each version,
 > [docs/spike-results.md](docs/spike-results.md) for spike measurements and findings, and
 > [docs/decisions](docs/decisions/README.md) for engine decisions. To contribute, start with
 > [CONTRIBUTING.md](CONTRIBUTING.md).

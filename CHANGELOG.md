@@ -7,12 +7,12 @@ version as that GitHub release's notes; see [docs/release.md](docs/release.md).
 
 ## [0.1.0] - Unreleased
 
-The first public release: a read-only SQLite browser for macOS 27 on Apple silicon.
+The first public release: a native SQLite browser for macOS 27 on Apple silicon.
 
 ### Added
 
-- Opens databases of any size read-only, in the App Sandbox, and shows the first rows of a 10 GB
-  file in under a second.
+- Opens databases of any size, in the App Sandbox, and shows the first rows of a 10 GB file in under
+  a second.
 - A virtualized grid that keeps each value's storage class visible (numbers, text, NULL, and
   BLOBs), with pinned row numbers, remembered column widths, row density, and alternating row
   colors.
@@ -44,7 +44,7 @@ The first public release: a read-only SQLite browser for macOS 27 on Apple silic
   table, column, index, view, and trigger, and each table's removed, added, and changed rows,
   matched by primary key, with changed values side by side.
 - Copying as tab-separated text or JSON, and exporting to CSV, TSV, or JSON.
-- Read-only SQL queries (⌥⌘N): an editor with syntax highlighting and name completion that runs
+- SQL queries (⌥⌘N): an editor with syntax highlighting and name completion that runs
   the statement at the insertion point (⌘Return); results in the same grid, with sorting,
   filters, export, and followable foreign keys; `PRAGMA` and `EXPLAIN` output; and saved queries
   and history for each database.

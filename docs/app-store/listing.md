@@ -20,7 +20,7 @@ one app record. [docs/app-store.md](../app-store.md) has the steps.
 
 ## Promotional text
 
-Open a SQLite database and see what’s inside. Tablet is free, native, and read-only, so your data stays exactly as it was.
+Open a SQLite database and see what’s inside. Browse millions of rows, follow foreign keys, and write SQL in a free, native app.
 
 ## Keywords
 
@@ -31,7 +31,7 @@ sql,sqlite3,db,viewer,query,table,schema,core data,swiftdata,developer,csv,json,
 The same for every platform, except the last section, which is for the Mac only.
 
 ```text
-Tablet shows you what’s in a SQLite database. It opens files read-only, so nothing you do can change them.
+Tablet shows you what’s in a SQLite database. Browse huge tables, follow the connections between them, and answer questions with SQL, all in a native app.
 
 BROWSE
 • Scroll through tables with millions of rows.
