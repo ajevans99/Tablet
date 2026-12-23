@@ -90,10 +90,11 @@ private struct SessionView: View {
                     Picker("Show", selection: $session.detailMode) {
                         Label("Data", systemImage: "tablecells").tag(DetailMode.data)
                         Label("Structure", systemImage: "list.bullet.rectangle").tag(DetailMode.structure)
+                        Label("Diagram", systemImage: "point.3.connected.trianglepath.dotted").tag(DetailMode.diagram)
                     }
                     .pickerStyle(.segmented)
                     .labelStyle(.titleOnly)
-                    .help("Show the table’s rows or its structure")
+                    .help("Show the table’s rows, its structure, or a diagram of every table and the keys between them")
                 }
             }
             // In a narrow window the toolbar drops low-priority items into its overflow menu

@@ -212,11 +212,10 @@ public struct TableDescription: Sendable, Hashable {
     /// `collation` (`nil` for the column's own): one that leads with the column, in that
     /// collation. Column names match case-insensitively, as in SQL.
     public func canLookUp(_ column: String, collation: String? = nil) -> Bool {
-        func same(_ a: String, _ b: String) -> Bool { a.caseInsensitiveCompare(b) == .orderedSame }
-        if let alias = rowIDAliasColumn, same(alias, column) { return true }
+        if let alias = rowIDAliasColumn, alias.isSameSQLName(as: column) { return true }
         return indexes.contains { index in
-            guard !index.isPartial, let first = index.columns.first, same(first, column) else { return false }
-            return collation.map { same($0, index.collations.first ?? "BINARY") } ?? true
+            guard !index.isPartial, let first = index.columns.first, first.isSameSQLName(as: column) else { return false }
+            return collation.map { $0.isSameSQLName(as: index.collations.first ?? "BINARY") } ?? true
         }
     }
 
@@ -224,14 +223,14 @@ public struct TableDescription: Sendable, Hashable {
     /// of the unique index on exactly those columns (which SQLite requires the parent key to
     /// have), or `nil` (`BINARY`) for the rowid.
     func keyCollations(_ columns: [String]) -> [String?] {
-        let wanted = Set(columns.map { $0.lowercased() })
+        let wanted = Set(columns.map(\.sqliteFolded))
         guard
             let index = indexes.first(where: {
-                $0.isUnique && !$0.isPartial && $0.columns.count == columns.count && Set($0.columns.map { $0.lowercased() }) == wanted
+                $0.isUnique && !$0.isPartial && $0.columns.count == columns.count && Set($0.columns.map(\.sqliteFolded)) == wanted
             })
         else { return columns.map { _ in nil } }
         return columns.map { column in
-            index.columns.firstIndex { $0.caseInsensitiveCompare(column) == .orderedSame }.flatMap {
+            index.columns.firstIndex { $0.isSameSQLName(as: column) }.flatMap {
                 $0 < index.collations.count ? index.collations[$0] : nil
             }
         }

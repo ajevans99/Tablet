@@ -24,6 +24,8 @@ The first public release: a read-only SQLite browser for macOS 27 on Apple silic
 - Foreign keys you can follow: click the arrow that appears on a key value, ⌘-click it, or use the
   context menu or the inspector, which previews the referenced row. Back and Forward (⌘[ and ⌘])
   in the toolbar and Go menu, and a message when a key is NULL or refers to a missing row.
+- A diagram of every table and the foreign keys between them (⌘3), laid out in columns from
+  referred-to tables to the tables that refer to them, with zoom and Keys Only.
 - Referenced By: the inspector shows the rows in other tables that refer to the focused row,
   counted per foreign key, and opens them; the Structure view lists the keys that refer to a table.
 - Copy as tab-separated text or JSON, and export to CSV, TSV or JSON.

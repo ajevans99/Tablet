@@ -54,7 +54,7 @@ an option to show performance details (page and open timings).
   `note is null`, `"Order Date" >= 2024-01-01`. Press Return to keep a filter as a token and add
   another; all tokens must match. The status bar shows the number of matches, and Stop (⌘.)
   goes back to the previous rows while a filter or sort is still running.
-- **Structure** (⌘2, or the Data/Structure switch in the toolbar) lists columns with their
+- **Structure** (⌘2, or the switch in the toolbar) lists columns with their
   declared types and constraints, indexes, foreign keys (click one to open the referenced
   table), the keys in other tables that refer to this one (Referenced By), triggers and the
   table's `CREATE` statement. Virtual tables that need a SQLite module
@@ -74,6 +74,10 @@ an option to show performance details (page and open timings).
   they were left: the table, its sort and filter, the focused cell, and the sidebar and inspector.
   The File menu leaves out the document commands that don't apply to a read-only viewer (New, Save,
   Duplicate, Rename, Move To, Revert To); Share is still there.
+- **Diagram** (⌘3) draws every table and the foreign keys between them, each table to the right
+  of the tables it refers to, starting at the selected table. Click a table to select it,
+  double-click it to show its rows; hover over one to highlight its keys. Keys Only hides the
+  other columns of large schemas; pinch or use ⌘= / ⌘- / ⌘0 to zoom.
 - **Jump To** (⌘K) finds any table, view or column by a few of its letters. Type `orders.tot` to
   narrow columns to a table; choosing a column selects a row and focuses that column.
 - **Foreign keys**: an arrow after a column's name marks a foreign key. Hover over one of its values
@@ -125,7 +129,7 @@ an option to show performance details (page and open timings).
 | ⌘O | Open a database |
 | ⌘T | Open a database in a new tab of this window |
 | ⇧⌘1 | Show the welcome window (recent databases) |
-| ⌘1 / ⌘2 | Show the table's data / structure |
+| ⌘1 / ⌘2 / ⌘3 | Show the table's data / structure / the diagram of all tables |
 | ⌃⌘S | Show or hide the sidebar |
 | ⌃⌘I | Show or hide the inspector |
 | ⌘K | Jump to a table, view or column |

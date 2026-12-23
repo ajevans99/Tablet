@@ -13,8 +13,7 @@ extension ForeignKeyInfo {
         var keys = primaryKey.makeIterator()
         var resolved: [String] = []
         for column in destinationColumns {
-            guard let name = column ?? keys.next(),
-                let match = destination.columns.first(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame })
+            guard let name = column ?? keys.next(), let match = destination.columns.first(where: { $0.name.isSameSQLName(as: name) })
             else { return nil }
             resolved.append(match.name)
         }

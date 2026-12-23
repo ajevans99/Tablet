@@ -15,16 +15,18 @@ struct TableDetailView: View {
         }
     }
 
-    /// The grid stays in the hierarchy while Structure is showing, so switching back keeps the
-    /// scroll position and loaded pages.
+    /// The grid stays in the hierarchy while Structure or Diagram is showing, so switching back
+    /// keeps the scroll position and loaded pages.
     @ViewBuilder private var content: some View {
         ZStack {
             data
                 .opacity(session.detailMode == .data ? 1 : 0)
                 .allowsHitTesting(session.detailMode == .data)
                 .accessibilityHidden(session.detailMode != .data)
-            if session.detailMode == .structure {
-                StructureView(session: session)
+            switch session.detailMode {
+            case .data: EmptyView()
+            case .structure: StructureView(session: session)
+            case .diagram: DiagramView(session: session)
             }
         }
         .modifier(NoticeOverlay(session: session))

@@ -45,6 +45,8 @@ struct TabletCommands: Commands {
                     .keyboardShortcut("1")
                 Button("Structure") { session?.detailMode = .structure }
                     .keyboardShortcut("2")
+                Button("Diagram") { session?.detailMode = .diagram }
+                    .keyboardShortcut("3")
             }
             .disabled(session == nil || session?.activeQuery != nil)
         }

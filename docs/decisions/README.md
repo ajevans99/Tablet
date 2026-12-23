@@ -15,3 +15,4 @@ know about later, and update an existing one when its decision changes.
 | [0007](0007-live-changes.md) | Showing changes other apps make |
 | [0008](0008-mcp-server.md) | An MCP server for AI assistants |
 | [0009](0009-referenced-by.md) | Referenced By: foreign keys in reverse |
+| [0010](0010-er-diagram.md) | The diagram of tables and keys |

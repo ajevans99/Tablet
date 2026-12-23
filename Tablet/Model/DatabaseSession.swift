@@ -5,7 +5,7 @@ import SQLiteCore
 
 /// What the detail area shows for the selected table.
 enum DetailMode: String, CaseIterable, Codable {
-    case data, structure
+    case data, structure, diagram
 }
 
 /// Browsing state for one open database window.
@@ -173,7 +173,7 @@ final class DatabaseSession {
     }
 
     func summary(named name: String) -> TableSummary? {
-        schema.all.first { $0.name == name } ?? schema.all.first { $0.name.caseInsensitiveCompare(name) == .orderedSame }
+        schema.all.first { $0.name == name } ?? schema.all.first { $0.name.isSameSQLName(as: name) }
     }
 
     /// Selects a table by name, for example the target of a foreign key.
