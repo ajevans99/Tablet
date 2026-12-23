@@ -66,6 +66,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // restore. The welcome window takes its place, and File ▸ Open… still shows the panel.
         UserDefaults.standard.register(defaults: ["NSShowAppCentricOpenPanelInsteadOfUntitledFile": false])
         QuietMode.applicationWillFinishLaunching()
+        // Before windows are restored, so a restored simulator database can be read.
+        SimulatorAccess.shared.resume()
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {

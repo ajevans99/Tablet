@@ -21,8 +21,9 @@ import SwiftUI
         }
     }
 
-    static func show() {
+    static func show(_ tab: WelcomeTab? = nil) {
         guard !LaunchOptions.isQuiet else { return }
+        if let tab { UserDefaults.standard.set(tab.rawValue, forKey: WelcomeTab.key) }
         if let openWindow {
             openWindow(id: id)
         } else {
@@ -31,10 +32,19 @@ import SwiftUI
     }
 }
 
-/// Recent databases, Open, and a place to drop files.
+/// What the welcome window lists beside Open.
+enum WelcomeTab: String {
+    case recent
+    case simulators
+
+    static let key = "WelcomeTab"
+}
+
+/// Recent databases or those in the iOS Simulator, Open, and a place to drop files.
 struct WelcomeView: View {
     @Environment(\.openDocument) private var openDocument
     @Environment(\.dismissWindow) private var dismissWindow
+    @AppStorage(WelcomeTab.key) private var tab = WelcomeTab.recent
     @State private var recents: [URL] = []
     @State private var selection: URL?
     @State private var isDropTargeted = false
@@ -44,8 +54,25 @@ struct WelcomeView: View {
             intro
                 .frame(width: 300)
             Divider()
-            recentList
-                .frame(width: 340)
+            VStack(spacing: 0) {
+                Picker("Show", selection: $tab) {
+                    Text("Recent").tag(WelcomeTab.recent)
+                    Text("Simulators").tag(WelcomeTab.simulators)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .padding(.horizontal, 16)
+                .padding(.top, 14)
+                .padding(.bottom, 4)
+                Group {
+                    switch tab {
+                    case .recent: recentList
+                    case .simulators: SimulatorList(open: open)
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            .frame(width: 380)
         }
         .frame(height: 420)
         .overlay {

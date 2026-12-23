@@ -34,6 +34,8 @@ The first public release: a read-only SQLite browser for macOS 27 on Apple silic
 - Core Data and SwiftData stores show entity and attribute names, entity numbers and dates
   decoded, and relationships as foreign keys for following, Referenced By and the diagram,
   using the model saved in the store.
+- The welcome window lists the databases of apps in the iOS Simulator, by device and app, once
+  you grant access to the simulator folder.
 - Copy as tab-separated text or JSON, and export to CSV, TSV or JSON.
 - Read-only SQL queries (⌥⌘N): an editor with syntax colors and name completion that runs the
   statement at the cursor (⌘Return), results in the same grid with sorting, filters, export and

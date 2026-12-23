@@ -20,6 +20,7 @@ struct TabletCommands: Commands {
                 TabOpener.shared.chooseDatabases(tabbingWith: NSApp.keyWindow)
             }
             .keyboardShortcut("t")
+            Button("Open from Simulator…") { WelcomeWindow.show(.simulators) }
         }
         CommandGroup(after: .pasteboard) {
             Section {

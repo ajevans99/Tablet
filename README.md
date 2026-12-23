@@ -100,6 +100,10 @@ an option to show performance details (page and open timings).
   `Z_ENT` as entity names, dates as dates rather than seconds since 2001, and relationships as
   foreign keys you can follow, list under Referenced By, and see in the diagram. The sidebar groups
   Entities, Join Tables and Core Data's own tables.
+- **iOS Simulator databases**: the Simulators tab of the welcome window (or File ▸ Open from
+  Simulator…) lists the SQLite databases of the apps you've run in each simulator, booted ones
+  first, with app groups beside their apps. Tablet asks once for permission to read the
+  simulator folder and remembers it.
 - **Copy** (⌘C) copies the selected rows as tab-separated text that pastes into Numbers or Excel,
   with every value in full. Edit ▸ Copy with Column Names (⌥⌘C) adds a header line, Copy as JSON
   gives typed JSON, and Copy Cell Value (⇧⌘C) copies the focused cell. Right-click a row for the

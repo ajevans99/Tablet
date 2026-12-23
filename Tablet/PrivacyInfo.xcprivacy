@@ -20,6 +20,17 @@
 				<string>CA92.1</string>
 			</array>
 		</dict>
+		<dict>
+			<!-- The welcome window shows when each iOS Simulator database last changed, for files
+			     in the folder the user granted. -->
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryFileTimestamp</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>DDA9.1</string>
+				<string>3B52.1</string>
+			</array>
+		</dict>
 	</array>
 </dict>
 </plist>
