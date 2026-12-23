@@ -34,7 +34,7 @@ struct Interpretation: Identifiable, Hashable, Sendable {
 }
 
 /// A fetched cell, analyzed off the main thread into everything the inspector can show.
-nonisolated struct InspectedValue: @unchecked Sendable {
+nonisolated struct InspectedValue: Sendable {
     /// TEXT characters or BLOB bytes fetched at first. Longer values offer Show All.
     static let initialLimit = 1_000_000
     /// Images and property lists up to this size are fetched whole so they can be decoded.

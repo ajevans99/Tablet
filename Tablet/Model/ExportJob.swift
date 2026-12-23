@@ -38,13 +38,12 @@ final class ExportJob {
         let url = self.url
         let format = self.format
         task = Task {
+            // Only the latest count matters; the status bar skips any it couldn't show in time.
+            let (counts, progress) = AsyncStream.makeStream(of: Int.self, bufferingPolicy: .bufferingNewest(1))
+            async let written = Self.write(query, as: format, to: url, from: database, progress: progress)
+            for await count in counts { rowsWritten = count }
             do {
-                let connection = try database.makeBackgroundConnection()
-                let count = try await connection.export(query, as: format, to: url) { rows in
-                    Task { @MainActor in
-                        if self.state == .running { self.rowsWritten = rows }
-                    }
-                }
+                let count = try await written
                 rowsWritten = count
                 state = .finished(rows: count)
                 onEnd(self, nil)
@@ -52,6 +51,17 @@ final class ExportJob {
                 onEnd(self, error)
             }
         }
+    }
+
+    /// Ends `progress` when it returns, whether or not the export finished.
+    @concurrent
+    private static func write(
+        _ query: BrowseQuery, as format: RowFormat, to url: URL, from database: SQLiteDatabase,
+        progress: AsyncStream<Int>.Continuation
+    ) async throws -> Int {
+        defer { progress.finish() }
+        let connection = try database.makeBackgroundConnection()
+        return try await connection.export(query, as: format, to: url) { progress.yield($0) }
     }
 }
 
@@ -91,8 +101,9 @@ extension DatabaseSession {
             switch error {
             case nil:
                 // Leave "Exported" showing for a while, unless another export replaced it.
-                Task { [weak self] in
+                tasks[.exportStatus] = Task { [weak self] in
                     try? await Task.sleep(for: .seconds(12))
+                    guard !Task.isCancelled else { return }
                     if self?.export === job { self?.export = nil }
                 }
             case is CancellationError:

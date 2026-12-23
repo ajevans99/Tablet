@@ -2,8 +2,6 @@ internal import Compression
 internal import CoreData
 import Foundation
 import GRDB
-import Synchronization
-import os
 
 /// How the tables of a Core Data store (SwiftData's too) map onto its managed object model:
 /// the entity whose rows a table holds, the attribute or relationship each column stores, and
@@ -96,31 +94,7 @@ extension SQLiteDatabase {
     /// The Core Data model of this store, or `nil` for a database Core Data didn't make.
     /// Read once for each version of the schema.
     public func coreDataStore() async throws -> CoreDataStore? {
-        try await read { db in try coreData.store(db) }
-    }
-}
-
-/// The ``CoreDataStore`` of a database, shared by its connections and read again when the
-/// schema changes.
-final class CoreDataCache: Sendable {
-    private let state = Mutex<(schemaVersion: Int, store: CoreDataStore?)?>(nil)
-    private static let logger = Logger(subsystem: "io.github.ajevans99.Tablet", category: "CoreData")
-
-    func store(_ db: Database) throws -> CoreDataStore? {
-        let version = try Int.fetchOne(db, sql: "PRAGMA main.schema_version") ?? 0
-        if let cached = state.withLock({ $0 }), cached.schemaVersion == version { return cached.store }
-        let store: CoreDataStore?
-        do {
-            store = try CoreDataStore.read(db)
-        } catch let error as DatabaseError where error.resultCode == .SQLITE_INTERRUPT {
-            throw error
-        } catch {
-            // A store Core Data's own conventions don't describe is shown as plain SQLite.
-            Self.logger.error("Couldn't read the Core Data model: \(error.localizedDescription, privacy: .public)")
-            store = nil
-        }
-        state.withLock { $0 = (version, store) }
-        return store
+        try await read { db in try schemaCache.coreDataStore(db) }
     }
 }
 

@@ -43,4 +43,38 @@ import Testing
         #expect(view.triggers.map(\.name) == ["big_orders_insert"])
         #expect(view.table?.indexes == [])
     }
+
+    /// Connections share descriptions until the schema changes, then read them again.
+    @Test func descriptionsFollowSchemaChanges() async throws {
+        let fixture = try Fixture { db in
+            try db.execute(sql: "CREATE TABLE t(id INTEGER PRIMARY KEY, a TEXT); CREATE TABLE u(x)")
+        }
+        defer { fixture.remove() }
+        let database = try fixture.open()
+        let background = try database.makeBackgroundConnection()
+        let t = try #require(try await database.schema().tables.first { $0.name == "t" })
+        #expect(try await database.describe(t).columns.map(\.name) == ["id", "a"])
+
+        let writer = try DatabaseQueue(path: fixture.url.path)
+        try await writer.write { db in try db.execute(sql: "ALTER TABLE t ADD COLUMN b INTEGER") }
+        try writer.close()
+
+        #expect(try await background.describe(t).columns.map(\.name) == ["id", "a", "b"])
+        #expect(try await database.describe(t).columns.map(\.name) == ["id", "a", "b"])
+    }
+
+    @Test func describeEachLeavesOutTablesSQLiteCantDescribe() async throws {
+        let fixture = try Fixture { db in
+            try db.execute(
+                sql: """
+                    CREATE TABLE a(x); CREATE TABLE gone(y); CREATE VIEW broken AS SELECT y FROM gone; CREATE TABLE b(z);
+                    DROP TABLE gone;
+                    """)
+        }
+        defer { fixture.remove() }
+        let database = try fixture.open()
+        let schema = try await database.schema()
+        let described = try await database.describeEach(schema.tables + schema.views)
+        #expect(described.map(\.ref.name) == ["a", "b"])
+    }
 }

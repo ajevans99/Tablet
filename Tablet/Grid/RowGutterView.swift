@@ -226,19 +226,21 @@ final class RowGutterTile: CALayer {
 
 /// Draws row numbers straight from the font's glyphs. The row-number font has tabular digits,
 /// so laying out a number needs no typesetting; creating a `CTLine` per label took about
-/// 15 µs a row, most of a tile's render time.
+/// 15 µs a row, most of a tile's render time. Immutable once made; `@unchecked` only because
+/// `CTFont` isn't marked `Sendable`.
 nonisolated final class RowNumberGlyphs: @unchecked Sendable {
     static let shared = RowNumberGlyphs(font: GridFonts.rowNumber)
 
     let font: CTFont
     let ascent: CGFloat
     let descent: CGFloat
-    private var table: [Character: (glyph: CGGlyph, advance: CGFloat)] = [:]
+    private let table: [Character: (glyph: CGGlyph, advance: CGFloat)]
 
     init(font: NSFont) {
         self.font = font as CTFont
         ascent = CTFontGetAscent(self.font)
         descent = CTFontGetDescent(self.font)
+        var table: [Character: (glyph: CGGlyph, advance: CGFloat)] = [:]
         for character in "0123456789≈-" {
             var units = Array(String(character).utf16)
             var glyphs = [CGGlyph](repeating: 0, count: units.count)
@@ -247,6 +249,7 @@ nonisolated final class RowNumberGlyphs: @unchecked Sendable {
             CTFontGetAdvancesForGlyphs(self.font, .horizontal, &glyphs, &advance, 1)
             table[character] = (glyphs[0], advance.width)
         }
+        self.table = table
     }
 
     /// Draws `label` ending at `trailing`, on `baseline` measured from the top of a flipped

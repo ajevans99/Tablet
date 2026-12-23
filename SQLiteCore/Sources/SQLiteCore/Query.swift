@@ -31,7 +31,7 @@ extension SQLiteDatabase {
         guard let range = statements.first else { throw SQLiteCoreError.emptyQuery }
         guard statements.count == 1 else { throw SQLiteCoreError.multipleStatements }
         let statement = String(sql[range])
-        return try await read { db in try QueryIntrospection.prepare(db, statement: statement, name: name, coreData: coreData.store(db)) }
+        return try await read { db in try QueryIntrospection.prepare(db, statement: statement, name: name, coreData: schemaCache.coreDataStore(db)) }
     }
 }
 

@@ -56,8 +56,17 @@ final class DatabaseSession {
     private(set) var selectionError: String?
     private(set) var rowCountBadges: [TableSummary.ID: RowCount] = [:]
 
-    @ObservationIgnored private var selectionTask: Task<Void, Never>?
-    @ObservationIgnored private var structureTask: Task<Void, Never>?
+    /// What the window does in the background; see ``Work``.
+    @ObservationIgnored var tasks = TaskSlots<Work>()
+
+    enum Work: Hashable {
+        case selection, structure, badges, paletteColumns, completions, copy, querySave
+        case watch, refresh, exportStatus
+        /// Following a foreign key, or showing the rows that refer to one. A newer jump
+        /// replaces one still reading its row.
+        case navigation
+    }
+
     /// Places visited before the current one, for Back (⌘[), and after it, for Forward (⌘]).
     private(set) var backStack: [Place] = []
     private(set) var forwardStack: [Place] = []
@@ -118,23 +127,16 @@ final class DatabaseSession {
     var queryHistory: [QueryHistoryEntry] = []
     var completionCatalog = SQLCompletionCatalog()
     @ObservationIgnored let queryStore: QueryStore
-    @ObservationIgnored var querySaveTask: Task<Void, Never>?
-    @ObservationIgnored var completionTask: Task<Void, Never>?
     /// A sort and filter for a table that's still loading, applied when its grid is installed.
     @ObservationIgnored private var pendingSpec: (id: TableSummary.ID, make: (TableDescription) -> Destination?)?
-    @ObservationIgnored private var badgeTask: Task<Void, Never>?
-    @ObservationIgnored private var paletteColumnsTask: Task<Void, Never>?
-    @ObservationIgnored var copyTask: Task<Void, Never>?
     /// The export in progress, or the last one for a few seconds after it finishes.
     var export: ExportJob?
-    /// Long scans (anchors, counts) run here so they never block page fetches.
+    /// Reads every table's columns for the palette and completions, so they never wait behind
+    /// the grid's pages.
     @ObservationIgnored private(set) var backgroundDatabase: SQLiteDatabase?
-    /// Checks for changes made by other connections and processes; see ``startWatching()``.
-    @ObservationIgnored private var watchTask: Task<Void, Never>?
     /// The watcher's connection, also used to read what changed, so a refresh never waits behind
     /// a page being read on the main connection.
     @ObservationIgnored private var watcher: SQLiteDatabase?
-    @ObservationIgnored private var refreshTask: Task<Void, Never>?
     /// Whether the refresh running checks the schema too.
     @ObservationIgnored private var refreshingSchema = false
     /// A change seen while a refresh was running, to refresh for once it finishes; `true` if the
@@ -190,7 +192,7 @@ final class DatabaseSession {
     private func loadSelection() {
         guard loadedSelection != .some(selection) else { return }
         loadedSelection = .some(selection)
-        selectionTask?.cancel()
+        tasks[.selection] = nil
         selectionError = nil
         loadStructure()
         guard let summary = summary(for: selection) else {
@@ -204,7 +206,7 @@ final class DatabaseSession {
             return
         }
         let database = self.database
-        selectionTask = Task {
+        tasks[.selection] = Task {
             do {
                 let prepared = try await PreparedTable.prepare(summary, database: database)
                 try Task.checkCancellation()
@@ -219,12 +221,12 @@ final class DatabaseSession {
     }
 
     private func loadStructure() {
-        structureTask?.cancel()
+        tasks[.structure] = nil
         structure = nil
         structureError = nil
         guard let summary = summary(for: selection) else { return }
         let database = self.database
-        structureTask = Task {
+        tasks[.structure] = Task {
             do {
                 let loaded = try await database.structure(of: summary)
                 try Task.checkCancellation()
@@ -244,7 +246,7 @@ final class DatabaseSession {
             attachFilterBar(nil)
             return
         }
-        let model = GridModel(prepared: prepared, database: database, backgroundDatabase: backgroundDatabase, session: self)
+        let model = GridModel(prepared: prepared, database: database, session: self)
         if !reportedFirstRows {
             reportedFirstRows = true
             let table = prepared.description.ref.name
@@ -288,11 +290,10 @@ final class DatabaseSession {
     /// another app `changed` the database, exact counts are out of date too, except the one the
     /// table on screen is about to count again.
     private func loadBadges(changed: Bool = false) {
-        badgeTask?.cancel()
         let database = watcher ?? self.database
         let tables = Array(schema.tables.prefix(500))
         let recounting = activeQueryID == nil && tableGrid?.spec.isFiltered == false ? tableGrid?.description.summary.id : nil
-        badgeTask = Task {
+        tasks[.badges] = Task {
             for summary in tables {
                 guard !Task.isCancelled else { return }
                 guard let description = try? await database.describe(summary),
@@ -311,15 +312,14 @@ final class DatabaseSession {
         showsCommandPalette = true
         let coreData = coreData
         if paletteItems.isEmpty { paletteItems = schema.all.map { PaletteItem.relation($0, coreData: coreData) } }
-        guard paletteColumnsTask == nil else { return }
+        guard tasks[.paletteColumns] == nil else { return }
         let database = backgroundDatabase ?? self.database
         let tables = schema.all.filter { $0.kind != .shadow }
-        paletteColumnsTask = Task { [weak self] in
-            var columns: [PaletteItem] = []
-            for table in tables {
-                // Tables whose module is missing can't be described; they stay searchable by name.
-                guard let description = try? await database.describe(table) else { continue }
-                columns += description.browsableColumns.map { PaletteItem.column($0, of: table, coreData: coreData) }
+        tasks[.paletteColumns] = Task { [weak self] in
+            // Tables whose module is missing can't be described; they stay searchable by name.
+            guard let descriptions = try? await database.describeEach(tables) else { return }
+            let columns = descriptions.flatMap { description in
+                description.browsableColumns.map { PaletteItem.column($0, of: description.summary, coreData: coreData) }
             }
             guard let self else { return }
             paletteItems = schema.all.map { PaletteItem.relation($0, coreData: coreData) } + columns
@@ -437,7 +437,7 @@ final class DatabaseSession {
         let database = self.database
         let query = grid.query
         let origin = Self.originName(of: fk, in: grid.description, coreData: coreData)
-        Task {
+        tasks[.navigation] = Task {
             do {
                 // Whole values: a preview of a long TEXT or BLOB key wouldn't match.
                 var cells: [Cell] = []
@@ -584,7 +584,7 @@ final class DatabaseSession {
         let database = self.database
         let query = grid.query
         let table = grid.description
-        Task {
+        tasks[.navigation] = Task {
             do {
                 // Whole values: a preview of a long TEXT or BLOB key wouldn't match.
                 var values: [String: Cell] = [:]
@@ -757,11 +757,11 @@ final class DatabaseSession {
     /// a connection of its own, so a long scan never delays it. An immutable snapshot can't see
     /// changes, so it isn't watched.
     private func startWatching() {
-        watchTask?.cancel()
+        tasks[.watch] = nil
         watcher = nil
         guard database.mode != .immutable, let watcher = try? database.makeBackgroundConnection() else { return }
         self.watcher = watcher
-        watchTask = Task { [weak self] in
+        tasks[.watch] = Task { [weak self] in
             var last = try? await watcher.version()
             while !Task.isCancelled {
                 try? await Task.sleep(for: Self.watchInterval)
@@ -784,10 +784,9 @@ final class DatabaseSession {
     func reopen(_ opened: OpenedDatabase) {
         var schemaChanged = opened.schema != schema
         // A refresh reading through the old connection starts over on the new one.
-        let wasRefreshing = refreshTask != nil
+        let wasRefreshing = tasks[.refresh] != nil
         if wasRefreshing {
-            refreshTask?.cancel()
-            refreshTask = nil
+            tasks[.refresh] = nil
             schemaChanged = schemaChanged || refreshingSchema || queuedRefresh == true
             queuedRefresh = nil
         }
@@ -797,9 +796,9 @@ final class DatabaseSession {
         referrersDatabase = nil
         statisticsDatabase = nil
         dataVersion += 1
-        tableGrid?.reconnect(database: database, backgroundDatabase: backgroundDatabase)
+        tableGrid?.reconnect(database: database)
         for query in queries {
-            query.result?.grid.reconnect(database: database, backgroundDatabase: backgroundDatabase)
+            query.result?.grid.reconnect(database: database)
         }
         // A table still being prepared on the old connection is prepared again on the new one.
         if let selection, tableGrid?.description.summary.id != selection {
@@ -819,14 +818,14 @@ final class DatabaseSession {
     func databaseDidChange(schemaChanged: Bool) {
         // One refresh at a time: cancelling a slow one for each new change could starve it, and
         // drop a schema change it was reading.
-        guard refreshTask == nil else {
+        guard tasks[.refresh] == nil else {
             queuedRefresh = queuedRefresh == true || schemaChanged
             return
         }
         refreshingSchema = schemaChanged
         let database = watcher ?? self.database
         let selected = summary(for: selection)
-        refreshTask = Task { [weak self] in
+        tasks[.refresh] = Task { [weak self] in
             let info = try? await database.info()
             var newSchema: DatabaseSchema?
             var newCoreData: CoreDataStore?
@@ -839,7 +838,7 @@ final class DatabaseSession {
                 }
             }
             guard let self, !Task.isCancelled else { return }
-            refreshTask = nil
+            tasks.finish(.refresh)
             lastRefresh = .now
             dataVersion += 1
             if let info { opened.info = info }
@@ -873,12 +872,10 @@ final class DatabaseSession {
         schema = newSchema
         describedTables = [:]
         incomingKeys = [:]
-        paletteColumnsTask?.cancel()
-        paletteColumnsTask = nil
+        tasks[.paletteColumns] = nil
         paletteItems = []
         if showsCommandPalette { showCommandPalette() }
-        completionTask?.cancel()
-        completionTask = nil
+        tasks[.completions] = nil
         if activeQuery != nil { loadCompletionCatalog() }
         let ids = Set(newSchema.all.map(\.id))
         rowCountBadges = rowCountBadges.filter { ids.contains($0.key) }
@@ -907,17 +904,11 @@ final class DatabaseSession {
     }
 
     func close() {
-        watchTask?.cancel()
-        refreshTask?.cancel()
-        refreshTask = nil
-        copyTask?.cancel()
+        let savesQueries = tasks[.querySave] != nil
+        tasks.cancelAll()
         export?.cancel()
-        selectionTask?.cancel()
-        structureTask?.cancel()
-        badgeTask?.cancel()
-        completionTask?.cancel()
         tableGrid?.stop()
         for query in queries { query.close() }
-        if querySaveTask != nil { saveQueries() }
+        if savesQueries { saveQueries() }
     }
 }

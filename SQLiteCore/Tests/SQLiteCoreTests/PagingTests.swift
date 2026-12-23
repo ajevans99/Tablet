@@ -37,6 +37,9 @@ import Testing
         let query = BrowseQuery(table)
         let estimate = try await database.estimatedRowCount(table)
         #expect(estimate == .estimated(1_498))  // max - min + 1 overestimates sparse rowids
+        let combined = try await database.estimate(table)
+        #expect(combined.rowCount == estimate)
+        #expect(combined.rowidRange == 10...1_507)
 
         let browser = TableBrowser(database: database, query: query, pageSize: 50, rowCount: estimate)
         await browser.setRowidRange(try await database.rowidRange(table))
@@ -55,6 +58,41 @@ import Testing
         let page = try await browser.loadPage(7)
         #expect(!page.isApproximate)
         #expect(ints(page.rows) == (350..<400).map(Int64.init))
+    }
+
+    /// The scan can finish while a page placed by interpolation is still being read. That page
+    /// has to come back placed by anchor: nothing marks it stale afterwards.
+    @Test func pageInFlightWhenTheScanFinishesIsPlacedExactly() async throws {
+        let fixture = try Fixture { db in
+            // Rowids 1–5000 and 1,000,001–1,005,000, so interpolation lands in the gap.
+            try db.execute(sql: "CREATE TABLE t(id INTEGER PRIMARY KEY, position INTEGER)")
+            try db.execute(
+                sql: """
+                    WITH RECURSIVE n(x) AS (SELECT 0 UNION ALL SELECT x + 1 FROM n LIMIT 10000)
+                    INSERT INTO t SELECT CASE WHEN x < 5000 THEN x + 1 ELSE 995001 + x END, x FROM n
+                    """)
+        }
+        defer { fixture.remove() }
+        let database = try fixture.open()
+        let table = try await database.table("t")
+        let browser = TableBrowser(database: database, query: BrowseQuery(table), pageSize: 256, rowCount: .estimated(10_000))
+        await browser.setRowidRange(try await database.rowidRange(table))
+        var batches: [AnchorBatch] = []
+        for try await batch in browser.scan() { batches.append(batch) }
+
+        // Hold the connection so the page's read waits until the scan has been applied. If the
+        // page planned after the scan, it's exact anyway, so slow scheduling can't fail the test.
+        let holder = Task { try await database.read { _ in Thread.sleep(forTimeInterval: 0.3) } }
+        try await Task.sleep(for: .milliseconds(50))
+        let loading = Task { try await browser.loadPage(30) }
+        try await Task.sleep(for: .milliseconds(50))
+        for batch in batches { await browser.apply(batch) }
+        try await holder.value
+
+        let page = try await loading.value
+        #expect(!page.isApproximate)
+        #expect(page.strategy == "anchor")
+        #expect(ints(page.rows, column: 1) == (7680..<7936).map(Int64.init))
     }
 
     @Test func backwardPagingIsContiguousWithForwardPaging() async throws {

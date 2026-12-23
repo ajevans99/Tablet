@@ -15,7 +15,7 @@ import GRDB
 ///    which is exact for dense rowids and approximate otherwise (``LoadedPage/isApproximate``);
 /// 5. views (no key) use `LIMIT/OFFSET`.
 ///
-/// The background scan is ``scan(on:)``. When it completes, the row count becomes exact and
+/// The background scan is ``scan()``. When it completes, the row count becomes exact and
 /// ``generation`` changes, telling the grid to refetch pages that were positioned approximately.
 public actor TableBrowser {
     public nonisolated let query: BrowseQuery
@@ -45,6 +45,8 @@ public actor TableBrowser {
     public private(set) var rowCount: RowCount
     /// Changes whenever previously returned approximate pages become stale.
     public private(set) var generation = 0
+    /// Whether the background scan has finished, which makes the anchors and row count exact.
+    private var isScanComplete = false
 
     public struct LoadedPage: Sendable {
         public var index: Int
@@ -99,10 +101,10 @@ public actor TableBrowser {
         rowidRange = range
     }
 
-    /// The background scan for this browser: feed each batch to ``apply(_:)``. Run it on a
-    /// connection from ``SQLiteDatabase/makeBackgroundConnection()`` so it never delays pages.
-    public nonisolated func scan(on connection: SQLiteDatabase) -> AsyncThrowingStream<AnchorBatch, Error> {
-        connection.scanAnchors(query, stride: pageSize, rowidLimit: rowidSnapshotLimit)
+    /// The background scan for this browser: feed each batch to ``apply(_:)``. It runs on a
+    /// connection of its own, so it never delays pages.
+    public nonisolated func scan() -> AsyncThrowingStream<AnchorBatch, Error> {
+        database.scanAnchors(query, stride: pageSize, rowidLimit: rowidSnapshotLimit)
     }
 
     public func loadPage(_ index: Int) async throws -> LoadedPage {
@@ -114,26 +116,21 @@ public actor TableBrowser {
             )
         }
         let start = index * pageSize
-        let page: Page
-        let isExact: Bool
-        let strategy: String
-        var isForward = true
-        if let rowids = snapshotRowids(from: start, count: allowed) {
-            page = try await database.fetchRows(query, rowids: rowids)
-            (isExact, strategy) = (true, "snapshot")
-        } else {
-            let (pageStart, exact, planned) = plan(index)
-            page = try await database.fetchPage(query, start: pageStart, limit: allowed)
-            (isExact, strategy) = (exact, planned)
-            // A short backward page means "reached the start", which says nothing about the end.
-            if case .before = pageStart { isForward = false }
+        let scanWasComplete = isScanComplete
+        var fetched = try await fetch(page: index, start: start, limit: allowed)
+        // The scan can finish while the fetch is suspended. It marks approximate pages stale only
+        // if their bounds are recorded, and this one's aren't yet, so place it again by anchor.
+        if !fetched.isExact, !scanWasComplete, isScanComplete {
+            fetched = try await fetch(page: index, start: start, limit: allowed)
         }
         try Task.checkCancellation()
+        let page = fetched.page
 
-        bounds[index] = Bounds(first: page.firstCursor, last: page.lastCursor, count: page.rows.count, isExact: isExact)
-        if isExact, isForward {
+        bounds[index] = Bounds(first: page.firstCursor, last: page.lastCursor, count: page.rows.count, isExact: fetched.isExact)
+        if fetched.isExact, fetched.isForward {
             let reachedLimit = query.limit.map { start + page.rows.count >= $0 } ?? false
-            let reachedSnapshotEnd = strategy == "snapshot" && snapshotState == .complete && start + allowed >= snapshot.count
+            let reachedSnapshotEnd =
+                fetched.strategy == "snapshot" && snapshotState == .complete && start + allowed >= snapshot.count
             noteExtent(page: index, rows: page.rows.count, reachedEnd: page.reachedEnd || reachedLimit || reachedSnapshotEnd)
         }
         return LoadedPage(
@@ -141,18 +138,50 @@ public actor TableBrowser {
             rows: page.rows,
             rowKeys: page.rowKeys,
             firstCursor: page.firstCursor,
-            isApproximate: !isExact,
+            isApproximate: !fetched.isExact,
             generation: generation,
             rowCount: rowCount,
             elapsed: page.elapsed,
-            strategy: strategy
+            strategy: fetched.strategy
         )
     }
 
-    /// Records anchors (and snapshot rowids) from the background scan. Returns the row count
-    /// afterwards.
+    private struct Fetched {
+        var page: Page
+        var isExact: Bool
+        var strategy: String
+        /// False for a backward page: coming up short means it reached the start, not the end.
+        var isForward: Bool
+    }
+
+    private func fetch(page index: Int, start: Int, limit: Int) async throws -> Fetched {
+        if let rowids = snapshotRowids(from: start, count: limit) {
+            let page = try await database.fetchRows(query, rowids: rowids)
+            return Fetched(page: page, isExact: true, strategy: "snapshot", isForward: true)
+        }
+        let (pageStart, isExact, strategy) = plan(index)
+        let page = try await database.fetchPage(query, start: pageStart, limit: limit)
+        let isForward = if case .before = pageStart { false } else { true }
+        return Fetched(page: page, isExact: isExact, strategy: strategy, isForward: isForward)
+    }
+
+    /// The browser's state after a scan batch, read in the same step that applied it.
+    public struct ScanProgress: Sendable {
+        public var rowCount: RowCount
+        /// See ``TableBrowser/generation``.
+        public var generation: Int
+        /// See ``TableBrowser/hasCompleteSnapshot``.
+        public var hasCompleteSnapshot: Bool
+    }
+
+    /// Records anchors (and snapshot rowids) from the background scan.
     @discardableResult
-    public func apply(_ batch: AnchorBatch) -> RowCount {
+    public func apply(_ batch: AnchorBatch) -> ScanProgress {
+        record(batch)
+        return ScanProgress(rowCount: rowCount, generation: generation, hasCompleteSnapshot: hasCompleteSnapshot)
+    }
+
+    private func record(_ batch: AnchorBatch) {
         if batch.firstPage == anchors.count {
             anchors.append(contentsOf: batch.anchors)
         }
@@ -167,6 +196,7 @@ public actor TableBrowser {
             }
         }
         if batch.isComplete {
+            isScanComplete = true
             let hadApproximatePages = bounds.values.contains { !$0.isExact }
             rowCount = .exact(batch.rowsScanned)
             bounds = bounds.filter { $0.value.isExact }
@@ -176,7 +206,6 @@ public actor TableBrowser {
         } else if !rowCount.isExact, batch.rowsScanned > (rowCount.value ?? 0) {
             rowCount = .estimated(batch.rowsScanned)
         }
-        return rowCount
     }
 
     // MARK: Planning

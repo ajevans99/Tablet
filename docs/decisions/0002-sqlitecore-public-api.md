@@ -17,9 +17,9 @@ The public API is the read-only browsing surface below. Everything else is inter
 | Area | Public API |
 |---|---|
 | Opening | `SQLiteDatabase` (`init(url:mode:)`, `url`, `mode`, `header`, `makeBackgroundConnection()`, `interrupt()`), `OpenMode`, `DatabaseFileHeader`, `RelatedItemAccess`, `SidecarKind`, `SidecarStatus` |
-| Metadata | `info()` → `DatabaseInfo`; `schema()` → `DatabaseSchema`, `TableSummary`, `TableRef`; `describe(_:)` → `TableDescription`, `ColumnInfo`, `ForeignKeyInfo`, `IndexInfo`, `RowKey`, `Affinity`, `ColumnPresentation`; `structure(of:)` → `TableStructure`, `TriggerInfo` |
-| Rows | `QuerySpec`, `Filter`, `BrowseQuery` (`init(_:spec:)`), `SortSpec`, `RowCursor`, `PageStart`, `fetchPage(_:start:limit:)` → `Page` (with `rowKeys`), `RowLocator`, `fetchRow(_:at:)`, `fetchCell(_:column:at:limit:)`, `TableBrowser` (`scan(on:)` → `AnchorBatch`, `LoadedPage`); see [0004](0004-queryspec-and-snapshot-paging.md) |
-| Counting | `estimatedRowCount(_:)`, `exactRowCount(_:)`, `rowidRange(_:)`, `RowCount` |
+| Metadata | `info()` → `DatabaseInfo`; `schema()` → `DatabaseSchema`, `TableSummary`, `TableRef`; `describe(_:)`, `describeEach(_:)` → `TableDescription`, `ColumnInfo`, `ForeignKeyInfo`, `IndexInfo`, `RowKey`, `Affinity`, `ColumnPresentation`; `structure(of:)` → `TableStructure`, `TriggerInfo` |
+| Rows | `QuerySpec`, `Filter`, `BrowseQuery` (`init(_:spec:)`), `SortSpec`, `RowCursor`, `PageStart`, `fetchPage(_:start:limit:)` → `Page` (with `rowKeys`), `RowLocator`, `fetchRow(_:at:)`, `fetchCell(_:column:at:limit:)`, `TableBrowser` (`scan()` → `AnchorBatch`, `apply(_:)` → `ScanProgress`, `LoadedPage`); see [0004](0004-queryspec-and-snapshot-paging.md) |
+| Counting | `estimatedRowCount(_:)`, `estimate(_:)`, `exactRowCount(_:)`, `rowidRange(_:)`, `RowCount` |
 | Copy and export | `fetchValues(_:at:)`, `export(_:as:to:progress:)`, `RowFormat`, `RowWriter` (`init(format:columns:includesHeader:)`, `text(_:)`); see [0005](0005-copy-and-export.md) |
 | Values | `Cell`, `StorageClass`, GRDB's `DatabaseValue`, `String.sqlIdentifier` |
 | Errors | `SQLiteCoreError`, plus `CancellationError` (see [0003](0003-cancellation-and-errors.md)) |

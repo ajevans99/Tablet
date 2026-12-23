@@ -79,7 +79,7 @@ paging deterministic, at the cost of a wider sort.
 
 ### Rowid snapshots
 
-When a rowid table is sorted or filtered, the background scan (`TableBrowser.scan(on:)`) also
+When a rowid table is sorted or filtered, the background scan (`TableBrowser.scan()`) also
 records every rowid in browse order, up to `rowidSnapshotLimit` (8 million rows, 64 MB).
 
 - Once the snapshot is complete, any page is `rowid IN (…)` with 256 bound rowids. That is a

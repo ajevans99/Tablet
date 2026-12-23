@@ -59,15 +59,16 @@ public struct Page: Sendable {
 /// A read-only connection to one SQLite file.
 ///
 /// Uses a GRDB `DatabaseQueue`, never a `DatabasePool`: pools switch databases to WAL mode,
-/// which would modify the user's file. All reads go through one serial connection;
-/// ``makeBackgroundConnection()`` opens another one for long scans that must not block paging.
+/// which would modify the user's file. All reads go through one serial connection, in the order
+/// they're made; ``makeBackgroundConnection()`` opens another one for work that mustn't wait
+/// behind them, or hold them up.
 public final class SQLiteDatabase: Sendable {
     public let url: URL
     public let mode: OpenMode
     public let header: DatabaseFileHeader
     let queue: DatabaseQueue
     /// Shared with ``makeBackgroundConnection()``'s connections.
-    let coreData: CoreDataCache
+    let schemaCache: SchemaCache
 
     static let signposter = OSSignposter(subsystem: "io.github.ajevans99.Tablet", category: "SQLiteCore")
 
@@ -89,7 +90,7 @@ public final class SQLiteDatabase: Sendable {
         // Don't wait long for a writer in another process holding a lock.
         configuration.busyMode = .timeout(1)
         configuration.foreignKeysEnabled = false
-        self.coreData = CoreDataCache()
+        self.schemaCache = SchemaCache()
         do {
             self.queue = try DatabaseQueue(path: Self.sqlitePath(for: url, mode: mode), configuration: configuration)
         } catch {
@@ -97,12 +98,12 @@ public final class SQLiteDatabase: Sendable {
         }
     }
 
-    private init(url: URL, mode: OpenMode, header: DatabaseFileHeader, queue: DatabaseQueue, coreData: CoreDataCache) {
+    private init(url: URL, mode: OpenMode, header: DatabaseFileHeader, queue: DatabaseQueue, schemaCache: SchemaCache) {
         self.url = url
         self.mode = mode
         self.header = header
         self.queue = queue
-        self.coreData = coreData
+        self.schemaCache = schemaCache
     }
 
     /// The filename handed to SQLite. Immutable mode needs a URI; the system SQLite is
@@ -126,7 +127,7 @@ public final class SQLiteDatabase: Sendable {
         configuration.label = (configuration.label ?? "SQLiteCore") + ".background"
         do {
             let queue = try DatabaseQueue(path: Self.sqlitePath(for: url, mode: mode), configuration: configuration)
-            return SQLiteDatabase(url: url, mode: mode, header: header, queue: queue, coreData: coreData)
+            return SQLiteDatabase(url: url, mode: mode, header: header, queue: queue, schemaCache: schemaCache)
         } catch {
             throw SQLiteCoreError.normalize(error)
         }
@@ -174,7 +175,29 @@ public final class SQLiteDatabase: Sendable {
     }
 
     public func describe(_ table: TableSummary) async throws -> TableDescription {
-        try await read { db in try SchemaIntrospection.describe(db, table, coreData: coreData.store(db)) }
+        try await read { db in try schemaCache.describe(db, table) }
+    }
+
+    /// Describes `tables` in one read, in order. Leaves out tables SQLite can't describe, such
+    /// as those whose module is missing.
+    public func describeEach(_ tables: [TableSummary]) async throws -> [TableDescription] {
+        try await read { db in
+            var descriptions: [TableDescription] = []
+            descriptions.reserveCapacity(tables.count)
+            for table in tables {
+                try Task.checkCancellation()
+                do {
+                    try descriptions.append(schemaCache.describe(db, table))
+                } catch is CancellationError {
+                    throw CancellationError()
+                } catch let error as DatabaseError where error.resultCode == .SQLITE_INTERRUPT {
+                    throw error
+                } catch {
+                    continue
+                }
+            }
+            return descriptions
+        }
     }
 
     /// The table's definition, triggers and, when SQLite can read them, its columns, indexes and
@@ -182,7 +205,7 @@ public final class SQLiteDatabase: Sendable {
     /// table) still returns its `CREATE` statement, with the reason in
     /// ``TableStructure/unavailable``.
     public func structure(of table: TableSummary) async throws -> TableStructure {
-        try await read { db in try SchemaIntrospection.structure(db, table, coreData: coreData.store(db)) }
+        try await read { db in try SchemaIntrospection.structure(db, table, coreData: schemaCache.coreDataStore(db)) }
     }
 
     // MARK: Rows
@@ -290,9 +313,24 @@ public final class SQLiteDatabase: Sendable {
     /// (two b-tree descents; exact for dense rowids, an overestimate when rows were deleted).
     public func estimatedRowCount(_ table: TableDescription) async throws -> RowCount {
         guard table.summary.kind != .query else { return .unknown }
+        return try await estimate(table, includingRowidRange: false).rowCount
+    }
+
+    /// ``estimatedRowCount(_:)`` and ``rowidRange(_:)`` in one read, descending the rowid b-tree
+    /// once for both.
+    public func estimate(_ table: TableDescription) async throws -> (rowCount: RowCount, rowidRange: ClosedRange<Int64>?) {
+        try await estimate(table, includingRowidRange: true)
+    }
+
+    private func estimate(
+        _ table: TableDescription, includingRowidRange: Bool
+    ) async throws -> (rowCount: RowCount, rowidRange: ClosedRange<Int64>?) {
         let pageCount = Int(header.isPageCountValid ? header.pageCount : 0)
         let pageSize = header.pageSize
         return try await read { db in
+            guard table.summary.kind != .query else {
+                return try (.unknown, includingRowidRange ? Self.rowidRange(db, table) : nil)
+            }
             // Each stat1 row starts with the number of entries in the table or one of its
             // indexes; CAST keeps that leading integer.
             if try db.tableExists("sqlite_stat1", in: table.ref.schema),
@@ -302,22 +340,18 @@ public final class SQLiteDatabase: Sendable {
                     arguments: [table.ref.name]
                 )
             {
-                return .estimated(n)
+                return try (.estimated(n), includingRowidRange ? Self.rowidRange(db, table) : nil)
             }
-            guard case .rowid(let rowid) = table.rowKey else { return .unknown }
-            let r = rowid.sqlIdentifier
-            let row = try Row.fetchOne(db, sql: Self.rowidRangeSQL(rowid: r, table: table.ref))
-            guard let row, let min: Int64 = row[0], let max: Int64 = row[1] else {
-                return .exact(0)
-            }
-            let (span, overflow) = max.subtractingReportingOverflow(min)
-            guard !overflow, span < Int64(Int.max) else { return .unknown }
+            guard case .rowid = table.rowKey else { return (.unknown, nil) }
+            guard let range = try Self.rowidRange(db, table) else { return (.exact(0), nil) }
+            let (span, overflow) = range.upperBound.subtractingReportingOverflow(range.lowerBound)
+            guard !overflow, span < Int64(Int.max) else { return (.unknown, range) }
             let estimate = Int(span) + 1
-            if estimate == 1 { return .exact(1) }
+            if estimate == 1 { return (.exact(1), range) }
             // Sparse rowids (random keys) make the span meaningless. A row needs a few bytes
             // of a leaf page, which bounds how many rows the file can hold.
-            if pageCount > 0, estimate > pageCount * (pageSize / 4) { return .unknown }
-            return .estimated(estimate)
+            if pageCount > 0, estimate > pageCount * (pageSize / 4) { return (.unknown, range) }
+            return (.estimated(estimate), range)
         }
     }
 
@@ -329,14 +363,15 @@ public final class SQLiteDatabase: Sendable {
 
     /// `min(rowid)...max(rowid)`, from two b-tree descents. `nil` for empty or rowid-less tables.
     public func rowidRange(_ table: TableDescription) async throws -> ClosedRange<Int64>? {
+        try await read { db in try Self.rowidRange(db, table) }
+    }
+
+    private static func rowidRange(_ db: Database, _ table: TableDescription) throws -> ClosedRange<Int64>? {
         guard case .rowid(let rowid) = table.rowKey else { return nil }
-        let r = rowid.sqlIdentifier
-        return try await read { db in
-            guard let row = try Row.fetchOne(db, sql: Self.rowidRangeSQL(rowid: r, table: table.ref)),
-                let min: Int64 = row[0], let max: Int64 = row[1]
-            else { return nil }
-            return min...max
-        }
+        guard let row = try Row.fetchOne(db, sql: rowidRangeSQL(rowid: rowid.sqlIdentifier, table: table.ref)),
+            let min: Int64 = row[0], let max: Int64 = row[1]
+        else { return nil }
+        return min...max
     }
 
     /// `SELECT count(*)`. Scans the table: run it on a background connection, and cancel the
@@ -350,6 +385,10 @@ public final class SQLiteDatabase: Sendable {
     /// Streams the cursor of every `stride`-th row in browse order (rows 0, stride, 2·stride…)
     /// and finally the total row count. Feeds page anchors so any page can be fetched by
     /// keyset, and replaces the estimated row count with an exact one.
+    ///
+    /// The scan runs on a connection of its own, opened when it starts and closed when it ends
+    /// or is cancelled. Reads on one connection run in order, and a scan can take seconds, so
+    /// sharing a connection would hold up everything else on it.
     ///
     /// With `rowidLimit` above zero, a rowid table's scan also collects every rowid in browse
     /// order, as long as there are at most `rowidLimit` rows: a snapshot of the order that
@@ -365,11 +404,12 @@ public final class SQLiteDatabase: Sendable {
     ) -> AsyncThrowingStream<AnchorBatch, Error> {
         let collectsRowids: Bool = if case .rowid = query.rowKey, rowidLimit > 0 { true } else { false }
         return AsyncThrowingStream { continuation in
-            let task = Task { [queue] in
+            let task = Task { [self] in
                 let state = Self.signposter.beginInterval("AnchorScan", "\(query.table.name, privacy: .public)")
                 defer { Self.signposter.endInterval("AnchorScan", state) }
                 do {
-                    try await queue.read { db in
+                    let connection = try makeBackgroundConnection()
+                    try await connection.queue.read { db in
                         let (sql, arguments) = query.cursorScan()
                         let cursor = try Row.fetchCursor(db, sql: sql, arguments: arguments)
                         let clock = ContinuousClock()

@@ -128,7 +128,7 @@ extension DatabaseSession {
                     guard let self, let query else { return }
                     // The document opened the file again while this ran: run it on the new connection.
                     guard database === self.database else { return self.run(statement, in: query, keeping: kept) }
-                    let grid = GridModel(prepared: table, database: database, backgroundDatabase: self.backgroundDatabase, session: self)
+                    let grid = GridModel(prepared: table, database: database, session: self)
                     query.finish(.init(grid: grid, prepared: prepared, elapsed: ContinuousClock.now - started))
                     guard self.activeQueryID == query.id else { return }
                     if var kept, kept != QuerySpec(table: kept.table) {
@@ -195,8 +195,7 @@ extension DatabaseSession {
 
     /// Saves after typing pauses, rather than on every keystroke.
     func saveQueriesSoon() {
-        querySaveTask?.cancel()
-        querySaveTask = Task { [weak self] in
+        tasks[.querySave] = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(500))
             guard !Task.isCancelled else { return }
             self?.saveQueries()
@@ -204,8 +203,7 @@ extension DatabaseSession {
     }
 
     func saveQueries() {
-        querySaveTask?.cancel()
-        querySaveTask = nil
+        tasks[.querySave] = nil
         queryStore.save(QueryStore.Contents(queries: queries.map(\.saved), history: queryHistory))
     }
 
@@ -213,17 +211,16 @@ extension DatabaseSession {
 
     /// Fills the editor's completions: table names at once, their columns in the background.
     func loadCompletionCatalog() {
-        guard completionTask == nil else { return }
+        guard tasks[.completions] == nil else { return }
         let relations = schema.tables + schema.views
         completionCatalog = SQLCompletionCatalog(tables: relations.map(\.name))
         let database = backgroundDatabase ?? self.database
-        completionTask = Task { [weak self] in
+        tasks[.completions] = Task { [weak self] in
+            // Tables whose module is missing can't be described; their names still complete.
+            guard let descriptions = try? await database.describeEach(relations) else { return }
             var columns: [String: [String]] = [:]
-            for relation in relations {
-                guard !Task.isCancelled else { return }
-                // Tables whose module is missing can't be described; their names still complete.
-                guard let description = try? await database.describe(relation) else { continue }
-                columns[relation.name.lowercased()] = description.browsableColumns.map(\.name)
+            for description in descriptions {
+                columns[description.ref.name.lowercased()] = description.browsableColumns.map(\.name)
             }
             self?.completionCatalog.columns = columns
         }

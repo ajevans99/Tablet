@@ -48,7 +48,7 @@ extension SQLiteDatabase {
     /// including the table's own (a key to itself, such as `employees.manager_id`). Sorted by
     /// table, then by key.
     public func incomingForeignKeys(to name: String) async throws -> [IncomingForeignKey] {
-        try await read { db in try SchemaIntrospection.incomingForeignKeys(db, to: name, coreData: coreData.store(db)) }
+        try await read { db in try SchemaIntrospection.incomingForeignKeys(db, to: name, coreData: schemaCache.coreDataStore(db)) }
     }
 
     /// How many of `query`'s rows match its filters, counting at most `limit`: a result of

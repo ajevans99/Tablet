@@ -101,7 +101,6 @@ final class GridModel {
     @ObservationIgnored weak var view: GridModelView?
     @ObservationIgnored private weak var session: DatabaseSession?
     @ObservationIgnored private var database: SQLiteDatabase
-    @ObservationIgnored private var backgroundDatabase: SQLiteDatabase?
     @ObservationIgnored private var browser: TableBrowser
     @ObservationIgnored private var rowidRange: ClosedRange<Int64>?
 
@@ -149,11 +148,10 @@ final class GridModel {
     @ObservationIgnored private var didDisplayRows = false
 
     /// Creates a grid that can draw its first page immediately.
-    init(prepared: PreparedTable, database: SQLiteDatabase, backgroundDatabase: SQLiteDatabase?, session: DatabaseSession?) {
+    init(prepared: PreparedTable, database: SQLiteDatabase, session: DatabaseSession?) {
         self.description = prepared.description
         self.columns = prepared.columns
         self.database = database
-        self.backgroundDatabase = backgroundDatabase
         self.session = session
         self.browser = prepared.browser
         self.rowidRange = prepared.rowidRange
@@ -245,9 +243,8 @@ final class GridModel {
 
     /// Reads through new connections to the same file, for when the document opened it again.
     /// The rows are read again on the next ``databaseDidChange()`` or ``resume()``.
-    func reconnect(database: SQLiteDatabase, backgroundDatabase: SQLiteDatabase?) {
+    func reconnect(database: SQLiteDatabase) {
         self.database = database
-        self.backgroundDatabase = backgroundDatabase
         needsReload = true
     }
 
@@ -632,7 +629,6 @@ final class GridModel {
 
     private func startAnchorScan() {
         scanTask?.cancel()
-        guard let backgroundDatabase else { return }
         let browser = self.browser
         let query = browser.query
         let estimate = query.isFiltered ? nil : rowCount.value
@@ -642,16 +638,15 @@ final class GridModel {
         scanTask = Task { [weak self] in
             let started = ContinuousClock.now
             do {
-                for try await batch in browser.scan(on: backgroundDatabase) {
-                    let count = await browser.apply(batch)
-                    let generation = await browser.generation
-                    let hasSnapshot = await browser.hasCompleteSnapshot
+                for try await batch in browser.scan() {
+                    let progress = await browser.apply(batch)
+                    let count = progress.rowCount
                     guard let self, token == self.orderToken, !Task.isCancelled else { return }
                     if batch.isComplete {
                         let elapsed = ContinuousClock.now - started
                         self.indexing = .done(elapsed)
-                        self.hasSnapshot = hasSnapshot
-                        self.finishScan(count: count, generation: generation)
+                        self.hasSnapshot = progress.hasCompleteSnapshot
+                        self.finishScan(count: count, generation: progress.generation)
                         Telemetry.report(
                             "INDEX",
                             [
@@ -660,7 +655,7 @@ final class GridModel {
                                 "ms": Telemetry.milliseconds(elapsed),
                                 "sorted": !query.sort.isEmpty,
                                 "filtered": query.isFiltered,
-                                "snapshot": hasSnapshot,
+                                "snapshot": progress.hasCompleteSnapshot,
                             ])
                     } else {
                         self.indexing = .running(scanned: batch.rowsScanned, estimate: estimate)
@@ -746,10 +741,8 @@ nonisolated struct PreparedTable: Sendable {
         }
         let description = if let described { described } else { try await database.describe(summary) }
         lap("describe")
-        let estimate = (try? await database.estimatedRowCount(description)) ?? .unknown
+        let (estimate, rowidRange) = (try? await database.estimate(description)) ?? (.unknown, nil)
         lap("estimate")
-        let rowidRange = try? await database.rowidRange(description)
-        lap("rowidRange")
         let browser = TableBrowser(
             database: database,
             query: BrowseQuery(description),

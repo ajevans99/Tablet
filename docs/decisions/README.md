@@ -21,3 +21,4 @@ know about later, and update an existing one when its decision changes.
 | [0013](0013-simulator-databases.md) | Databases in the iOS Simulator |
 | [0014](0014-quick-look.md) | Quick Look previews |
 | [0015](0015-comparing-databases.md) | Comparing two databases |
+| [0016](0016-connections-and-background-work.md) | Connections and background work |

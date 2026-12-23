@@ -52,8 +52,11 @@ nonisolated struct CellContent: Sendable {
 
 /// Holds a cell's typeset line. Created empty off the main thread; read and written only on
 /// the main thread after the page is handed to the grid.
-nonisolated final class LineCache: @unchecked Sendable {
+@MainActor
+final class LineCache {
     var line: TextLine?
+
+    nonisolated init() {}
 }
 
 /// A typeset single line of text. `CTLine` is immutable and safe to share across threads.

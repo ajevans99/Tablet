@@ -50,8 +50,7 @@ import Testing
             database: database, query: try BrowseQuery(table, spec: spec), pageSize: pageSize, rowidSnapshotLimit: rowidLimit
         )
         if scan {
-            let background = try database.makeBackgroundConnection()
-            for try await batch in browser.scan(on: background) {
+            for try await batch in browser.scan() {
                 await browser.apply(batch)
             }
         }

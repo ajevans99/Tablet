@@ -1,4 +1,5 @@
 import AppKit
+import GRDB
 import SQLiteCore
 import UniformTypeIdentifiers
 
@@ -27,13 +28,13 @@ extension DatabaseSession {
         guard !rows.isEmpty else { return NSSound.beep() }
         let query = grid.query
         let database = self.database
-        copyTask?.cancel()
+        tasks[.copy] = nil
 
         if format == .cell {
             guard let focus = grid.focus else { return NSSound.beep() }
             let column = grid.columns[focus.column].name
             let locator = grid.copyLocator(forRow: focus.row)
-            copyTask = Task {
+            tasks[.copy] = Task {
                 guard let cell = try? await database.fetchCell(query, column: column, at: locator), !Task.isCancelled
                 else { return }
                 Self.writeToPasteboard(cell.value.copyText, type: nil)
@@ -54,10 +55,10 @@ extension DatabaseSession {
         let locators = rows.map { grid.copyLocator(forRow: $0) }
         let writer = RowWriter(
             format: format == .json ? .json : .tsv, columns: query.columns, includesHeader: format == .rowsWithColumnNames)
-        copyTask = Task {
+        tasks[.copy] = Task {
             do {
                 let values = try await database.fetchValues(query, at: locators)
-                let text = await Task.detached(priority: .userInitiated) { writer.text(values) }.value
+                let text = await Self.text(values, writer: writer)
                 try Task.checkCancellation()
                 Self.writeToPasteboard(text, type: format == .json ? .json : .utf8TabSeparatedText)
             } catch is CancellationError {
@@ -65,6 +66,12 @@ extension DatabaseSession {
                 NSSound.beep()
             }
         }
+    }
+
+    /// Writes the rows off the main thread: 100,000 of them can take a moment.
+    @concurrent
+    private static func text(_ values: [[DatabaseValue]], writer: RowWriter) async -> String {
+        writer.text(values)
     }
 
     private static func writeToPasteboard(_ text: String, type: UTType?) {

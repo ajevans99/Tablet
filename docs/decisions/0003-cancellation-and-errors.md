@@ -21,8 +21,10 @@ GRDB to recognize interrupts, and string-matched `"SQLite error 23"` to explain 
 - **Streams:** `scanAnchors` stops when its consumer stops iterating or its task is cancelled.
 - `TableBrowser.loadPage` checks for cancellation after fetching, so a cancelled page is never
   recorded.
-- A connection runs one statement at a time. Long scans (exact counts, anchor scans) run on
-  `makeBackgroundConnection()` so they never delay paging, and cancelling them leaves paging alone.
+- A connection runs one statement at a time, in the order they're made. Long scans run on a
+  connection of their own (anchor scans open one; see
+  [0016](0016-connections-and-background-work.md)) so they never delay paging, and cancelling them
+  leaves paging alone.
 - Callers treat `CancellationError` as "nothing to report", never as a failure to show.
 
 ### Errors
