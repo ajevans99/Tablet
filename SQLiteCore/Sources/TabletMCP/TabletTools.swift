@@ -79,7 +79,7 @@ struct TabletTools {
     static let describeTable = Tool(
         name: "describe_table",
         description:
-            "Describes a table or view: its columns and types, primary key, foreign keys, indexes, triggers, the SQL that created it, and an approximate row count.",
+            "Describes a table or view: its columns and types, primary key, foreign keys, the foreign keys in other tables that refer to it (referenced_by), indexes, triggers, the SQL that created it, and an approximate row count.",
         inputSchema: [
             "type": "object",
             "properties": [
@@ -210,6 +210,16 @@ struct TabletTools {
             if summary.kind == .table {
                 Self.add(try? await connection.estimatedRowCount(table), to: &entry)
             }
+        }
+        if !structure.referencedBy.isEmpty {
+            entry["referenced_by"] = .array(
+                structure.referencedBy.map { incoming in
+                    [
+                        "table": .string(incoming.table.name),
+                        "columns": .array(incoming.key.originColumns.map(Value.string)),
+                        "references_columns": .array(incoming.key.destinationColumns.map { $0.map(Value.string) ?? .null }),
+                    ]
+                })
         }
         if !structure.triggers.isEmpty {
             entry["triggers"] = .array(structure.triggers.map { ["name": .string($0.name), "sql": .string($0.sql)] })

@@ -52,6 +52,11 @@ private struct StructurePage: View {
                     }
                 }
             }
+            if !structure.referencedBy.isEmpty {
+                StructureSection("Referenced By", count: structure.referencedBy.count) {
+                    ReferencedByGrid(keys: structure.referencedBy, session: session)
+                }
+            }
             if !structure.triggers.isEmpty {
                 StructureSection("Triggers", count: structure.triggers.count) {
                     VStack(alignment: .leading, spacing: 12) {
@@ -362,6 +367,33 @@ private struct ForeignKeysGrid: View {
             .help("Show \(fk.destinationTable)")
             Text(fk.onUpdate).foregroundStyle(.secondary)
             Text(fk.onDelete).foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// The foreign keys in other tables (or this one) that refer to this table.
+private struct ReferencedByGrid: View {
+    var keys: [IncomingForeignKey]
+    var session: DatabaseSession
+
+    var body: some View {
+        RuledGrid(headers: ["Table", "Columns", "References", "On Update", "On Delete"], rows: keys) { incoming in
+            Button {
+                session.select(tableNamed: incoming.table.name)
+            } label: {
+                Text(incoming.table.name)
+                    .font(.body.monospaced())
+            }
+            .buttonStyle(.link)
+            .disabled(session.summary(named: incoming.table.name) == nil)
+            .help("Show \(incoming.table.name)")
+            Text(incoming.key.originColumns.joined(separator: ", "))
+                .font(.body.monospaced())
+            Text(incoming.key.destinationColumns.map { $0 ?? "primary key" }.joined(separator: ", "))
+                .font(.body.monospaced())
+                .foregroundStyle(.secondary)
+            Text(incoming.key.onUpdate).foregroundStyle(.secondary)
+            Text(incoming.key.onDelete).foregroundStyle(.secondary)
         }
     }
 }

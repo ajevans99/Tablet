@@ -337,6 +337,14 @@ public struct BrowseQuery: Sendable, Hashable {
         return (sql, arguments)
     }
 
+    /// Counts the rows that match, stopping at `limit`, so a count of many rows ends early.
+    func countSQL(limit: Int) -> (sql: String, arguments: StatementArguments) {
+        let (whereSQL, filterArguments) = whereClause(nil)
+        var arguments = StatementArguments(filterArguments)
+        arguments += [max(0, limit)]
+        return ("SELECT count(*) FROM (SELECT 1 FROM \(table.quoted)\(whereSQL) LIMIT ?)", arguments)
+    }
+
     /// One row in full, by key.
     func valuesByKeySQL() -> String? {
         guard !keyColumns.isEmpty else { return nil }

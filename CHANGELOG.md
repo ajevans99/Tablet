@@ -24,6 +24,8 @@ The first public release: a read-only SQLite browser for macOS 27 on Apple silic
 - Foreign keys you can follow: click the arrow that appears on a key value, ⌘-click it, or use the
   context menu or the inspector, which previews the referenced row. Back and Forward (⌘[ and ⌘])
   in the toolbar and Go menu, and a message when a key is NULL or refers to a missing row.
+- Referenced By: the inspector shows the rows in other tables that refer to the focused row,
+  counted per foreign key, and opens them; the Structure view lists the keys that refer to a table.
 - Copy as tab-separated text or JSON, and export to CSV, TSV or JSON.
 - Read-only SQL queries (⌥⌘N): an editor with syntax colors and name completion that runs the
   statement at the cursor (⌘Return), results in the same grid with sorting, filters, export and

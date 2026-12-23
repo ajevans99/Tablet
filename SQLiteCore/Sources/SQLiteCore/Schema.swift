@@ -127,6 +127,8 @@ public struct ForeignKeyInfo: Sendable, Hashable, Identifiable {
 public struct IndexInfo: Sendable, Hashable, Identifiable {
     public var name: String
     public var columns: [String]
+    /// The collating sequence of each of ``columns``, such as `BINARY` or `NOCASE`.
+    public var collations: [String] = []
     public var isUnique: Bool
     /// `c` (CREATE INDEX), `u` (UNIQUE constraint) or `pk` (PRIMARY KEY).
     public var origin: String
@@ -154,6 +156,8 @@ public struct TableStructure: Sendable, Hashable {
     /// Why ``table`` is `nil`, for example ``SQLiteCoreError/missingModule(_:)``.
     public var unavailable: SQLiteCoreError?
     public var triggers: [TriggerInfo]
+    /// The foreign keys that refer to this table, for a table in the main schema.
+    public var referencedBy: [IncomingForeignKey] = []
 
     /// For a virtual table, the module named after `USING`, such as `fts5` or `vec0`.
     public var module: String? {
@@ -202,6 +206,35 @@ public struct TableDescription: Sendable, Hashable {
     public func isIndexedLeading(_ column: String) -> Bool {
         if rowIDAliasColumn == column { return true }
         return indexes.contains { !$0.isPartial && $0.columns.first == column }
+    }
+
+    /// Whether an index can find the rows where `column` equals a value compared with
+    /// `collation` (`nil` for the column's own): one that leads with the column, in that
+    /// collation. Column names match case-insensitively, as in SQL.
+    public func canLookUp(_ column: String, collation: String? = nil) -> Bool {
+        func same(_ a: String, _ b: String) -> Bool { a.caseInsensitiveCompare(b) == .orderedSame }
+        if let alias = rowIDAliasColumn, same(alias, column) { return true }
+        return indexes.contains { index in
+            guard !index.isPartial, let first = index.columns.first, same(first, column) else { return false }
+            return collation.map { same($0, index.collations.first ?? "BINARY") } ?? true
+        }
+    }
+
+    /// The collating sequence SQLite uses to match a foreign key to `columns` of this table: that
+    /// of the unique index on exactly those columns (which SQLite requires the parent key to
+    /// have), or `nil` (`BINARY`) for the rowid.
+    func keyCollations(_ columns: [String]) -> [String?] {
+        let wanted = Set(columns.map { $0.lowercased() })
+        guard
+            let index = indexes.first(where: {
+                $0.isUnique && !$0.isPartial && $0.columns.count == columns.count && Set($0.columns.map { $0.lowercased() }) == wanted
+            })
+        else { return columns.map { _ in nil } }
+        return columns.map { column in
+            index.columns.firstIndex { $0.caseInsensitiveCompare(column) == .orderedSame }.flatMap {
+                $0 < index.collations.count ? index.collations[$0] : nil
+            }
+        }
     }
 }
 
@@ -275,15 +308,15 @@ enum SchemaIntrospection {
                 arguments: [ref.name, ref.schema]
             ) {
                 let name: String = row["name"]
-                let indexColumns = try String?.fetchAll(
+                let keys = try Row.fetchAll(
                     db,
-                    sql: "SELECT name FROM pragma_index_info(?, ?) ORDER BY seqno",
+                    sql: "SELECT name, coll FROM pragma_index_xinfo(?, ?) WHERE key ORDER BY seqno",
                     arguments: [name, ref.schema]
-                ).map { $0 ?? "<expression>" }
+                )
                 indexes.append(
                     IndexInfo(
-                        name: name, columns: indexColumns, isUnique: row["unique"],
-                        origin: row["origin"], isPartial: row["partial"], sql: nil
+                        name: name, columns: keys.map { $0["name"] ?? "<expression>" }, collations: keys.map { $0["coll"] ?? "BINARY" },
+                        isUnique: row["unique"], origin: row["origin"], isPartial: row["partial"], sql: nil
                     ))
             }
             indexes.sort { $0.name < $1.name }
@@ -358,6 +391,9 @@ enum SchemaIntrospection {
         } catch {
             guard let failure = SQLiteCoreError.normalize(error) as? SQLiteCoreError else { throw error }
             structure.unavailable = failure
+        }
+        if summary.kind == .table, ref.schema == "main" {
+            structure.referencedBy = try incomingForeignKeys(db, to: ref.name)
         }
         return structure
     }

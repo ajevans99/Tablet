@@ -56,7 +56,8 @@ an option to show performance details (page and open timings).
   goes back to the previous rows while a filter or sort is still running.
 - **Structure** (⌘2, or the Data/Structure switch in the toolbar) lists columns with their
   declared types and constraints, indexes, foreign keys (click one to open the referenced
-  table), triggers and the table's `CREATE` statement. Virtual tables that need a SQLite module
+  table), the keys in other tables that refer to this one (Referenced By), triggers and the
+  table's `CREATE` statement. Virtual tables that need a SQLite module
   macOS doesn't include, such as sqlite-vec's `vec0`, open here with a note naming the module.
 - **Inspector** (⌃⌘I, Return on a selected row, or double-click a cell) shows the focused cell in full: its storage
   class (and a warning when it doesn't match the column's affinity), JSON as an outline, images,
@@ -82,6 +83,10 @@ an option to show performance details (page and open timings).
   stores them, so a text key such as `'00123'` finds its row. Go ▸ Back (⌘[) and Forward (⌘]), or
   the arrows in the toolbar, move between the places you've been; the status bar shows which key
   brought you to the rows on screen.
+- **Referenced By**: the inspector lists the foreign keys in other tables that refer to the
+  focused row, with how many rows refer to it through each, and an arrow that shows those rows.
+  Counts stop at 1,000, and are skipped for large tables without an index for the key, which would
+  have to be read in full.
 - **Copy** (⌘C) copies the selected rows as tab-separated text that pastes into Numbers or Excel,
   with every value in full. Edit ▸ Copy with Column Names (⌥⌘C) adds a header line, Copy as JSON
   gives typed JSON, and Copy Cell Value (⇧⌘C) copies the focused cell. Right-click a row for the

@@ -2,8 +2,8 @@ import Foundation
 public import GRDB
 
 extension ForeignKeyInfo {
-    /// The columns of `destination` this key refers to, in the order of ``originColumns``: the
-    /// ones it names, or the destination's primary key for a key declared without them
+    /// The columns of `destination` this key refers to, in the order of ``originColumns`` and
+    /// spelled as `destination` spells them: the ones it names, or the destination's primary key for a key declared without them
     /// (`REFERENCES authors`). `nil` when they don't match up (SQLite calls that a "foreign key
     /// mismatch"), for example a key without columns to a table without a primary key.
     public func resolvedDestinationColumns(in destination: TableDescription) -> [String]? {
@@ -14,9 +14,9 @@ extension ForeignKeyInfo {
         var resolved: [String] = []
         for column in destinationColumns {
             guard let name = column ?? keys.next(),
-                destination.columns.contains(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame })
+                let match = destination.columns.first(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame })
             else { return nil }
-            resolved.append(name)
+            resolved.append(match.name)
         }
         return resolved.count == originColumns.count ? resolved : nil
     }

@@ -126,6 +126,8 @@ final class TabletMCPServiceTests {
             #expect(key["columns"] == ["artist_id"])
             #expect(key["on_delete"] == "CASCADE")
             #expect(table["indexes"]?.arrayValue?.first?.objectValue?["name"] == "albums_artist")
+            let artists = try object(try await client.callTool(name: "describe_table", arguments: ["table": "artists"]))
+            #expect(artists["referenced_by"] == [["table": "albums", "columns": ["artist_id"], "references_columns": ["id"]]])
 
             let missing = try await client.callTool(name: "describe_table", arguments: ["table": "songs"])
             #expect(missing.isError)

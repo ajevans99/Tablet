@@ -36,7 +36,7 @@ struct TableDetailView: View {
                 DataGrid(model: grid, actions: session.gridActions(for: grid))
                     .ignoresSafeArea(.container, edges: .top)
                     .overlay {
-                        if let arrival = session.arrival(for: grid), grid.rowCount == .exact(0) {
+                        if let arrival = session.arrival(for: grid), !arrival.isReferrers, grid.rowCount == .exact(0) {
                             MissingReferenceView(arrival: arrival) { session.goBack() }
                         }
                     }
@@ -228,7 +228,11 @@ struct StatusBar: View {
                         .background(.quaternary, in: .capsule)
                 }
                 .buttonStyle(.plain)
-                .help("Showing the row in \(arrival.destination) that \(arrival.origin) refers to. Click to go back (⌘[).")
+                .help(
+                    arrival.isReferrers
+                        ? "Showing the rows of \(arrival.destination) that refer to \(arrival.origin). Click to go back (⌘[)."
+                        : "Showing the row in \(arrival.destination) that \(arrival.origin) refers to. Click to go back (⌘[)."
+                )
             }
             if let sort = grid.sort {
                 Label {

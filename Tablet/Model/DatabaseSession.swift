@@ -86,9 +86,13 @@ final class DatabaseSession {
     struct Arrival: Equatable {
         var table: TableSummary.ID
         var filters: [Filter]
-        /// The key's table and columns, as `books.author_id`.
+        /// Where the jump started: the key's table and columns, as `books.author_id`, or for
+        /// ``isReferrers``, the referenced row, as `authors (id = 7)`.
         var origin: String
         var destination: String
+        /// The rows shown refer to the origin row (Referenced By), rather than being the row a
+        /// key refers to.
+        var isReferrers = false
     }
 
     struct Notice: Identifiable, Equatable {
@@ -98,6 +102,10 @@ final class DatabaseSession {
 
     /// Descriptions of tables a foreign key refers to, kept until the schema changes.
     @ObservationIgnored private var describedTables: [TableSummary.ID: TableDescription] = [:]
+    /// The foreign keys that refer to each table, kept until the schema changes.
+    @ObservationIgnored private var incomingKeys: [TableSummary.ID: [IncomingForeignKey]] = [:]
+    /// Counts the rows referring to the inspected row, so the counts never wait behind the grid's.
+    @ObservationIgnored private var referrersDatabase: SQLiteDatabase?
 
     /// The queries in the sidebar, in order, and the one showing instead of a table.
     var queries: [QueryEditor] = []
@@ -130,6 +138,9 @@ final class DatabaseSession {
     @ObservationIgnored private var queuedRefresh: Bool?
     /// When the database last changed under the window and what's on screen was read again.
     private(set) var lastRefresh: Date?
+    /// Goes up each time the rows may have changed (a refresh or the file reopened), for views
+    /// that read the database themselves.
+    private(set) var dataVersion = 0
     @ObservationIgnored private var reportedFirstRows = false
     @ObservationIgnored private var consumedInitialTable = false
     @ObservationIgnored private var appliedLaunchSpec = false
@@ -480,6 +491,118 @@ final class DatabaseSession {
         return .row(table: destination.name, label: Self.label(for: row, columns: query.columns, excluding: filters.compactMap(\.column)))
     }
 
+    // MARK: Referenced By
+
+    /// The rows of one table that refer to a row, through one foreign key.
+    struct Referrers: Identifiable, Equatable {
+        enum Count: Equatable {
+            case counting
+            /// `more`: at least this many; counting stopped there.
+            case rows(Int, more: Bool)
+            /// Not counted, for the reason given; the rows can still be shown.
+            case notCounted(String)
+            /// The row's key is NULL, so no row refers to it.
+            case nullKey
+        }
+
+        var key: IncomingForeignKey
+        var count: Count
+        var id: String { key.id }
+    }
+
+    /// Counting stops here, so a key with many rows shows "1,000+".
+    static let referrerCountLimit = 1_000
+    /// Counting the rows of a table larger than this without an index for the key is skipped.
+    static let unindexedCountLimit = 200_000
+
+    /// The foreign keys that refer to `grid`'s table: none for a view or a query.
+    func incomingForeignKeys(of grid: GridModel) async -> [IncomingForeignKey] {
+        let summary = grid.description.summary
+        let ref = grid.description.ref
+        guard summary.kind == .table, ref.schema == "main", ref.subquery == nil else { return [] }
+        if let keys = incomingKeys[summary.id] { return keys }
+        let keys = (try? await database.incomingForeignKeys(to: summary.name)) ?? []
+        incomingKeys[summary.id] = keys
+        return keys
+    }
+
+    /// How many rows refer to the row whose `cells` (in `grid`'s column order) are given, through
+    /// `key`. Counts on a connection of its own, so it never holds up the grid.
+    func countReferrers(_ key: IncomingForeignKey, grid: GridModel, cells: [Cell]) async -> Referrers.Count {
+        guard let columns = key.key.resolvedDestinationColumns(in: grid.description) else {
+            return .notCounted("\(grid.description.ref.name) has no primary key or matching columns for this key")
+        }
+        var values: [String: Cell] = [:]
+        for column in columns {
+            guard let index = grid.columns.firstIndex(where: { $0.name == column }), index < cells.count else {
+                return .notCounted("\(column) isn’t shown")
+            }
+            if cells[index].storageClass == .null { return .nullKey }
+            if cells[index].isTruncated { return .notCounted("\(column) is too long to count by") }
+            values[column] = cells[index]
+        }
+        guard let filters = key.filters(referringTo: { values[$0]?.value }, in: grid.description),
+            let source = summary(named: key.table.name)
+        else { return .nullKey }
+        do {
+            let table = try await description(of: source)
+            let query = try BrowseQuery(table, spec: QuerySpec(table: table.ref, filters: filters))
+            let estimate = rowCountBadges[source.id]?.value ?? .max
+            guard table.canLookUp(filters[0].column ?? "", collation: filters[0].collation) || estimate <= Self.unindexedCountLimit
+            else { return .notCounted("Counting would read every row: \(source.name) is large and has no index for this key") }
+            let connection = try referrersDatabase ?? database.makeBackgroundConnection()
+            referrersDatabase = connection
+            let limit = Self.referrerCountLimit
+            let count = try await connection.countRows(query, limit: limit + 1)
+            return .rows(min(count, limit), more: count > limit)
+        } catch is CancellationError {
+            return .counting
+        } catch {
+            return .notCounted(error.localizedDescription)
+        }
+    }
+
+    /// Shows the rows of `key`'s table that refer to `row` of `grid`. Back (⌘[) returns.
+    func showReferrers(_ key: IncomingForeignKey, grid: GridModel, row: Int) {
+        guard let source = summary(named: key.table.name) else { return }
+        guard let locator = grid.locator(forRow: row) else {
+            return showNotice("This row is still loading. Try again in a moment.")
+        }
+        guard let columns = key.key.resolvedDestinationColumns(in: grid.description) else {
+            return showNotice("\(key.name) can’t be followed: \(grid.description.ref.name) has no primary key or matching columns for it.")
+        }
+        let database = self.database
+        let query = grid.query
+        let table = grid.description
+        Task {
+            do {
+                // Whole values: a preview of a long TEXT or BLOB key wouldn't match.
+                var values: [String: Cell] = [:]
+                for column in columns {
+                    guard let cell = try await database.fetchCell(query, column: column, at: locator) else {
+                        return showNotice("This row no longer exists.")
+                    }
+                    values[column] = cell
+                }
+                guard let filters = key.filters(referringTo: { values[$0]?.value }, in: table) else {
+                    return showNotice("No rows refer to this row through \(key.name): its key is NULL.")
+                }
+                let described = columns.map { "\($0) = \(values[$0]?.value.plainText ?? "?")" }.joined(separator: ", ")
+                remember()
+                arrival = Arrival(
+                    table: source.id, filters: filters, origin: "\(table.ref.name) (\(described))",
+                    destination: source.name, isReferrers: true)
+                detailMode = .data
+                show(source.id) { description in
+                    (QuerySpec(table: description.ref, filters: filters), (row: 0, column: filters.first?.column))
+                }
+            } catch is CancellationError {
+            } catch {
+                showNotice(error.localizedDescription)
+            }
+        }
+    }
+
     /// A table a foreign key refers to, described once.
     private func description(of summary: TableSummary) async throws -> TableDescription {
         if let described = describedTables[summary.id] { return described }
@@ -627,6 +750,8 @@ final class DatabaseSession {
         }
         self.opened = opened
         backgroundDatabase = try? opened.database.makeBackgroundConnection()
+        referrersDatabase = nil
+        dataVersion += 1
         tableGrid?.reconnect(database: database, backgroundDatabase: backgroundDatabase)
         for query in queries {
             query.result?.grid.reconnect(database: database, backgroundDatabase: backgroundDatabase)
@@ -669,6 +794,7 @@ final class DatabaseSession {
             guard let self, !Task.isCancelled else { return }
             refreshTask = nil
             lastRefresh = .now
+            dataVersion += 1
             if let info { opened.info = info }
             if let newSchema, newSchema != schema { adopt(newSchema) }
             if let grid = tableGrid, selection == grid.description.summary.id {
@@ -698,6 +824,7 @@ final class DatabaseSession {
     private func adopt(_ newSchema: DatabaseSchema) {
         schema = newSchema
         describedTables = [:]
+        incomingKeys = [:]
         paletteColumnsTask?.cancel()
         paletteColumnsTask = nil
         paletteItems = []

@@ -351,6 +351,14 @@ private struct RowFields: View {
     var grid: GridModel
     var focus: GridModel.Focus
     var cells: [Cell]?
+    @State private var referrers: [DatabaseSession.Referrers] = []
+
+    private struct ReferrersLoad: Hashable {
+        var grid: ObjectIdentifier
+        var row: Int
+        var cells: [Cell]?
+        var dataVersion: Int
+    }
 
     var body: some View {
         List(selection: selection) {
@@ -360,10 +368,33 @@ private struct RowFields: View {
                         .tag(index)
                 }
             }
+            if !referrers.isEmpty {
+                Section("Referenced By") {
+                    ForEach(referrers) { referrers in
+                        ReferrersRow(session: session, grid: grid, row: focus.row, referrers: referrers)
+                    }
+                }
+            }
         }
         .listStyle(.inset)
         .scrollContentBackground(.hidden)
         .accessibilityLabel("Values")
+        .task(id: ReferrersLoad(grid: ObjectIdentifier(grid), row: focus.row, cells: cells, dataVersion: session.dataVersion)) {
+            await loadReferrers()
+        }
+    }
+
+    /// Lists the keys that refer to this table, then counts each one's rows for the focused row.
+    private func loadReferrers() async {
+        let keys = await session.incomingForeignKeys(of: grid)
+        guard !Task.isCancelled else { return }
+        referrers = keys.map { DatabaseSession.Referrers(key: $0, count: .counting) }
+        guard let cells else { return }
+        for (index, key) in keys.enumerated() {
+            let count = await session.countReferrers(key, grid: grid, cells: cells)
+            guard !Task.isCancelled else { return }
+            referrers[index].count = count
+        }
     }
 
     private var selection: Binding<Int?> {
@@ -434,6 +465,57 @@ private struct RowFields: View {
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
+        }
+    }
+}
+
+/// One foreign key that refers to the focused row: its table and columns, how many rows refer to
+/// the row through it, and a button that shows them.
+private struct ReferrersRow: View {
+    var session: DatabaseSession
+    var grid: GridModel
+    var row: Int
+    var referrers: DatabaseSession.Referrers
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "arrow.turn.up.left")
+                .foregroundStyle(.secondary)
+                .frame(width: 16)
+                .accessibilityHidden(true)
+            Text(referrers.key.name)
+                .lineLimit(1)
+                .truncationMode(.middle)
+            Spacer(minLength: 8)
+            count
+            Button {
+                session.showReferrers(referrers.key, grid: grid, row: row)
+            } label: {
+                Image(systemName: "arrow.right.circle")
+            }
+            .buttonStyle(.borderless)
+            .disabled(referrers.count == .rows(0, more: false) || referrers.count == .nullKey)
+            .help("Show the rows of \(referrers.key.table.name) that refer to this row")
+            .accessibilityLabel("Show rows of \(referrers.key.table.name)")
+        }
+    }
+
+    @ViewBuilder private var count: some View {
+        switch referrers.count {
+        case .counting:
+            ProgressView().controlSize(.mini)
+        case .rows(let rows, let more):
+            Text(rows == 0 ? "None" : more ? "\(rows.formatted())+ rows" : rows == 1 ? "1 row" : "\(rows.formatted()) rows")
+                .monospacedDigit()
+                .foregroundStyle(rows == 0 ? .tertiary : .secondary)
+        case .notCounted(let reason):
+            Text("Not counted")
+                .foregroundStyle(.tertiary)
+                .help(reason)
+        case .nullKey:
+            Text("None")
+                .foregroundStyle(.tertiary)
+                .help("This row’s key is NULL, so no row refers to it")
         }
     }
 }

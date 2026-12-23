@@ -68,6 +68,10 @@ public struct Filter: Sendable, Hashable, Codable {
     /// digits. SQLite still applies the column's affinity, as it does when it compares a foreign
     /// key with the key it refers to.
     public var storageClass: StorageClass?
+    /// For an equality test, the collating sequence to compare with instead of the column's:
+    /// `NOCASE` or `RTRIM`, as when finding the rows whose key refers to a row through a
+    /// `NOCASE` column.
+    public var collation: String?
 
     public init(column: String?, _ comparison: Comparison, _ value: String = "") {
         self.column = column
@@ -166,7 +170,7 @@ enum FilterCompiler {
         case .endsWith:
             return SQLPredicate(sql: "\(c) LIKE ? ESCAPE '\\'", arguments: ["%\(escaped)".databaseValue])
         case .equals:
-            return SQLPredicate(sql: "\(c) = ?", arguments: [bind(filter, for: column)])
+            return SQLPredicate(sql: "\(c) = ?\(collate(filter))", arguments: [bind(filter, for: column)])
         case .notEquals:
             // People expect "is not 5" to include rows with no value; SQL's `<>` would drop them.
             return SQLPredicate(sql: "(\(c) IS NULL OR \(c) <> ?)", arguments: [bind(filter, for: column)])
@@ -187,6 +191,16 @@ enum FilterCompiler {
             return SQLPredicate(sql: "\(c) IN ('', x'')", arguments: [])
         case .isNotEmpty:
             return SQLPredicate(sql: "(\(c) IS NULL OR \(c) NOT IN ('', x''))", arguments: [])
+        }
+    }
+
+    /// ` COLLATE NOCASE` or ` COLLATE RTRIM` for a filter that asks for one; SQLite's other
+    /// built-in, `BINARY`, is the default, and another an app defined wouldn't be available here.
+    private static func collate(_ filter: Filter) -> String {
+        switch filter.collation?.uppercased() {
+        case "NOCASE": " COLLATE NOCASE"
+        case "RTRIM": " COLLATE RTRIM"
+        default: ""
         }
     }
 
