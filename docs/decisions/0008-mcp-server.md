@@ -42,7 +42,7 @@ interface with the SDK's own client in both eras.
 
 ### Off by default, local only, with a token
 
-Settings ▸ MCP Server turns it on; nothing listens until then. When on:
+Settings > MCP Server turns it on; nothing listens until then. When on:
 
 - It listens on `127.0.0.1` only (port 47811 by default, changeable), so other machines can't
   connect. The app needs the `com.apple.security.network.server` entitlement for this.

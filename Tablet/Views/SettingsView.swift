@@ -38,7 +38,7 @@ enum Preferences {
     }
 }
 
-/// Tablet ▸ Settings (⌘,). Row density and alternating rows are also in the View menu.
+/// Tablet > Settings (⌘,). Row density and alternating rows are also in the View menu.
 struct SettingsView: View {
     @AppStorage(GridAppearance.densityKey) private var density = GridDensity.regular
     @AppStorage(GridAppearance.alternatesRowsKey) private var alternatesRows = false
@@ -61,7 +61,7 @@ struct SettingsView: View {
                 Toggle("Show changes other apps make", isOn: $refreshesOnChange)
             } footer: {
                 Text(
-                    "Checks open databases every second and reads the rows on screen again when another app has changed them, keeping your place. A database opened as a snapshot, without its write-ahead log, can’t show changes."
+                    "When another app changes an open database, Tablet reloads the visible rows and keeps your place. Databases opened as snapshots, without their write-ahead log, don’t update."
                 )
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -71,7 +71,7 @@ struct SettingsView: View {
             Section {
                 Toggle("Show performance details", isOn: $showsPerformanceDetails)
             } footer: {
-                Text("Adds how long each page of rows took to load to the status bar, and how long opening took to the inspector’s Database pane.")
+                Text("Shows page load times in the status bar and database open times in the inspector.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -84,7 +84,7 @@ struct SettingsView: View {
     }
 }
 
-/// Settings ▸ MCP Server: lets AI assistants on this Mac read the open databases.
+/// Settings > MCP Server: lets AI assistants on this Mac read the open databases.
 private struct MCPServerSection: View {
     @Binding var isEnabled: Bool
     @Binding var port: Int
@@ -109,21 +109,21 @@ private struct MCPServerSection: View {
                 LabeledContent("Set up an assistant") {
                     HStack {
                         Button("Copy JSON") { copy(controller.configurationJSON) }
-                            .help("Copies an mcpServers entry, with the access token, for an assistant’s configuration file")
+                            .help("Copy an mcpServers entry, including the access token, for an assistant’s configuration file")
                         Button("Copy Claude Code Command") { copy(controller.claudeCodeCommand) }
-                            .help("Copies a claude mcp add command, with the access token, to paste in Terminal")
+                            .help("Copy a claude mcp add command, including the access token, to paste in Terminal")
                     }
                 }
                 LabeledContent("Access token") {
                     Button("Reset Token…") { confirmsTokenReset = true }
-                        .help("Makes a new access token; assistants set up with the old one can no longer connect")
+                        .help("Create a new access token. Assistants that use the old token can no longer connect.")
                 }
             }
         } header: {
             Text("MCP Server")
         } footer: {
             Text(
-                "Assistants such as Claude Code, Codex and VS Code can list the databases open in Tablet’s windows, read their schemas, run read-only queries, see the rows you’ve selected, and show tables or queries here. Only apps on this Mac that have the access token can connect, and nothing can change a database."
+                "Assistants such as Claude Code, Codex, and VS Code can list open databases, read their schemas, run read-only queries, see the rows you select, and show tables or queries in Tablet. Only apps on this Mac with the access token can connect, and they can’t change any database."
             )
             .font(.caption)
             .foregroundStyle(.secondary)
@@ -138,7 +138,7 @@ private struct MCPServerSection: View {
         .confirmationDialog("Reset the access token?", isPresented: $confirmsTokenReset) {
             Button("Reset Token", role: .destructive) { controller.resetToken() }
         } message: {
-            Text("Assistants set up with the current token will need the new configuration.")
+            Text("Assistants that use the current token need the new configuration to connect.")
         }
     }
 

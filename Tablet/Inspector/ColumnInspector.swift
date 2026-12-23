@@ -33,7 +33,7 @@ struct ColumnInspector: View {
                 ContentUnavailableView {
                     Label("No Column", systemImage: "chart.bar.xaxis")
                 } description: {
-                    Text("Select a cell to see how the values of its column are spread.")
+                    Text("Select a cell to see statistics for its column.")
                 }
                 .frame(maxHeight: .infinity)
             }
@@ -158,7 +158,7 @@ private struct ColumnStatisticsView: View {
                         Button("Read All Rows") { allRowsSubject = subject }
                             .controlSize(.small)
                             .disabled(isLoading)
-                            .help("Read every row that matches, which can take a while for a large table")
+                            .help("Read every matching row, which can take a while in a large table")
                     }
                 }
             }

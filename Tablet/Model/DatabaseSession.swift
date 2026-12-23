@@ -48,7 +48,7 @@ final class DatabaseSession {
     private(set) var structureError: String?
     /// The toolbar's filter field, showing the grid's filters.
     let filterBar = FilterBarModel()
-    /// Bumped by Edit ▸ Filter Rows to move focus to the filter field.
+    /// Bumped by Edit > Filter Rows to move focus to the filter field.
     private(set) var filterFocusRequests = 0
 
     func focusFilter() { filterFocusRequests += 1 }
@@ -452,7 +452,7 @@ final class DatabaseSession {
                 }
                 let table = try await description(of: destination)
                 guard let filters = fk.filters(matching: cells.map(\.value), in: table) else {
-                    return showNotice("\(origin) can’t be followed: \(fk.destinationTable) has no primary key or matching columns for it.")
+                    return showNotice("Tablet can’t follow \(origin) because \(fk.destinationTable) has no primary key or matching columns for it.")
                 }
                 remember()
                 arrival = Arrival(table: destination.id, filters: filters, origin: origin, destination: destination.name)
@@ -548,7 +548,7 @@ final class DatabaseSession {
                 return .notCounted("\(column) isn’t shown")
             }
             if cells[index].storageClass == .null { return .nullKey }
-            if cells[index].isTruncated { return .notCounted("\(column) is too long to count by") }
+            if cells[index].isTruncated { return .notCounted("\(column) is too long to match") }
             values[column] = cells[index]
         }
         guard let filters = key.filters(referringTo: { values[$0]?.value }, in: grid.description),
@@ -559,7 +559,7 @@ final class DatabaseSession {
             let query = try BrowseQuery(table, spec: QuerySpec(table: table.ref, filters: filters))
             let estimate = rowCountBadges[source.id]?.value ?? .max
             guard table.canLookUp(filters[0].column ?? "", collation: filters[0].collation) || estimate <= Self.unindexedCountLimit
-            else { return .notCounted("Counting would read every row: \(source.name) is large and has no index for this key") }
+            else { return .notCounted("\(source.name) is too large to count without an index on this key") }
             let connection = try referrersDatabase ?? database.makeBackgroundConnection()
             referrersDatabase = connection
             let limit = Self.referrerCountLimit
@@ -579,7 +579,7 @@ final class DatabaseSession {
             return showNotice("This row is still loading. Try again in a moment.")
         }
         guard let columns = key.key.resolvedDestinationColumns(in: grid.description) else {
-            return showNotice("\(key.name) can’t be followed: \(grid.description.ref.name) has no primary key or matching columns for it.")
+            return showNotice("Tablet can’t follow \(key.name) because \(grid.description.ref.name) has no primary key or matching columns for it.")
         }
         let database = self.database
         let query = grid.query
@@ -595,7 +595,7 @@ final class DatabaseSession {
                     values[column] = cell
                 }
                 guard let filters = key.filters(referringTo: { values[$0]?.value }, in: table) else {
-                    return showNotice("No rows refer to this row through \(key.name): its key is NULL.")
+                    return showNotice("No rows refer to this row through \(key.name) because its key is NULL.")
                 }
                 let described = columns.map { "\($0) = \(values[$0]?.value.plainText ?? "?")" }.joined(separator: ", ")
                 remember()

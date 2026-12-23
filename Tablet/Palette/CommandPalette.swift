@@ -22,7 +22,7 @@ struct CommandPalette: View {
                     .accessibilityHidden(true)
                 PaletteField(
                     text: $query,
-                    prompt: "Jump to a table, view or column",
+                    prompt: "Jump to a table, view, or column",
                     onMove: { move($0, in: results) },
                     onSubmit: { open(highlightedResult(in: results)?.item) },
                     onCancel: { session.showsCommandPalette = false }

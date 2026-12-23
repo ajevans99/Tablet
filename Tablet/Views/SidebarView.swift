@@ -52,7 +52,7 @@ struct SidebarView: View {
             }
             Button("Cancel", role: .cancel) { deleting = nil }
         } message: { _ in
-            Text("Its SQL is removed from this database’s queries. The History menu still has the statements it ran.")
+            Text("This deletes the query’s SQL. Statements it ran stay in History.")
         }
     }
 
@@ -189,7 +189,7 @@ private struct SidebarRow: View {
         if table.isWithoutRowID { parts.append("WITHOUT ROWID") }
         if table.isStrict { parts.append("STRICT") }
         if let value = count?.value {
-            parts.append(count?.isExact == true ? "\(value.formatted()) rows" : "about \(value.formatted()) rows (estimated)")
+            parts.append(count?.isExact == true ? "\(value.formatted()) rows" : "about \(value.formatted()) rows")
         }
         return parts.joined(separator: " · ")
     }

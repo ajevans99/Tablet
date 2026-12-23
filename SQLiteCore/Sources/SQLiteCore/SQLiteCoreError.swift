@@ -39,9 +39,11 @@ public enum SQLiteCoreError: Error, Sendable, Hashable, LocalizedError {
     case emptyQuery
     /// A query to run has more than one statement.
     case multipleStatements
-    /// A query would change the database. The payload is its first keyword, such as `DELETE`.
+    /// A query would change the database. The payload is its first keyword, such as `DELETE`, or
+    /// empty if Tablet couldn't find one.
     case notReadOnly(String)
-    /// A query doesn't return rows (`BEGIN`, `ATTACH`, `ANALYZE`). The payload is its first keyword.
+    /// A query doesn't return rows (`BEGIN`, `ATTACH`, `ANALYZE`). The payload is its first keyword,
+    /// or empty.
     case noRows(String)
     /// A `PRAGMA` that sets something, or has no table-valued form to read it with.
     case pragmaUnavailable(name: String, reason: String)
@@ -49,7 +51,7 @@ public enum SQLiteCoreError: Error, Sendable, Hashable, LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .notADatabase:
-            "The file is not an SQLite database."
+            "The file isn’t a SQLite database."
         case .cannotRead(let url, let underlying):
             "“\(url.lastPathComponent)” couldn’t be read. \(underlying)"
         case .unknownTable(let name):
@@ -61,11 +63,11 @@ public enum SQLiteCoreError: Error, Sendable, Hashable, LocalizedError {
         case .cannotOpen(let message):
             "SQLite couldn’t open a file the database needs (\(message))."
         case .accessDenied(let message):
-            "Access to a file the database needs was denied (\(message))."
+            "Tablet doesn’t have permission to open a file the database needs (\(message))."
         case .busy(let message):
             "Another app is using the database (\(message))."
         case .missingModule(let module):
-            "This table needs the SQLite module “\(module)”, which the SQLite built into macOS doesn’t include."
+            "This table needs the SQLite module “\(module)”, which the version of SQLite in macOS doesn’t include."
         case .cannotWrite(let url, let underlying):
             "“\(url.lastPathComponent)” couldn’t be saved. \(underlying)"
         case .sqlite(_, let message):
@@ -73,13 +75,15 @@ public enum SQLiteCoreError: Error, Sendable, Hashable, LocalizedError {
         case .emptyQuery:
             "There’s no statement to run."
         case .multipleStatements:
-            "Run one statement at a time: select it, or put the cursor in it."
+            "Run one statement at a time. Select it, or click in it, and try again."
         case .notReadOnly(let keyword):
-            "Tablet only reads databases, so it doesn’t run \(keyword) statements."
+            keyword.isEmpty
+                ? "Tablet opens databases read-only, so it can’t run this statement."
+                : "Tablet opens databases read-only, so it can’t run \(keyword) statements."
         case .noRows(let keyword):
-            "\(keyword) doesn’t return rows. Tablet runs statements that read: SELECT, WITH, VALUES, PRAGMA and EXPLAIN."
+            "\(keyword.isEmpty ? "This statement doesn’t" : "\(keyword) statements don’t") return rows. Tablet runs SELECT, WITH, VALUES, PRAGMA, and EXPLAIN statements."
         case .pragmaUnavailable(let name, let reason):
-            "PRAGMA \(name) can’t run in Tablet: \(reason)"
+            "Tablet can’t run PRAGMA \(name): \(reason)"
         }
     }
 

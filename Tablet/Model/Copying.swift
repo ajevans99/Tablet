@@ -46,7 +46,7 @@ extension DatabaseSession {
             alert.messageText = String(localized: "Too Many Rows to Copy")
             alert.informativeText = String(
                 localized:
-                    "Tablet copies up to \(Self.copyLimit.formatted()) rows at a time, and \(rows.count.formatted()) are selected. To save them all, use File ▸ Export Rows."
+                    "Tablet can copy up to \(Self.copyLimit.formatted()) rows at a time, and \(rows.count.formatted()) are selected. To save all of them, choose File > Export Rows."
             )
             if let window = NSApp.keyWindow { alert.beginSheetModal(for: window) } else { alert.runModal() }
             return

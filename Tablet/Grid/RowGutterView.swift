@@ -316,7 +316,7 @@ final class RowGutterHeaderView: NSView {
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
-        toolTip = String(localized: "Row number. Click to restore the table’s natural order.")
+        toolTip = String(localized: "Row number. Click to clear the sort.")
     }
 
     @available(*, unavailable)

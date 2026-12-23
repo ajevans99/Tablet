@@ -10,157 +10,161 @@
 A native macOS SQLite browser. Open source under the [MIT License](LICENSE).
 
 Tablet opens databases of any size read-only, browses tables in a virtualized AppKit grid
-that keeps each value's SQLite storage class visible (numbers, text, NULL, BLOBs), and runs
+that keeps each value's SQLite storage class visible (numbers, text, NULL, and BLOBs), and runs
 in the App Sandbox. It's built with SwiftUI's 2027 document API, `NSTableView`, and
 [GRDB](https://github.com/groue/GRDB.swift).
 
-> **Status:** 0.1, the read-only browser, with read-only SQL queries; no editing yet. What's
-> changed in each version is in [CHANGELOG.md](CHANGELOG.md). Spike measurements and findings are
-> in [docs/spike-results.md](docs/spike-results.md), and engine decisions in
-> [docs/decisions](docs/decisions/README.md). To help, start with [CONTRIBUTING.md](CONTRIBUTING.md).
+> **Status:** Version 0.1 is a read-only browser with read-only SQL queries. It doesn't edit
+> databases yet. See [CHANGELOG.md](CHANGELOG.md) for the changes in each version,
+> [docs/spike-results.md](docs/spike-results.md) for spike measurements and findings, and
+> [docs/decisions](docs/decisions/README.md) for engine decisions. To contribute, start with
+> [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Install
 
-Tablet needs macOS 27 on Apple silicon.
+Tablet requires macOS 27 on a Mac with Apple silicon.
 
 - **Download** `Tablet-<version>.dmg` from [Releases](https://github.com/ajevans99/Tablet/releases),
-  open it and drag Tablet to Applications.
-- **Homebrew:** `brew install --cask ajevans99/tap/tablet`, and later
+  open it, and drag Tablet to Applications.
+- **Homebrew:** Run `brew install --cask ajevans99/tap/tablet`. To update, run
   `brew upgrade --cask tablet`.
 
 Releases are signed with Developer ID and notarized by Apple, so they open without a Gatekeeper
-warning. Each has a SHA-256 checksum and a build attestation:
+warning. Each release includes a SHA-256 checksum and a build attestation that you can verify with
 `gh attestation verify Tablet-<version>.dmg --repo ajevans99/Tablet`.
 
-When Tablet opens with nothing to show, its welcome window lists recent databases; open one, click
-Open Database…, or drop a file on the window. Settings (⌘,) has row density, alternating rows and
-an option to show performance details (page and open timings).
+When no database is open, the welcome window lists recent databases. Open one, click
+Open Database…, or drag a file to the window. Settings (⌘,) includes row density, alternating row
+colors, and an option to show performance details (page load and open times).
 
 ## Browsing
 
-- **Row numbers** stay pinned at the leading edge while you scroll sideways. Click the corner
-  above them to go back to the table's natural order.
-- **Rows** are separated by hairlines; View ▸ Alternating Row Colors switches to stripes, and
-  View ▸ Row Density picks compact, regular or comfortable rows.
-- **Column widths** you set by dragging are remembered per table and database, in Tablet's own
-  preferences (never in the database). Columns you haven't resized fit their contents, and widen
-  when a sort or filter brings longer values to the top.
+- **Row numbers** stay pinned to the leading edge as you scroll horizontally. Click the corner
+  above them to clear the sort.
+- **Rows** are separated by hairlines. Choose View > Alternating Row Colors for stripes, or
+  View > Row Density for compact, regular, or comfortable rows.
+- **Column widths** you set by dragging are saved per table and database in Tablet's preferences,
+  never in the database. Columns you haven't resized fit their contents, and widen when a sort or
+  filter brings longer values to the top.
 - **Sort** by clicking a column header. Sorting a million-row table by a column without an index
-  takes about half a second in the background; the status bar says "not indexed" until then, and
-  rows are browsable meanwhile. Until the first sorted rows arrive, the rows you were looking at
-  stay on screen, dimmed, rather than leaving the grid blank; the same goes for a filter.
+  takes about half a second in the background. Until it finishes, the status bar shows
+  "not indexed" and you can keep browsing. The previous rows stay on screen, dimmed, until the
+  first sorted rows arrive, and filters work the same way.
 - **Filter** with the search field in the toolbar (⌘F). Type a value to find rows where any
-  column contains it, or a condition on a column: `amount > 100`, `name contains smith`,
-  `note is null`, `"Order Date" >= 2024-01-01`. Press Return to keep a filter as a token and add
-  another; all tokens must match. The status bar shows the number of matches, and Stop (⌘.)
-  goes back to the previous rows while a filter or sort is still running.
-- **Structure** (⌘2, or the switch in the toolbar) lists columns with their
-  declared types and constraints, indexes, foreign keys (click one to open the referenced
-  table), the keys in other tables that refer to this one (Referenced By), triggers and the
-  table's `CREATE` statement. Virtual tables that need a SQLite module
-  macOS doesn't include, such as sqlite-vec's `vec0`, open here with a note naming the module.
-- **Inspector** (⌃⌘I, Return on a selected row, or double-click a cell) shows the focused cell in full: its storage
-  class (and a warning when it doesn't match the column's affinity), JSON as an outline, images,
-  property lists, a hex dump for other BLOBs, and readings such as hexadecimal, Unix and Julian
-  dates, ISO dates and links. Below it are all of the row's values; pick one to focus it. Move
-  the focused cell with ← and →, and Esc clears the selection.
-- **Keyboard**: the arrow keys move the selection and the focused cell, and typing the start of a
-  value jumps to the next row whose focused column (or, with no cell focused, sort column) begins
-  with it. Type-select only looks through rows already loaded (those near where you've scrolled,
-  up to about 24,000). Every cell, the structure tables and the inspector have VoiceOver labels; see
+  column contains it, or type a condition on a column: `amount > 100`, `name contains smith`,
+  `note is null`, or `"Order Date" >= 2024-01-01`. Press Return to keep a filter as a token and
+  add another; rows must match every token. The status bar shows the number of matches. While a
+  filter or sort is running, Stop (⌘.) returns to the previous rows.
+- **Structure** (⌘2, or the switch in the toolbar) lists columns with their declared types and
+  constraints, indexes, foreign keys (click one to open the referenced table), the keys in other
+  tables that refer to this one (Referenced By), triggers, and the table's `CREATE` statement.
+  Virtual tables that need a SQLite module macOS doesn't include, such as sqlite-vec's `vec0`,
+  open here with a note naming the module.
+- **Inspector** (⌃⌘I, Return on a selected row, or double-click a cell) shows the focused cell in
+  full: its storage class (with a warning when it doesn't match the column's affinity), JSON as
+  an outline, images, property lists, a hex dump for other BLOBs, and readings such as
+  hexadecimal, Unix and Julian dates, ISO dates, and links. Below that are all of the row's
+  values; click one to focus it. Press ← and → to move the focused cell, and Esc to clear the
+  selection.
+- **Keyboard**: The arrow keys move the selection and the focused cell. Type the start of a value
+  to jump to the next row whose focused column (or sort column, if no cell is focused) begins
+  with it. Type-select searches only the rows already loaded near where you've scrolled, up to
+  about 24,000. Every cell, the structure tables, and the inspector have VoiceOver labels; see
   [Accessibility](docs/spike-results.md#accessibility) for what has and hasn't been checked.
-- **Tabs**: File ▸ Open in New Tab… (⌘T) or the + in the tab bar opens databases as tabs of the
-  current window; Window ▸ Merge All Windows gathers them. Windows come back after a relaunch as
-  they were left: the table, its sort and filter, the focused cell, and the sidebar and inspector.
-  The File menu leaves out the document commands that don't apply to a read-only viewer (New, Save,
-  Duplicate, Rename, Move To, Revert To); Share is still there.
-- **Diagram** (⌘3) draws every table and the foreign keys between them, each table to the right
-  of the tables it refers to, starting at the selected table. Click a table to select it,
-  double-click it to show its rows; hover over one to highlight its keys. Keys Only hides the
-  other columns of large schemas; pinch or use ⌘= / ⌘- / ⌘0 to zoom.
-- **Jump To** (⌘K) finds any table, view or column by a few of its letters. Type `orders.tot` to
-  narrow columns to a table; choosing a column selects a row and focuses that column.
-- **Foreign keys**: an arrow after a column's name marks a foreign key. Hover over one of its values
-  and click the arrow that appears, ⌘-click the value, right-click for Open Referenced Row, or use
-  Open in the inspector, to show the row it refers to. The inspector also previews that row (its
-  name or title when it has one) and says when no row matches. Keys compare exactly as SQLite
-  stores them, so a text key such as `'00123'` finds its row. Go ▸ Back (⌘[) and Forward (⌘]), or
-  the arrows in the toolbar, move between the places you've been; the status bar shows which key
-  brought you to the rows on screen.
-- **Referenced By**: the inspector lists the foreign keys in other tables that refer to the
-  focused row, with how many rows refer to it through each, and an arrow that shows those rows.
-  Counts stop at 1,000, and are skipped for large tables without an index for the key, which would
-  have to be read in full.
-- **Column statistics**: the inspector's Column pane describes the focused cell's column over the
-  rows the filters match: NULLs, distinct values, how values are stored, the minimum, maximum and
-  mean, text lengths, a histogram of the numbers, and the most common values, each with a button
-  that filters to it. Only the first million rows are read until you click Read All Rows.
-- **Core Data and SwiftData stores** show their model: entities instead of `ZLIBRARYITEM`,
-  attribute names instead of `ZFIRSTNAME` (SQL names are in help tags and still work in filters),
-  `Z_ENT` as entity names, dates as dates rather than seconds since 2001, and relationships as
-  foreign keys you can follow, list under Referenced By, and see in the diagram. The sidebar groups
-  Entities, Join Tables and Core Data's own tables.
-- **iOS Simulator databases**: the Simulators tab of the welcome window (or File ▸ Open from
-  Simulator…) lists the SQLite databases of the apps you've run in each simulator, booted ones
-  first, with app groups beside their apps. Tablet asks once for permission to read the
+- **Tabs**: Choose File > Open in New Tab… (⌘T), or click + in the tab bar, to open a database as
+  a tab in the current window. Window > Merge All Windows combines windows. After a relaunch,
+  windows reopen as you left them, with the same table, sort, filter, focused cell, sidebar, and
+  inspector. The File menu omits document commands that don't apply to a read-only viewer (New,
+  Save, Duplicate, Rename, Move To, and Revert To); Share is still available.
+- **Diagram** (⌘3) draws every table and the foreign keys between them, placing each table to the
+  right of the tables it refers to, starting at the selected table. Click a table to select it,
+  double-click it to show its rows, or hover over it to highlight its keys. Keys Only hides the
+  other columns in large schemas. To zoom, pinch or press ⌘=, ⌘-, or ⌘0.
+- **Jump To** (⌘K) finds any table, view, or column from a few of its letters. Type `orders.tot`
+  to narrow the columns to one table. Choosing a column selects a row and focuses that column.
+- **Foreign keys**: An arrow after a column's name marks a foreign key. To show the row a value
+  refers to, hover over the value and click the arrow, Command-click the value, Control-click it
+  and choose Open Referenced Row, or click Open in the inspector. The inspector also previews that
+  row, including its name or title when it has one, and tells you when no row matches. Keys
+  compare exactly as SQLite stores them, so a text key such as `'00123'` finds its row. To move
+  between places you've been, choose Go > Back (⌘[) or Go > Forward (⌘]), or click the arrows in
+  the toolbar. The status bar shows which key brought you to the rows on screen.
+- **Referenced By**: The inspector lists the foreign keys in other tables that refer to the
+  focused row, how many rows refer to it through each key, and an arrow that shows those rows.
+  Counts stop at 1,000. Tablet doesn't count rows in a large table that has no index for the key,
+  because it would have to read the whole table.
+- **Column statistics**: The inspector's Column pane describes the focused cell's column across
+  the rows that match the filters: NULLs, distinct values, storage classes, the range and mean,
+  text lengths, a histogram of the numbers, and the most common values, each with a button that
+  filters to it. Tablet reads only the first million rows until you click Read All Rows.
+- **Core Data and SwiftData stores** show their model: entity names instead of `ZLIBRARYITEM`,
+  attribute names instead of `ZFIRSTNAME` (help tags show the SQL names, which still work in
+  filters), `Z_ENT` values as entity names, dates as dates instead of seconds since 2001, and
+  relationships as foreign keys that you can follow, see under Referenced By, and view in the
+  diagram. The sidebar groups the tables into Entities, Join Tables, and System.
+- **iOS Simulator databases**: The Simulators tab in the welcome window (or File > Open from
+  Simulator…) lists the SQLite databases of the apps you've run in each simulator, with booted
+  simulators first and app groups next to their apps. Tablet asks once for permission to read the
   simulator folder and remembers it.
-- **Quick Look**: press Space on a database in Finder to see its tables with their row counts
-  and the first rows of a few, with Core Data names, without opening it.
-- **Compare databases**: File ▸ Compare With… compares the open database with another file, such
-  as a copy taken after a migration. It lists the tables, columns, indexes, views and triggers that
-  were added, removed or redefined, and for each table the rows that were removed, added or
-  changed, matched by primary key, with the changed values side by side. Values stored differently
-  (`1` and `'1'`) count as changed.
-- **Copy** (⌘C) copies the selected rows as tab-separated text that pastes into Numbers or Excel,
-  with every value in full. Edit ▸ Copy with Column Names (⌥⌘C) adds a header line, Copy as JSON
-  gives typed JSON, and Copy Cell Value (⇧⌘C) copies the focused cell. Right-click a row for the
-  same commands. Up to 100,000 rows at a time; export larger selections.
-- **Queries**: Query ▸ New Query (⌥⌘N), the + New Query row in the sidebar, or New Query on a
-  table's context menu opens a SQL editor with syntax colors. ⌘Return runs the selection, or the
-  statement the cursor is in, so one query can hold several statements. Esc completes table,
-  column and function names, and typing `orders.` or an alias such as `o.` offers that table's
-  columns. Results appear in the same grid as a table, so sorting, filters, copy, export, the
-  inspector and foreign keys work on them too: a column that comes straight from a foreign key
-  (`o.customer_id AS buyer`) can still be followed. Only statements that read run (`SELECT`,
-  `WITH`, `VALUES`, `EXPLAIN`, and pragmas that report, such as `PRAGMA table_info(orders)`).
-  Queries and a History menu of the statements you've run are kept per database in Tablet's own
-  storage, never in the database; rename, duplicate or delete a query from its context menu.
-  Details are in [0006](docs/decisions/0006-sql-queries.md).
-- **Changes** another app makes to an open database appear within about a second: the rows on
-  screen are read again in place, keeping the sort, filter, selection and scroll position, and
-  new or dropped tables and columns show up. "Updated" appears briefly in the status bar. Turn
-  it off in Settings. Details are in [0007](docs/decisions/0007-live-changes.md).
-- **AI assistants** such as Claude Code, Codex and VS Code can read the databases open in
-  Tablet over the Model Context Protocol: turn on Settings ▸ MCP Server, then copy the
-  configuration (or the `claude mcp add` command) into the assistant. It can list tables,
-  describe them, run read-only queries, see the rows you've selected, and show a table, filter
-  or query in your window. The server listens on `127.0.0.1` only and needs the access token in
-  that configuration. Details are in [0008](docs/decisions/0008-mcp-server.md).
-- **Export** with File ▸ Export Rows: CSV, TSV or JSON of the current table, view or query
-  result, with its filter and sort, every row in full. It runs in the background with progress
-  and Stop in the status bar (a million rows take about 1.5 s). NULL is an empty field and an
-  empty string is `""`; BLOBs are hex in CSV and TSV and base64 in JSON. Details are in
-  [0005](docs/decisions/0005-copy-and-export.md).
+- **Quick Look**: Select a database in Finder and press Space to see its tables, their row counts,
+  and the first rows of a few tables, with Core Data names, without opening Tablet.
+- **Compare databases**: Choose File > Compare With… to compare the open database with another
+  file, such as a copy taken after a migration. Tablet lists the tables, columns, indexes, views,
+  and triggers that were added, removed, or redefined. For each table, it shows the rows that were
+  removed, added, or changed, matched by primary key, with changed values side by side. Values
+  stored differently, such as `1` and `'1'`, count as changed.
+- **Copy** (⌘C) copies the selected rows, with every value in full, as tab-separated text that
+  pastes into Numbers or Excel. Edit > Copy with Column Names (⌥⌘C) adds a header row, Copy as
+  JSON copies typed JSON, and Copy Cell Value (⇧⌘C) copies the focused cell. Control-click a row
+  for the same commands. You can copy up to 100,000 rows at a time; export larger selections.
+- **Queries**: To open a SQL editor with syntax highlighting, choose Query > New Query (⌥⌘N),
+  click New Query in the sidebar, or choose New Query from a table's context menu. ⌘Return runs
+  the selected text or the statement at the insertion point, so one query can hold several
+  statements. Esc completes table, column, and function names, and typing `orders.` or an alias
+  such as `o.` suggests that table's columns. Results appear in the same grid as tables, so
+  sorting, filters, copying, export, the inspector, and foreign keys all work on them. You can
+  even follow a column that comes straight from a foreign key (`o.customer_id AS buyer`). Only
+  statements that read can run: `SELECT`, `WITH`, `VALUES`, `EXPLAIN`, and pragmas that return
+  information, such as `PRAGMA table_info(orders)`. Tablet saves each database's queries, and a
+  History menu of the statements you've run, in its own storage, never in the database.
+  Control-click a query to rename, duplicate, or delete it. For details, see
+  [0006](docs/decisions/0006-sql-queries.md).
+- **Changes** that another app makes to an open database appear within about a second. Tablet
+  reloads the rows on screen in place, keeping the sort, filter, selection, and scroll position,
+  and shows new or dropped tables and columns. "Updated" appears briefly in the status bar. You
+  can turn this off in Settings. For details, see [0007](docs/decisions/0007-live-changes.md).
+- **AI assistants** such as Claude Code, Codex, and VS Code can read the databases open in Tablet
+  over the Model Context Protocol. In Settings > MCP Server, turn on "Let AI assistants read open
+  databases", then copy the configuration (or the `claude mcp add` command) into the assistant.
+  Assistants can list and describe tables, run read-only queries, see the rows you've selected,
+  and show a table, filter, or query in your window. The server listens only on `127.0.0.1` and
+  requires the access token in that configuration. For details, see
+  [0008](docs/decisions/0008-mcp-server.md).
+- **Export**: Choose File > Export Rows to save the current table, view, or query result as CSV,
+  TSV, or JSON, with its filter and sort and every value in full. Export runs in the background,
+  with progress and a Stop button in the status bar; a million rows take about 1.5 seconds. NULL
+  becomes an empty field, and an empty string becomes `""`. BLOBs are hex in CSV and TSV, and
+  base64 in JSON. For details, see [0005](docs/decisions/0005-copy-and-export.md).
 
 ## Keyboard shortcuts
 
-| Keys | Does |
+| Shortcut | Action |
 |---|---|
 | ⌘O | Open a database |
 | ⌘T | Open a database in a new tab of this window |
 | ⇧⌘1 | Show the welcome window (recent databases) |
-| ⌘1 / ⌘2 / ⌘3 | Show the table's data / structure / the diagram of all tables |
+| ⌘1 / ⌘2 / ⌘3 | Show the table's data, its structure, or the diagram |
 | ⌃⌘S | Show or hide the sidebar |
 | ⌃⌘I | Show or hide the inspector |
-| ⌘K | Jump to a table, view or column |
+| ⌘K | Jump to a table, view, or column |
 | ⌘F | Filter rows (Return keeps a filter as a token) |
 | ⌥⌘N | New query |
-| ⌘Return | Run the selection, or the statement the cursor is in |
-| Esc (in a query) | Complete a table, column or function name |
-| ⌘. | Stop a running query, or a sort or filter (going back to the previous rows) |
+| ⌘Return | Run the selected text or the statement at the insertion point |
+| Esc (in a query) | Complete a table, column, or function name |
+| ⌘. | Stop a running query, sort, or filter, and return to the previous rows |
 | ⌘[ | Go back, for example after following a foreign key |
-| ⌘] | Go forward again |
-| Double-click | Show the cell in the inspector, opening it if it's closed |
+| ⌘] | Go forward |
+| Double-click | Show the cell in the inspector, opening the inspector if it's closed |
 | ⌘-click | Follow the foreign key in a cell |
 | ↑ ↓ ← → | Move the selection and the focused cell |
 | Return | Show the selected row in the inspector |
@@ -176,7 +180,7 @@ an option to show performance details (page and open timings).
 
 - macOS 27 on Apple silicon.
 - **Xcode 27.0 or later** to build. The project uses Xcode's JSON project format
-  (`Tablet.xcodeproj/project.xcproj`), which Xcode 27.0, 27.1 and 27.3 all open and build.
+  (`Tablet.xcodeproj/project.xcproj`), which Xcode 27.0, 27.1, and 27.3 all open and build.
 - **Xcode 27.3 or later** to edit or reformat the project file. Only 27.3 ships
   `xcprojformatter`, and 27.2 is the first version that writes the JSON format by default.
   While 27.3 is in beta you can use it without changing `xcode-select`:
@@ -185,10 +189,10 @@ an option to show performance details (page and open timings).
   export DEVELOPER_DIR=/Applications/Xcode-27.3.0-Beta.2.app/Contents/Developer
   ```
 
-No Apple Developer account is needed. Builds are signed ad hoc ("Sign to Run Locally") and
+You don't need an Apple Developer account. Builds are signed ad hoc ("Sign to Run Locally") and
 keep the App Sandbox and hardened runtime, so you run what ships.
 
-## Build, run and test
+## Build, run, and test
 
 ```sh
 # App (Release build in .build/DerivedData/Build/Products/Release/Tablet.app)
@@ -208,7 +212,7 @@ Scripts/format.sh
 Scripts/generate-corpus.sh
 ```
 
-CI runs the format checks, the engine tests and a Release build on every push and pull
+CI runs the format checks, the engine tests, and a Release build on every push and pull
 request; see [docs/ci.md](docs/ci.md).
 
 Or open `Tablet.xcodeproj` in Xcode and run the **Tablet** scheme.
@@ -217,17 +221,17 @@ Or open `Tablet.xcodeproj` in Xcode and run the **Tablet** scheme.
 
 | Path | What's there |
 |---|---|
-| `Tablet/` | The app: `App/`, `Document/` (document API adoption), `Model/`, `Grid/` (the `NSTableView` grid), `Views/` (SwiftUI), `MCP/` (the windows the MCP server sees, and its settings). This is a synchronized folder, so new files don't touch the project file. |
+| `Tablet/` | The app: `App/`, `Document/` (document API adoption), `Model/`, `Grid/` (the `NSTableView` grid), `Views/` (SwiftUI), and `MCP/` (the windows the MCP server sees, and its settings). This is a synchronized folder, so new files don't touch the project file. |
 | `Tablet/AppIcon.icon` | The app icon in Icon Composer's layered format: an arched stone tablet engraved with a table grid, crossed by a violet glass selected row, over a navy field, as SVG layers (with slate variants for Dark). Open it in Icon Composer (it ships with Xcode) to edit; the system derives the clear and tinted styles from the layers. `docs/images/` has rendered copies for this page. |
 | `TabletQuickLook/` | The Quick Look preview extension embedded in the app. It renders SQLiteCore's `DatabasePreview` as HTML. |
-| `SQLiteCore/` | Swift package with the database engine: read-only opening, schema introspection, keyset paging, cancellation. Depends only on GRDB, so App Intents and extensions can reuse it. Its `TabletMCP` target is the MCP server (tools and a loopback HTTP server), built on the official MCP Swift SDK. |
-| `Config/` | Build settings as `.xcconfig` files (the version is in `Project.xcconfig`), the Info.plists (document types, the Quick Look extension) and export options. |
-| `Scripts/` | Project-format check, formatter, test-corpus generator; `Scripts/release/` builds, signs, notarizes and packages releases. |
+| `SQLiteCore/` | Swift package with the database engine: read-only opening, schema introspection, keyset paging, and cancellation. Depends only on GRDB, so App Intents and extensions can reuse it. Its `TabletMCP` target is the MCP server (tools and a loopback HTTP server), built on the official MCP Swift SDK. |
+| `Config/` | Build settings as `.xcconfig` files (the version is in `Project.xcconfig`), the Info.plists (document types and the Quick Look extension), and export options. |
+| `Scripts/` | Project-format check, formatter, and test-corpus generator; `Scripts/release/` builds, signs, notarizes and packages releases. |
 | `Packaging/` | The Homebrew cask template the release workflow fills in. |
-| `Perf/` | Fixture generator, benchmark harness and the performance check. |
+| `Perf/` | Fixture generator, benchmark harness, and the performance check. |
 | `Probes/` | Throwaway experiments kept as evidence for the spike report. |
-| `docs/` | Spike results, CI and release notes, decision records, images for this page. |
-| `.github/` | CI workflow, issue and pull request templates. |
+| `docs/` | Spike results, CI and release notes, decision records, and images for this page. |
+| `.github/` | The CI workflow, and issue and pull request templates. |
 
 Build settings live in `Config/*.xcconfig` rather than in the project file, so changes are
 reviewable as plain text.
@@ -235,9 +239,9 @@ reviewable as plain text.
 ## Signing for distribution
 
 Releases are built by the Release workflow: pushing a `vX.Y.Z` tag that matches
-`MARKETING_VERSION` builds the sandboxed target, signs it with Developer ID, notarizes it and
+`MARKETING_VERSION` builds the sandboxed target, signs it with Developer ID, notarizes it, and
 creates a draft GitHub release; publishing the draft updates the Homebrew cask. One-time setup,
-cutting a release, dry runs and building a signed copy locally with `Scripts/release/` are in
+cutting a release, dry runs, and building a signed copy locally with `Scripts/release/` are in
 [docs/release.md](docs/release.md).
 
 The same target also produces the Mac App Store build: copy `Config/Local.xcconfig.example` to
@@ -255,7 +259,7 @@ million-row table. Measured as:
   `events` table at 6,000 and 20,000 points/s for 8 s each. The median of 3 runs must stay
   under 5 ms per second of scrolling; single runs are noisy, so one bad run doesn't fail.
 
-Run the check before merging changes to opening, paging, cell formatting or the grid. It isn't
+Run the check before merging changes to opening, paging, cell formatting, or the grid. It isn't
 part of CI: it needs a display and a 10 GB fixture. The app launches quietly: no Dock icon, no
 focus, and a nearly transparent window that ignores the mouse, so you can keep working. The
 window stays on screen because macOS stops rendering windows it can't see; a scroll run whose

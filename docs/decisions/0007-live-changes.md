@@ -60,7 +60,7 @@ refresh, a table being prepared, a query) starts again on the new one.
 
 ### It can be turned off
 
-Settings ▸ "Show changes other apps make" (`RefreshesOnChange`, on by default) stops the poll.
+Settings > "Show changes other apps make" (`RefreshesOnChange`, on by default) stops the poll.
 While it's off, a document re-read still adopts the new connection, but the rows on screen only
 change if the schema changed under them. Rows loaded later by scrolling come from the current
 file either way.

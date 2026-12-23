@@ -15,7 +15,7 @@ protocol GridTableViewDelegate: AnyObject {
     func gridTableView(_ tableView: GridTableView, moveFocusBy delta: Int)
     /// Return or Enter on a selected row, or a double-click on one: shows the inspector.
     func gridTableViewOpenSelection(_ tableView: GridTableView)
-    /// Edit ▸ Copy, or a Copy item in the context menu.
+    /// Edit > Copy, or a Copy item in the context menu.
     func gridTableView(_ tableView: GridTableView, copy format: CopyFormat)
     /// The context menu for a click on `row` and `column`, after the row was selected.
     func gridTableView(_ tableView: GridTableView, menuForRow row: Int, column: Int) -> NSMenu?

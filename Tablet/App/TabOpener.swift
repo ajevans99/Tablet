@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// Opens databases as tabs of an existing window, for the tab bar's + button and
-/// File ▸ Open in New Tab….
+/// File > Open in New Tab….
 ///
 /// `DocumentGroup` makes one window per document and puts it wherever the system's tabbing
 /// preference says. To land in a particular tab group, the chosen files are remembered with the
@@ -63,7 +63,7 @@ import SwiftUI
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillFinishLaunching(_ notification: Notification) {
         // Otherwise AppKit shows an open panel when Tablet launches with nothing to open or
-        // restore. The welcome window takes its place, and File ▸ Open… still shows the panel.
+        // restore. The welcome window takes its place, and File > Open… still shows the panel.
         UserDefaults.standard.register(defaults: ["NSShowAppCentricOpenPanelInsteadOfUntitledFile": false])
         QuietMode.applicationWillFinishLaunching()
         // Before windows are restored, so a restored simulator database can be read.

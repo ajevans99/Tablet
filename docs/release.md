@@ -35,11 +35,11 @@ You need a paid Apple Developer Program membership and admin access to both repo
 
 ### Developer ID certificate
 
-1. Create a **Developer ID Application** certificate: in Xcode, **Settings ▸ Accounts**, select
-   the team, **Manage Certificates…**, then **+ ▸ Developer ID Application**. Only the team's
+1. Create a **Developer ID Application** certificate: in Xcode, **Settings > Accounts**, select
+   the team, **Manage Certificates…**, then **+ > Developer ID Application**. Only the team's
    Account Holder can create one. It lands in your login keychain with its private key.
 2. In Keychain Access, under **My Certificates**, select "Developer ID Application: *name*
-   (*team ID*)", choose **File ▸ Export Items…**, save it as a `.p12` and set a strong password.
+   (*team ID*)", choose **File > Export Items…**, save it as a `.p12` and set a strong password.
    Export it from **My Certificates** so the private key comes with it.
 3. Copy it as base64, store it as a secret (below), then delete the file:
 
@@ -53,8 +53,8 @@ The certificate is valid for five years. When you renew it, replace the two cert
 
 The workflow notarizes with an API key rather than your Apple Account password.
 
-1. In [App Store Connect](https://appstoreconnect.apple.com), go to **Users and Access ▸
-   Integrations ▸ App Store Connect API ▸ Team Keys** and add a key with the **Developer** role.
+1. In [App Store Connect](https://appstoreconnect.apple.com), go to **Users and Access >
+   Integrations > App Store Connect API > Team Keys** and add a key with the **Developer** role.
 2. Note the **Issuer ID** above the list and the key's **Key ID**, and download
    `AuthKey_<key ID>.p8`. You can download it only once.
 3. Copy it as base64 for the `ASC_KEY_P8` secret, then keep the file somewhere safe or delete it:
@@ -70,7 +70,7 @@ The workflow notarizes with an API key rather than your Apple Account password.
 The signing secrets live in a GitHub environment, so a release needs your approval and can only
 run from a release tag or `main`.
 
-1. In the repository, **Settings ▸ Environments ▸ New environment**, name it `release`.
+1. In the repository, **Settings > Environments > New environment**, name it `release`.
 2. Tick **Required reviewers** and add yourself. If you're the only maintainer, leave **Prevent
    self-review** unticked, or you can't approve your own release.
 3. Under **Deployment branches and tags**, choose **Selected branches and tags** and add two
@@ -88,16 +88,16 @@ run from a release tag or `main`.
 
 Also worth turning on:
 
-- A tag ruleset (**Settings ▸ Rules ▸ Rulesets ▸ New tag ruleset**) targeting `v*` that restricts
+- A tag ruleset (**Settings > Rules > Rulesets > New tag ruleset**) targeting `v*` that restricts
   creating, updating and deleting tags to maintainers.
-- **Release immutability** (**Settings ▸ General ▸ Releases**), so a published release's tag and
+- **Release immutability** (**Settings > General > Releases**), so a published release's tag and
   files can't change afterwards.
 
 ### Homebrew tap token
 
 The Homebrew workflow pushes to `ajevans99/homebrew-tap` with a fine-grained personal access token.
 
-1. **Settings ▸ Developer settings ▸ Personal access tokens ▸ Fine-grained tokens ▸ Generate new
+1. **Settings > Developer settings > Personal access tokens > Fine-grained tokens > Generate new
    token**. Resource owner: `ajevans99`. Repository access: **Only select repositories**,
    `ajevans99/homebrew-tap`. Permissions: **Contents: Read and write**. Nothing else.
 2. Create a second environment, `homebrew`, with the same deployment rules as `release` (`v*`
@@ -129,7 +129,7 @@ requests must never receive the signing secrets.
    git push origin v0.1.0
    ```
 
-4. In **Actions ▸ Release**, open the run and approve the deployment to `release`. The build
+4. In **Actions > Release**, open the run and approve the deployment to `release`. The build
    takes about 15–30 minutes, most of it waiting for the two notarizations.
 5. Open the draft release it creates. It has `Tablet-0.1.0.dmg`, `Tablet-0.1.0.dmg.sha256` and
    `Tablet-0.1.0-dSYMs.zip` (keep these to symbolicate crash reports). Download the disk image,
@@ -159,7 +159,7 @@ the build number tells release candidates apart.
 
 ## Dry runs
 
-**Actions ▸ Release ▸ Run workflow** on `main` builds, signs and (unless you untick **Notarize**)
+**Actions > Release > Run workflow** on `main` builds, signs and (unless you untick **Notarize**)
 notarizes exactly as a release does, and uploads the files as a workflow artifact named
 `Tablet-<version>`. It doesn't create a release, an attestation or a Homebrew update. It still
 needs approval for the `release` environment; without notarization it doesn't need the
@@ -269,7 +269,7 @@ isn't stapled. Check the notarization steps ran (a dry run can skip them).
 
 **The Homebrew workflow fails.** A 404 means the release isn't published or a file name differs
 from `Tablet-<version>.dmg`. "Authentication failed" or a 403 on push means `HOMEBREW_TAP_TOKEN`
-expired or lacks Contents write access to the tap. Fix it, then run **Actions ▸ Homebrew ▸ Run
+expired or lacks Contents write access to the tap. Fix it, then run **Actions > Homebrew > Run
 workflow** with the tag.
 
 ## What hasn't been verified

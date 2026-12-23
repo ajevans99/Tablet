@@ -360,7 +360,7 @@ struct TabletTools {
 
     static func resolve(_ name: String?, in databases: [OpenDatabase]) throws -> OpenDatabase {
         guard !databases.isEmpty else {
-            throw TabletMCPError("No database is open in Tablet. Ask the user to open one with File ▸ Open….")
+            throw TabletMCPError("No database is open in Tablet. Ask the user to open one with File > Open.")
         }
         guard let name = name?.nilIfBlank else { return databases.first { $0.isFrontmost } ?? databases[0] }
         let path = URL(fileURLWithPath: (name as NSString).expandingTildeInPath).standardizedFileURL.path

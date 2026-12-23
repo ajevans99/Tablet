@@ -69,9 +69,9 @@ enum ColumnHeader {
         if column.isIndexed { facts.append("indexed") }
         if !facts.isEmpty { lines.append(facts.joined(separator: ", ")) }
         if let target = column.foreignKeyTarget {
-            lines.append("References \(target). Click a value’s arrow, or ⌘-click it, to open that row.")
+            lines.append("References \(target). To open the referenced row, click the arrow next to a value or Command-click the value.")
         }
-        if !sortIsCheap { lines.append("Not indexed: sorting scans the whole table for each page.") }
+        if !sortIsCheap { lines.append("Not indexed. Sorting by this column scans the whole table for each page.") }
         return lines.joined(separator: "\n")
     }
 

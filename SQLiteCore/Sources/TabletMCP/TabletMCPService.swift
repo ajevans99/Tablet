@@ -107,7 +107,7 @@ struct AccessTokenValidator: HTTPRequestValidator {
         }
         var response = MCP.HTTPResponse.error(
             statusCode: 401,
-            .invalidRequest("Missing or wrong access token. Copy the configuration from Tablet ▸ Settings ▸ MCP Server.")
+            .invalidRequest("Missing or invalid access token. Copy the configuration from Tablet > Settings > MCP Server.")
         )
         response.headers["WWW-Authenticate"] = "Bearer realm=\"Tablet\""
         return response

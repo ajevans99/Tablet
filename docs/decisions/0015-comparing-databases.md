@@ -60,7 +60,7 @@ once per kind. Two copies of a million-row table with a handful of differences c
 
 ### The window
 
-File ▸ Compare With… (enabled when a database window is in front) asks for the "after" file. It then
+File > Compare With… (enabled when a database window is in front) asks for the "after" file. It then
 asks for that file's sidecars, as opening it would, and opens a comparison window. That window is a
 `WindowGroup` keyed by a UUID that names the model, and it isn't restored, because the chosen file's
 sandbox access lasts only for this run. The sidebar shows Schema, with its number of changes, and

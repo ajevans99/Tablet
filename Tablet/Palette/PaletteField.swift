@@ -21,7 +21,7 @@ struct PaletteField: NSViewRepresentable {
         field.cell?.isScrollable = true
         field.cell?.wraps = false
         field.setAccessibilityLabel("Jump to")
-        field.setAccessibilityHelp("Use the up and down arrow keys to choose, and Return to open.")
+        field.setAccessibilityHelp("Use the Up Arrow and Down Arrow keys to choose an item, then press Return to open it.")
         return field
     }
 

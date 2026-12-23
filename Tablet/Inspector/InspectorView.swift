@@ -48,7 +48,7 @@ private struct SelectionInspector: View {
             ContentUnavailableView {
                 Label("No Selection", systemImage: "tablecells")
             } description: {
-                Text("Select a row to see its values. ⌘-click a foreign key to open the row it refers to.")
+                Text("Select a row to see its values. Command-click a foreign key to open the row it references.")
             }
             .frame(maxHeight: .infinity)
         }
@@ -86,7 +86,7 @@ private struct OpenDiagnosticsSection: View {
         Section("Access") {
             LabeledContent("Mode", value: opened.database.mode == .immutable ? "Immutable snapshot" : "Read-only")
             if let reason = opened.fallbackReason {
-                LabeledContent("Fallback reason") {
+                LabeledContent("Reason") {
                     Text(reason).font(.caption).textSelection(.enabled)
                 }
             }

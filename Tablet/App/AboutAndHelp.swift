@@ -10,7 +10,7 @@ enum ProjectLinks {
     static let license = URL(string: "https://github.com/ajevans99/Tablet/blob/main/LICENSE")!
 }
 
-/// Tablet ▸ About Tablet and the Help menu.
+/// Tablet > About Tablet and the Help menu.
 struct AboutAndHelpCommands: Commands {
     @Environment(\.openURL) private var openURL
 

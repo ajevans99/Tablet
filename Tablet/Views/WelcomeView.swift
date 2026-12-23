@@ -117,7 +117,7 @@ struct WelcomeView: View {
             .buttonStyle(.glassProminent)
             .controlSize(.large)
             .padding(.horizontal, 40)
-            Text("Or drop a SQLite file on this window.")
+            Text("Or drag a SQLite file here.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .padding(.top, 10)

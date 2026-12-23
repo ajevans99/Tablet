@@ -15,7 +15,7 @@ struct DiagramView: View {
         Group {
             if let model {
                 if model.tables.isEmpty {
-                    ContentUnavailableView("No Tables", systemImage: "tablecells", description: Text("This database has no tables to draw."))
+                    ContentUnavailableView("No Tables", systemImage: "tablecells", description: Text("This database doesn’t have any tables."))
                 } else {
                     DiagramCanvas(session: session, model: model, keysOnly: $keysOnly)
                 }
@@ -252,7 +252,7 @@ private struct DiagramCanvas: View {
                     x: max(middle.x * ratio + Metrics.margin - area.width / 2, 0),
                     y: max(middle.y * ratio + Metrics.margin - area.height / 2, 0)))
         }
-        .accessibilityLabel("Diagram of \(model.tables.count) tables")
+        .accessibilityLabel(model.tables.count == 1 ? "Diagram of 1 table" : "Diagram of \(model.tables.count) tables")
     }
 
     private func select(_ name: String) {
@@ -451,7 +451,7 @@ private struct CardView: View {
         }
         .contentShape(.rect(cornerRadius: 8 * scale))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(title), \(card.table.columns.count) columns")
+        .accessibilityLabel(card.table.columns.count == 1 ? "\(title), 1 column" : "\(title), \(card.table.columns.count) columns")
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 

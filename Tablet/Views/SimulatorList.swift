@@ -27,7 +27,7 @@ struct SimulatorList: View {
                 ContentUnavailableView {
                     Label("No Databases", systemImage: "iphone")
                 } description: {
-                    Text("None of the apps you’ve run in the simulators has a SQLite database yet.")
+                    Text("None of the apps you’ve run in Simulator has a SQLite database yet.")
                 } actions: {
                     Button("Look Again") { access.refresh() }
                 }
@@ -55,7 +55,7 @@ struct SimulatorList: View {
         } description: {
             Text(
                 problem
-                    ?? "Open the databases of apps you run in the iOS Simulator. Tablet needs permission to read the simulator folder once."
+                    ?? "Open databases from apps you run in iOS Simulator. Tablet needs one-time permission to read the simulator folder."
             )
         } actions: {
             Button("Choose Simulator Folder…") { access.chooseFolder() }
@@ -102,7 +102,7 @@ struct SimulatorList: View {
             Spacer()
             Menu {
                 Button("Choose Another Folder…") { access.chooseFolder() }
-                Button("Stop Reading the Folder") { access.forget() }
+                Button("Remove Folder Access") { access.forget() }
             } label: {
                 Label("Simulator Folder", systemImage: "ellipsis.circle")
             }

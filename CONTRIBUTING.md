@@ -1,7 +1,7 @@
 # Contributing to Tablet
 
 Thanks for helping build a native SQLite browser for the Mac. This guide covers building,
-testing, the project-file and formatting rules, and where code lives. By participating you agree
+testing, the project-file and formatting rules, and where code lives. By participating, you agree
 to follow the [Code of Conduct](CODE_OF_CONDUCT.md). Contributions are released under the
 [MIT License](LICENSE).
 
@@ -17,13 +17,13 @@ to follow the [Code of Conduct](CODE_OF_CONDUCT.md). Contributions are released 
   ```
 
 - **No Apple Developer account.** Builds are signed ad hoc and keep the App Sandbox and hardened
-  runtime, so you run what ships. Releases are signed and notarized by the Release workflow; see
+  runtime, so you run what ships. The Release workflow signs and notarizes releases; see
   [docs/release.md](docs/release.md).
 
-Nothing else to install: the scripts use only Xcode, `/bin/sh` and the `sqlite3` that comes
-with macOS.
+There's nothing else to install. The scripts use only Xcode, `/bin/sh`, and the `sqlite3` that
+comes with macOS.
 
-## Build, test and check
+## Build, test, and check
 
 Run these before opening a pull request; CI runs the same steps ([docs/ci.md](docs/ci.md)).
 
@@ -52,19 +52,19 @@ Or open `Tablet.xcodeproj` in Xcode and run the **Tablet** scheme.
 - Small cases build their own database with `Fixture`. Odd real-world files come from the
   **test corpus**: [`Scripts/generate-corpus.sh`](Scripts/generate-corpus.sh) writes small,
   deterministic databases (WAL, STRICT, `WITHOUT ROWID`, views, FTS5, generated columns, foreign
-  keys, invalid UTF-8, UTF-16, Core Data, empty, zero-byte and corrupt files). The tests run it
-  once per run into a temporary directory, so there's nothing to set up. Fixtures that need a
-  module your `sqlite3` lacks (macOS 27.0's has no FTS5 or R*Tree) are left out, and their tests
-  are reported as skipped.
+  keys, invalid UTF-8, UTF-16, Core Data, and empty, zero-byte, and corrupt files). The tests run it
+  once per run into a temporary directory, so there's nothing to set up. The script leaves out
+  fixtures that need a module your `sqlite3` lacks (macOS 27.0's has no FTS5 or R*Tree), and their
+  tests are reported as skipped.
 - To add a case, add it to the script (keep it deterministic, no `random()` or dates), then add a
   test in `CorpusTests.swift` for the behavior it shows. `everyRelationBrowsesOrFailsCleanlyAndNoFileChanges`
-  browses every relation of every corpus file, so a new file is covered by that test at once.
+  browses every relation of every corpus file, so that test covers a new file right away.
 - To look at the corpus in Tablet, run `Scripts/generate-corpus.sh`, which writes `Corpus/`
   (ignored by git).
 
 ### Performance
 
-Changes to opening, paging, formatting cells or the grid must keep both budgets: open a 10 GB
+Changes to opening, paging, cell formatting, or the grid must keep both budgets: open a 10 GB
 database in under a second, and no scroll hitches on a million rows. CI doesn't check them,
 because they need a display. The check runs the app quietly in the background, so you can keep
 using your Mac, though an idle Mac gives steadier numbers. Run:
@@ -84,7 +84,7 @@ Paste the summary into your pull request. See [Performance](README.md#performanc
   canonical form `xcprojformatter` writes. After Xcode changes it, run
   `xcrun xcprojformatter --update Tablet.xcodeproj`, and check with
   `Scripts/check-project-format.sh`.
-- `Tablet/` and `Config/` are synchronized folders: adding, moving or deleting files there doesn't
+- `Tablet/` and `Config/` are synchronized folders: adding, moving, or deleting files there doesn't
   touch the project file.
 - Build settings go in `Config/*.xcconfig`, not in the project file, so they're reviewable as
   text.
@@ -108,7 +108,7 @@ Paste the summary into your pull request. See [Performance](README.md#performanc
   `quotedDatabaseIdentifier`, and always bind values.
 - Browse user databases with GRDB directly. Don't use SQLiteData or StructuredQueries for them:
   their schemas aren't known at compile time.
-- Keep pages bounded: never load a whole table, a whole TEXT value or a whole BLOB to show a cell.
+- Keep pages bounded: never load a whole table, a whole TEXT value, or a whole BLOB to show a cell.
 - Throw `SQLiteCoreError` or `CancellationError` only, and keep the public API to what
   [docs/decisions](docs/decisions/README.md) lists. If your change alters a decision, update its
   record in the same pull request.
@@ -117,18 +117,24 @@ Paste the summary into your pull request. See [Performance](README.md#performanc
 
 | Path | What's there |
 |---|---|
-| `Tablet/App/` | App entry point, menus, About and Help, launch options, telemetry |
+| `Tablet/App/` | App entry point, menus, About and Help, launch options, and telemetry |
 | `Tablet/Document/` | SwiftUI document API adoption: reading a database without loading it |
-| `Tablet/Model/` | Per-window session state |
-| `Tablet/Grid/` | The `NSTableView` grid: model, custom-drawn cells, scroll benchmark |
-| `Tablet/Views/` | SwiftUI windows (document, welcome, Settings), sidebar, inspector |
-| `SQLiteCore/` | The engine package: opening, schema, keyset paging, values, sidecars, errors |
-| `Config/` | `.xcconfig` build settings, Info.plist, export options |
-| `Scripts/` | Project-format check, formatter, test-corpus generator; `release/` for signed releases |
+| `Tablet/Model/` | Per-window session state, copying, exporting, and Core Data names |
+| `Tablet/Grid/` | The `NSTableView` grid: model, custom-drawn cells, and scroll benchmark |
+| `Tablet/Views/` | SwiftUI windows (document, welcome, and Settings), sidebar, structure, and diagram |
+| `Tablet/Inspector/` | The inspector: the focused cell, the row, Referenced By, and column statistics |
+| `Tablet/Query/` | The SQL editor, query results, and saved queries |
+| `Tablet/Palette/` | Jump To (⌘K) |
+| `Tablet/Compare/` | Comparing two databases |
+| `Tablet/MCP/` | The MCP server's settings and the windows it can see |
+| `TabletQuickLook/` | The Quick Look preview extension |
+| `SQLiteCore/` | The engine package (opening, schema, keyset paging, values, sidecars, and errors) and the `TabletMCP` server |
+| `Config/` | `.xcconfig` build settings, Info.plists, and export options |
+| `Scripts/` | Project-format check, formatter, and test-corpus generator; `release/` for signed releases |
 | `Packaging/` | Homebrew cask template |
-| `Perf/` | Performance fixtures, benchmark harness and regression check |
+| `Perf/` | Performance fixtures, benchmark harness, and regression check |
 | `Probes/` | Throwaway spike experiments kept as evidence; not built or linted |
-| `docs/` | Spike results, CI and release notes, decision records |
+| `docs/` | Spike results, CI and release notes, and decision records |
 
 ## Pull requests
 
@@ -138,6 +144,6 @@ Paste the summary into your pull request. See [Performance](README.md#performanc
 
 ## Reporting bugs
 
-Use the bug report form. Please don't attach databases that contain personal data. The schema
+Use the bug report form. Don't attach databases that contain personal data. The schema
 (`sqlite3 your.db .schema`) and the journal mode are usually enough, and the smallest database
 that reproduces the problem is ideal.

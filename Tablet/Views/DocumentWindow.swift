@@ -78,10 +78,10 @@ private struct SessionView: View {
                 ControlGroup {
                     Button("Back", systemImage: "chevron.backward") { session.goBack() }
                         .disabled(!session.canGoBack)
-                        .help("Go back to where you followed a foreign key or jumped from (⌘[)")
+                        .help("Go back to the previous table or row (⌘[)")
                     Button("Forward", systemImage: "chevron.forward") { session.goForward() }
                         .disabled(!session.canGoForward)
-                        .help("Go forward again (⌘])")
+                        .help("Go forward (⌘])")
                 }
                 .controlGroupStyle(.navigation)
             }
@@ -94,7 +94,7 @@ private struct SessionView: View {
                     }
                     .pickerStyle(.segmented)
                     .labelStyle(.titleOnly)
-                    .help("Show the table’s rows, its structure, or a diagram of every table and the keys between them")
+                    .help("Show the table’s rows, its structure, or a diagram of the database")
                 }
             }
             // In a narrow window the toolbar drops low-priority items into its overflow menu
@@ -106,7 +106,7 @@ private struct SessionView: View {
                 } label: {
                     Label("Inspector", systemImage: "info.circle")
                 }
-                .help("Show the selected row’s values and database details (⌃⌘I)")
+                .help("Show or hide the inspector (⌃⌘I)")
             }
             .visibilityPriority(.low)
         }

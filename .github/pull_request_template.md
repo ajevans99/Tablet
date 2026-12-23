@@ -8,7 +8,7 @@
 - [ ] Release build of the app
 - [ ] `Scripts/format.sh --lint` and `Scripts/check-project-format.sh`
 - [ ] Tried it in the app (describe what you opened and did)
-- [ ] `Perf/check.sh`, if this touches opening, paging, cell formatting or the grid (paste the summary)
+- [ ] `Perf/check.sh`, if this touches opening, paging, cell formatting, or the grid (paste the summary)
 
 ## Notes for reviewers
 

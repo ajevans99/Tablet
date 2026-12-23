@@ -266,7 +266,7 @@ extension DatabasePreview {
 
             """
         if ignoresWAL {
-            out += "<p class=\"note\">Recent changes may be missing: the database’s write-ahead log couldn’t be read.</p>\n"
+            out += "<p class=\"note\">Recent changes may be missing because Quick Look couldn’t read the write-ahead log.</p>\n"
         }
 
         if tables.isEmpty {
@@ -279,7 +279,7 @@ extension DatabasePreview {
             }
             out += "</tbody></table>\n"
             if omittedTables > 0 {
-                out += "<p class=\"more\">\(omittedTables.formatted()) more not listed.</p>\n"
+                out += "<p class=\"more\">\(omittedTables.formatted()) more not shown.</p>\n"
             }
         }
 

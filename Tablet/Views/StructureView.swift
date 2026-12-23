@@ -17,9 +17,9 @@ struct StructureView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             } else if let error = session.structureError {
-                ContentUnavailableView("Couldn’t Read Structure", systemImage: "exclamationmark.triangle", description: Text(error))
+                ContentUnavailableView("Couldn’t Read the Structure", systemImage: "exclamationmark.triangle", description: Text(error))
             } else if session.selection == nil {
-                ContentUnavailableView("No Table Selected", systemImage: "tablecells", description: Text("Choose a table in the sidebar."))
+                ContentUnavailableView("No Table Selected", systemImage: "tablecells", description: Text("Select a table in the sidebar."))
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -115,7 +115,7 @@ private struct StructurePage: View {
         case .join:
             return "Pairs of the Core Data many-to-many relationship \(table.title)"
         case .system:
-            return "Kept by Core Data: \(table.title)"
+            return "Internal Core Data table"
         }
     }
 
@@ -176,7 +176,7 @@ private struct UnavailableNotice: View {
     private var detail: String {
         if case .missingModule(let name) = error {
             return
-                "This virtual table is stored by the \(name) extension, which the SQLite built into macOS doesn’t include, so its rows can’t be read. Its definition is shown below."
+                "This virtual table uses the \(name) module, which the version of SQLite in macOS doesn’t include, so Tablet can’t read its rows. Its definition appears below."
         }
         return error.localizedDescription
     }
@@ -441,7 +441,7 @@ private struct ReferencedByGrid: View {
     if key.isFromCoreDataModel {
         Text("Core Data model")
             .foregroundStyle(.secondary)
-            .help("A relationship in the store’s Core Data model. SQLite doesn’t know about it; Core Data keeps it.")
+            .help("A relationship from the store’s Core Data model. SQLite doesn’t enforce it.")
         Text("—").foregroundStyle(.tertiary)
     } else {
         Text(key.onUpdate).foregroundStyle(.secondary)

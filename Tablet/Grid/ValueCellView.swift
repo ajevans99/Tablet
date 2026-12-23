@@ -273,7 +273,7 @@ final class RowNumberCellView: NSTableCellView {
     }
 
     func configure(row: Int, approximate: Bool) {
-        setAccessibilityValue(approximate ? "Row about \(row + 1)" : "Row \(row + 1)")
+        setAccessibilityValue(approximate ? "About row \(row + 1)" : "Row \(row + 1)")
     }
 
     /// Draws nothing, but must exist: ``GridRowView`` flattens its cells into one layer only while

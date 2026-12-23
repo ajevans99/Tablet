@@ -117,7 +117,7 @@ struct DatabasePreviewTests {
 
         let html = preview.html()
         #expect(html.contains(" · 3 tables"))
-        #expect(html.contains("1 more not listed."))
+        #expect(html.contains("1 more not shown."))
         #expect(html.contains("Showing 3 of 30 columns."))
     }
 }

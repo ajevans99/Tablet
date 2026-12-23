@@ -212,7 +212,7 @@ private struct RowHeader: View {
             }
             return zip(names, values).map { "\($0) = \($1.plainText)" }.joined(separator: ", ")
         case .position?:
-            return "No row key; found by position"
+            return "Found by position (no row key)"
         case nil:
             return nil
         }
@@ -249,7 +249,7 @@ private struct ColumnTitle: View {
                     .labelStyle(.titleAndIcon)
                     .controlSize(.small)
                     .disabled(refersToNothing)
-                    .help("Open the row in \(target) that this value refers to (⌘-click in the grid)")
+                    .help("Open the referenced row in \(target) (⌘-click in the grid)")
             }
         }
     }
@@ -265,7 +265,7 @@ struct StorageBadge: View {
             .padding(.horizontal, 5)
             .padding(.vertical, 1)
             .background(tint.opacity(0.14), in: .capsule)
-            .help("Storage class: how SQLite stored this value")
+            .help("How SQLite stored this value")
     }
 
     private var tint: Color {
@@ -441,7 +441,7 @@ private struct RowFields: View {
                 }
                 .buttonStyle(.borderless)
                 .disabled(cell?.value.isNull == true)
-                .help("Open the row in \(column.foreignKeyTarget ?? "") that this value refers to")
+                .help("Open the referenced row in \(column.foreignKeyTarget ?? "")")
                 .accessibilityLabel("Open referenced row")
             }
         }
@@ -498,8 +498,8 @@ private struct ReferrersRow: View {
             }
             .buttonStyle(.borderless)
             .disabled(referrers.count == .rows(0, more: false) || referrers.count == .nullKey)
-            .help("Show the rows of \(referrers.key.table.name) that refer to this row")
-            .accessibilityLabel("Show rows of \(referrers.key.table.name)")
+            .help("Show the rows in \(referrers.key.table.name) that refer to this row")
+            .accessibilityLabel("Show rows in \(referrers.key.table.name)")
         }
     }
 

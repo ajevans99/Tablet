@@ -54,7 +54,7 @@ struct TableDetailView: View {
                     Button("Show Structure") { session.detailMode = .structure }
                 }
             } else if session.selection == nil {
-                ContentUnavailableView("No Table Selected", systemImage: "tablecells", description: Text("Choose a table in the sidebar."))
+                ContentUnavailableView("No Table Selected", systemImage: "tablecells", description: Text("Select a table in the sidebar."))
             } else {
                 ProgressView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -137,7 +137,7 @@ private struct MissingReferenceView: View {
             Label("No Row in \(arrival.destination)", systemImage: "questionmark.circle")
         } description: {
             Text(
-                "\(arrival.origin) refers to the row where \(arrival.filters.map(\.displayText).formatted(.list(type: .and))), but \(arrival.destination) has no such row. It may have been deleted while foreign keys weren’t enforced."
+                "\(arrival.origin) refers to the row where \(arrival.filters.map(\.displayText).formatted(.list(type: .and))), but \(arrival.destination) doesn’t have that row. It may have been deleted while foreign key enforcement was off."
             )
         } actions: {
             Button("Go Back", action: goBack)
@@ -164,8 +164,8 @@ private struct SnapshotBanner: View {
                     .font(.callout.weight(.semibold))
                 Text(
                     mayBeStale
-                        ? "Tablet couldn't open this database's write-ahead log, so recent changes stored there aren't shown."
-                        : "Changes other apps make to this database while it's open won't appear until you reopen it."
+                        ? "Tablet couldn’t open this database’s write-ahead log, so recent changes may be missing."
+                        : "Changes other apps make won’t appear until you reopen the database."
                 )
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -190,7 +190,7 @@ private struct RefreshStatus: View {
         ZStack {
             if isShowing, let date {
                 Label("Updated", systemImage: "arrow.clockwise")
-                    .help("Another app changed this database at \(date.formatted(date: .omitted, time: .standard)); Tablet read it again.")
+                    .help("Another app changed this database at \(date.formatted(date: .omitted, time: .standard)). Tablet reloaded it.")
                     .transition(.opacity)
             }
         }
@@ -219,7 +219,7 @@ struct StatusBar: View {
             Text(rowCountText)
                 .monospacedDigit()
                 .contentTransition(.numericText())
-            Text("\(grid.columns.count) columns")
+            Text(grid.columns.count == 1 ? "1 column" : "\(grid.columns.count) columns")
             if let arrival = session.arrival(for: grid) {
                 Button {
                     session.goBack()
@@ -232,7 +232,7 @@ struct StatusBar: View {
                 .buttonStyle(.plain)
                 .help(
                     arrival.isReferrers
-                        ? "Showing the rows of \(arrival.destination) that refer to \(arrival.origin). Click to go back (⌘[)."
+                        ? "Showing the rows in \(arrival.destination) that refer to \(arrival.origin). Click to go back (⌘[)."
                         : "Showing the row in \(arrival.destination) that \(arrival.origin) refers to. Click to go back (⌘[)."
                 )
             }
@@ -246,7 +246,7 @@ struct StatusBar: View {
                     Text("not indexed")
                         .foregroundStyle(.orange)
                         .help(
-                            "There’s no index on this column, so each page scans the table and sorts it until Tablet has read the whole order in the background. Add an index for fast sorting."
+                            "This column has no index, so each page scans and sorts the table until Tablet finishes reading the order in the background. Add an index for faster sorting."
                         )
                 }
             }
@@ -310,17 +310,17 @@ struct StatusBar: View {
                 }
                 if grid.isApplyingQuery {
                     Text(grid.spec.isFiltered ? "Filtering" : "Sorting")
-                        .help("Reading the matching rows in order in the background. Browsing works meanwhile.")
+                        .help("Reading matching rows in the background. You can keep browsing.")
                     Button("Stop", systemImage: "xmark.circle.fill") { session.cancelQuery() }
                         .labelStyle(.iconOnly)
                         .buttonStyle(.borderless)
-                        .help("Stop, and go back to the previous rows (⌘.)")
+                        .help("Stop and return to the previous rows (⌘.)")
                 } else if grid.query.rowKey == .none {
                     Text("Counting rows")
-                        .help("Reading every row in the background to count them. Browsing works meanwhile.")
+                        .help("Counting rows in the background. You can keep browsing.")
                 } else {
                     Text("Indexing pages")
-                        .help("Reading the table in the background so any row can be reached directly. Browsing works meanwhile.")
+                        .help("Reading the table in the background so you can jump to any row. You can keep browsing.")
                 }
             }
         case .failed(let message):
@@ -345,17 +345,17 @@ private struct ExportStatus: View {
                         .frame(width: 60)
                     Text("Exporting \(job.rowsWritten.formatted()) of \(expected.formatted()) rows")
                         .monospacedDigit()
-                        .help("Writing \(job.url.lastPathComponent). Browsing works meanwhile.")
+                        .help("Writing “\(job.url.lastPathComponent)”. You can keep browsing.")
                 } else {
                     ProgressView().controlSize(.mini)
                     Text("Exporting \(job.rowsWritten.formatted()) rows")
                         .monospacedDigit()
-                        .help("Writing \(job.url.lastPathComponent). Browsing works meanwhile.")
+                        .help("Writing “\(job.url.lastPathComponent)”. You can keep browsing.")
                 }
                 Button("Stop Export", systemImage: "xmark.circle.fill") { job.cancel() }
                     .labelStyle(.iconOnly)
                     .buttonStyle(.borderless)
-                    .help("Stop exporting, and remove the partial file")
+                    .help("Stop exporting and delete the partial file")
             case .finished(let rows):
                 Label(
                     rows == 1 ? "Exported 1 row" : "Exported \(rows.formatted()) rows",

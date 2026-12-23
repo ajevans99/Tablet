@@ -45,18 +45,18 @@ nonisolated extension GridColumn {
         title = column.name
         switch column.role {
         case .primaryKey:
-            note = "Core Data’s key for the row, unique in this table."
+            note = "Core Data’s primary key for the row, unique within this table."
         case .entity:
             display = .entityName(store.entityNames)
-            note = "The row’s entity, which Core Data stores as a number (Z_ENT); shown by name."
+            note = "Core Data stores the row’s entity as a number (Z_ENT). Tablet shows its name."
         case .version:
-            note = "How many times the row was saved (Z_OPT), for optimistic locking."
+            note = "How many times Core Data has saved the row (Z_OPT), used for optimistic locking."
         case .attribute(let type):
             switch type {
             case .date:
                 display = .referenceDate
                 presentation = .date
-                note = "A date: seconds since 1 January 2001, shown in your time zone."
+                note = "A date stored as seconds since January 1, 2001, shown in your time zone."
             case .boolean:
                 presentation = .boolean
             case .uuid:
@@ -67,14 +67,14 @@ nonisolated extension GridColumn {
             if let entity = column.entity { note = [note, "Attribute of \(entity)."].compactMap(\.self).joined(separator: " ") }
         case .toOne(let table):
             let destination = store.tables[table]?.title ?? table
-            note = "Relationship\(column.entity.map { " of \($0)" } ?? ""): the Z_PK of a row of \(destination)."
+            note = "Relationship\(column.entity.map { " of \($0)" } ?? ""). Holds the Z_PK of a row in \(destination)."
         case .toOneEntity:
             display = .entityName(store.entityNames)
-            note = "The entity of the row the relationship beside it refers to; shown by name."
+            note = "The entity of the row that the adjacent relationship refers to. Tablet shows its name."
         case .order:
             note = "The row’s position in an ordered relationship."
         case .joinKey(let table):
-            note = "The Z_PK of a row of \(store.tables[table]?.title ?? table)."
+            note = "The Z_PK of a row in \(store.tables[table]?.title ?? table)."
         }
     }
 }

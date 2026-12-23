@@ -14,7 +14,7 @@ reinstalled. Tablet is sandboxed, so it can't read that folder until the user pi
 
 ### One grant, kept as a bookmark
 
-The Simulators tab of the welcome window (also File ▸ Open from Simulator…) asks once for the
+The Simulators tab of the welcome window (also File > Open from Simulator…) asks once for the
 Devices folder, opening the panel there. Picking `CoreSimulator` or `Developer` works too: Tablet
 looks for the Devices folder inside. The grant is kept as a read-only security-scoped bookmark in
 user defaults, using the `com.apple.security.files.bookmarks.app-scope` entitlement in

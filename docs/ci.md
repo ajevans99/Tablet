@@ -62,9 +62,9 @@ If the hosted image stops providing Xcode 27.3, or you want faster runs, point t
 your own Mac without editing it:
 
 1. On an Apple silicon Mac with macOS 27 and Xcode 27.3 or later, add a runner
-   (**Settings ▸ Actions ▸ Runners ▸ New self-hosted runner**) and give it a label such as
+   (**Settings > Actions > Runners > New self-hosted runner**) and give it a label such as
    `tablet-mac`.
-2. Under **Settings ▸ Secrets and variables ▸ Actions ▸ Variables**, set:
+2. Under **Settings > Secrets and variables > Actions > Variables**, set:
    - `TABLET_RUNNER` to that label;
    - `TABLET_DEVELOPER_DIR` to its Xcode, for example
      `/Applications/Xcode-27.3.0-Beta.2.app/Contents/Developer`.
@@ -74,6 +74,6 @@ The Release workflow has its own pair, `TABLET_RELEASE_RUNNER` and `TABLET_RELEA
 so that a runner that builds pull requests never gets the signing secrets.
 
 **Security:** this repository is public, so a self-hosted runner executes code from pull requests,
-including forks. Before enabling one, set **Settings ▸ Actions ▸ General ▸ Approval for running
+including forks. Before enabling one, set **Settings > Actions > General > Approval for running
 fork pull request workflows** to require approval for all external contributors, run the runner as
 a dedicated macOS user with no signing identities or personal data, and prefer a VM you can reset.

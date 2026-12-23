@@ -53,12 +53,12 @@ enum QueryIntrospection {
             let message = error.message ?? ""
             let reason =
                 message.hasPrefix("no such table: pragma_")
-                ? "only pragmas that report something, such as table_info or index_list, can run here."
+                ? "only pragmas that return information, such as table_info or index_list, can run here."
                 : message + "."
             throw SQLiteCoreError.pragmaUnavailable(name: pragma, reason: reason)
         }
-        guard statement.isReadonly else { throw SQLiteCoreError.notReadOnly(keyword.isEmpty ? "this" : keyword) }
-        guard statement.columnCount > 0 else { throw SQLiteCoreError.noRows(keyword.isEmpty ? "This statement" : keyword) }
+        guard statement.isReadonly else { throw SQLiteCoreError.notReadOnly(keyword) }
+        guard statement.columnCount > 0 else { throw SQLiteCoreError.noRows(keyword) }
 
         var isSnapshot = false
         var isTruncated = false
@@ -147,7 +147,7 @@ enum QueryIntrospection {
             #/(?i)PRAGMA\s+(?:("(?:[^"]|"")*"|\[[^\]]*\]|`(?:[^`]|``)*`|[A-Za-z_][A-Za-z0-9_$]*)\s*\.\s*)?("(?:[^"]|"")*"|\[[^\]]*\]|`(?:[^`]|``)*`|[A-Za-z_][A-Za-z0-9_$]*)\s*(?:(=).*|\((.*)\))?\s*/#
         let guess = plain.dropFirst(6).trimmingCharacters(in: .whitespaces).prefix { $0.isLetter || $0 == "_" }
         guard let match = plain.wholeMatch(of: pattern.dotMatchesNewlines()) else {
-            throw SQLiteCoreError.pragmaUnavailable(name: String(guess), reason: "Tablet couldn’t read its name and argument.")
+            throw SQLiteCoreError.pragmaUnavailable(name: String(guess), reason: "its name or argument isn’t valid.")
         }
         let name = unquoted(String(match.output.2))
         guard match.output.3 == nil else {

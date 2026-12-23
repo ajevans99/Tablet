@@ -3,7 +3,7 @@ import Network
 import Observation
 import TabletMCP
 
-/// Runs Tablet's MCP server while Settings ▸ MCP Server has it on.
+/// Runs Tablet's MCP server while Settings > MCP Server has it on.
 @Observable
 final class MCPServerController {
     static let shared = MCPServerController()
@@ -92,8 +92,8 @@ final class MCPServerController {
     private static func message(for error: any Error, port: UInt16) -> String {
         if case .posix(let code) = error as? NWError {
             switch code {
-            case .EADDRINUSE: return "Port \(port) is in use by another app. Choose another port."
-            case .EACCES, .EPERM: return "Tablet isn’t allowed to listen on port \(port)."
+            case .EADDRINUSE: return "Another app is using port \(port). Choose a different port."
+            case .EACCES, .EPERM: return "Tablet doesn’t have permission to use port \(port)."
             default: break
             }
         }

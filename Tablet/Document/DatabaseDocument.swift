@@ -77,12 +77,12 @@ nonisolated struct OpenFailure: Sendable, Hashable {
         switch error as? SQLiteCoreError {
         case .notADatabase:
             title = "Not a SQLite Database"
-            message = "\(url.lastPathComponent) doesn't start with the SQLite file header."
+            message = "“\(url.lastPathComponent)” doesn’t start with a SQLite file header."
         case .accessDenied:
-            title = "Couldn't Read the Write-Ahead Log"
-            message = "macOS didn't give Tablet access to the files next to \(url.lastPathComponent) that hold its recent changes (-wal and -shm)."
+            title = "Couldn’t Read the Write-Ahead Log"
+            message = "Tablet doesn’t have permission to read the files next to “\(url.lastPathComponent)” that hold its recent changes (-wal and -shm)."
         default:
-            title = "Couldn't Open \(url.lastPathComponent)"
+            title = "Couldn’t Open “\(url.lastPathComponent)”"
             message = error.localizedDescription
         }
     }

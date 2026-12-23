@@ -63,7 +63,7 @@ import SQLiteCore
             return
         }
         guard let devices = SimulatorDatabases.devicesFolder(in: folder) else {
-            state = .needsAccess(problem: "\(folder.lastPathComponent) no longer holds any simulators. Choose the Devices folder again.")
+            state = .needsAccess(problem: "“\(folder.lastPathComponent)” no longer contains any simulators. Choose the Devices folder again.")
             return
         }
         scan?.cancel()
@@ -90,7 +90,7 @@ import SQLiteCore
     /// Asks the user for the simulator folder, opening the panel where it usually is.
     func chooseFolder() {
         let panel = NSOpenPanel()
-        panel.message = "Choose the Devices folder so Tablet can find the databases of apps in the iOS Simulator. Tablet only reads it."
+        panel.message = "Choose the Devices folder so Tablet can find app databases in iOS Simulator. Tablet only reads from this folder."
         panel.prompt = "Allow Access"
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
@@ -111,7 +111,7 @@ import SQLiteCore
             return
         }
         guard let bookmark = try? url.bookmarkData(options: [.withSecurityScope, .securityScopeAllowOnlyReadAccess]) else {
-            state = .needsAccess(problem: "Tablet couldn’t keep access to \(url.lastPathComponent). Try choosing it again.")
+            state = .needsAccess(problem: "Tablet couldn’t save access to “\(url.lastPathComponent)”. Choose it again.")
             return
         }
         stopAccessing()

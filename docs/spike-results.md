@@ -154,7 +154,7 @@ Fixtures from `Perf/generate.sh` have 100 rows in the main file and 50 more only
 
 | Case | Result |
 |---|---|
-| WAL `.sqlite` via the **real open panel** (File ▸ Open…) | ✅ read-only, 150 rows; `-wal`/`-shm` granted read-write |
+| WAL `.sqlite` via the **real open panel** (File > Open…) | ✅ read-only, 150 rows; `-wal`/`-shm` granted read-write |
 | WAL `.sqlite` via Finder / Launch Services | ✅ 150 rows |
 | WAL `.sqlite` restored at relaunch | ✅ "Read-only", not "snapshot" |
 | `-shm` missing | ✅ 150 rows; SQLite **creates** the `-shm` next to the database |

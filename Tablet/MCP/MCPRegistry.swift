@@ -71,7 +71,7 @@ final class MCPRegistry {
 
     func show(_ request: ShowRequest, in database: OpenDatabase) throws -> String {
         guard let entry = ordered.first(where: { $0.session.database === database.database }) else {
-            throw TabletMCPError("“\(database.name)” was closed.")
+            throw TabletMCPError("“\(database.name)” is no longer open.")
         }
         let session = entry.session
         session.showsCommandPalette = false

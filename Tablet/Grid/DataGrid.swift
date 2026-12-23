@@ -172,7 +172,7 @@ struct DataGrid: NSViewRepresentable {
             rowNumbers.width = rowNumberWidth(for: model.displayRowCount)
             rowNumbers.minWidth = 36
             rowNumbers.resizingMask = []
-            rowNumbers.headerToolTip = "Row number. Click to restore the table's natural order."
+            rowNumbers.headerToolTip = "Row number. Click to clear the sort."
             rowNumbers.headerCell.alignment = .right
             tableView.addTableColumn(rowNumbers)
 

@@ -32,7 +32,7 @@ struct QueryDetailView: View {
                 if result.prepared.isTruncated {
                     QueryMessage(
                         message:
-                            "Showing the first \(SQLiteDatabase.querySnapshotLimit.formatted()) rows. This statement can’t be paged, so Tablet keeps only that many.",
+                            "Showing the first \(SQLiteDatabase.querySnapshotLimit.formatted()) rows. Tablet can’t page this statement, so it keeps only that many.",
                         isError: false
                     )
                 }
@@ -59,7 +59,7 @@ struct QueryDetailView: View {
                 Label("Run a Query", systemImage: "play")
             } description: {
                 Text(
-                    "Write SQL above and press ⌘Return to run it, or the statement the cursor is in. Press Esc to complete table and column names. Tablet opens databases read-only, so a query can’t change anything."
+                    "Type SQL above and press Command-Return to run the selected text or the statement at the insertion point. Press Esc to complete table and column names. Tablet opens databases read-only, so queries can’t change anything."
                 )
             }
         }
@@ -86,14 +86,14 @@ private struct QueryBar: View {
             } else {
                 Button("Run", systemImage: "play.fill") { session.runQuery() }
                     .buttonStyle(.borderedProminent)
-                    .help("Run the selected text, or the statement the cursor is in (⌘Return)")
+                    .help("Run the selected text or the statement at the insertion point (⌘Return)")
             }
             Spacer()
             Menu {
                 if session.queryHistory.isEmpty {
                     Text("No History")
                 } else {
-                    Section("Replaces the SQL above; Undo brings it back") {
+                    Section("Recent Statements") {
                         ForEach(session.queryHistory.prefix(30)) { entry in
                             Button(Self.title(of: entry)) { query.replaceText(with: entry.sql) }
                         }
@@ -106,7 +106,7 @@ private struct QueryBar: View {
             }
             .menuIndicator(.hidden)
             .fixedSize()
-            .help("Statements run in this database")
+            .help("Statements you’ve run in this database")
         }
         .controlSize(.small)
         .labelStyle(.titleAndIcon)

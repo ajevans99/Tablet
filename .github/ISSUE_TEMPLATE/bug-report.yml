@@ -5,8 +5,8 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting a problem. Please don't attach databases that contain personal data;
-        the schema and a few details below are usually enough.
+        Thanks for reporting a problem. Don't attach databases that contain personal data. The
+        schema and the details below are usually enough.
   - type: textarea
     id: what-happened
     attributes:

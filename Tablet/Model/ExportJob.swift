@@ -69,8 +69,8 @@ extension DatabaseSession {
         panel.nameFieldStringValue = "\(query.table.name).\(format.fileExtension)"
         panel.canCreateDirectories = true
         panel.isExtensionHidden = false
-        let what = grid.spec.isFiltered ? String(localized: "the rows that match the filter") : String(localized: "every row")
-        panel.message = String(localized: "Exports \(what) of “\(query.table.name)”, in the order shown, as \(format.rawValue.uppercased()).")
+        let what = grid.spec.isFiltered ? String(localized: "the filtered rows") : String(localized: "every row")
+        panel.message = String(localized: "Exports \(what) in “\(query.table.name)” as \(format.rawValue.uppercased()), in the order shown.")
         panel.prompt = String(localized: "Export")
         let completion: (NSApplication.ModalResponse) -> Void = { [weak self] response in
             guard response == .OK, let url = panel.url, let self else { return }

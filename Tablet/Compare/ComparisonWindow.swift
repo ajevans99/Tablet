@@ -2,7 +2,7 @@ import AppKit
 import SQLiteCore
 import SwiftUI
 
-/// File ▸ Compare With…: picks the file to compare the frontmost database with and opens a
+/// File > Compare With…: picks the file to compare the frontmost database with and opens a
 /// window listing what changed from one to the other.
 @MainActor enum ComparisonWindow {
     static let id = "compare"
@@ -87,7 +87,7 @@ private struct ComparisonContent: View {
         ].compactMap(\.self)
         guard !names.isEmpty else { return nil }
         return String(
-            localized: "\(names.formatted()) was opened without its write-ahead log, so recent changes may be missing from the comparison.")
+            localized: "Tablet opened \(names.formatted()) without the write-ahead log, so the comparison may miss recent changes.")
     }
 
     // MARK: Sidebar
@@ -184,7 +184,7 @@ private struct TableRow: View {
                 if entry.object.change == .changed {
                     Image(systemName: "pencil")
                         .foregroundStyle(.orange)
-                        .help("Its definition changed")
+                        .help("Definition changed")
                 }
                 if entry.object.isVirtual {
                     Tag(text: String(localized: "Virtual"), color: .secondary)
@@ -266,7 +266,7 @@ private struct SchemaComparisonView: View {
                 if changes.isEmpty {
                     ContentUnavailableView(
                         "Same Schema", systemImage: "checkmark.circle",
-                        description: Text("Both databases define the same \(schema.objects.count) tables, views, indexes and triggers."))
+                        description: Text("Both databases have the same tables, views, indexes, and triggers."))
                 } else {
                     ForEach(changes) { object in
                         SchemaChangeCard(object: object, beforeName: beforeName, afterName: afterName)
@@ -434,7 +434,7 @@ private struct TableComparisonView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 title
-                Text("A virtual table, such as a full-text index: its rows come from a module, so they aren’t compared.")
+                Text("Tablet doesn’t compare the rows of virtual tables, such as full-text indexes, because a module provides them.")
                     .foregroundStyle(.secondary)
                 if let before = entry.object.beforeSQL, let after = entry.object.afterSQL, before != after {
                     CodeBlock(sql: before, caption: String(localized: "Before: \(model.beforeName)"))
@@ -463,7 +463,7 @@ private struct TableComparisonView: View {
                 title
                 Text(
                     entry.object.change == .added
-                        ? "Only in \(model.afterName): the table was added." : "Only in \(model.beforeName): the table was removed."
+                        ? "Only \(model.afterName) has this table." : "Only \(model.beforeName) has this table."
                 )
                 .foregroundStyle(.secondary)
                 if let sql = entry.object.afterSQL ?? entry.object.beforeSQL {
@@ -499,7 +499,7 @@ private struct TableComparisonView: View {
             if rows.unavailable != nil {
                 ContentUnavailableView(
                     "Rows Can’t Be Matched", systemImage: "key",
-                    description: Text("The primary key changed, and a table without a rowid has nothing else to match rows by."))
+                    description: Text("The primary key changed, and this WITHOUT ROWID table has no other way to match rows."))
             } else if rows.isIdentical {
                 ContentUnavailableView(
                     "Same Rows", systemImage: "checkmark.circle",
@@ -522,23 +522,23 @@ private struct TableComparisonView: View {
 
     private func sameRowsText(_ rows: RowComparison) -> String {
         switch (rows.afterCount, rows.columns.isEmpty) {
-        case (0, _): String(localized: "Both sides are empty.")
-        case (1, true): String(localized: "Both sides have the same key.")
-        case (1, false): String(localized: "The one row is the same.")
-        case (let count, true): String(localized: "Both sides have the same \(count.formatted()) keys.")
-        case (let count, false): String(localized: "All \(count.formatted()) rows are the same.")
+        case (0, _): String(localized: "Both tables are empty.")
+        case (1, true): String(localized: "Both tables have the same key.")
+        case (1, false): String(localized: "Both tables have the same row.")
+        case (let count, true): String(localized: "Both tables have the same \(count.formatted()) keys.")
+        case (let count, false): String(localized: "All \(count.formatted()) rows match.")
         }
     }
 
     private func notComparedNote(_ rows: RowComparison) -> String {
         var parts: [String] = []
         if !rows.onlyBefore.isEmpty {
-            parts.append(String(localized: "only in \(model.beforeName): \(rows.onlyBefore.formatted())"))
+            parts.append(String(localized: "\(rows.onlyBefore.formatted()) (only in \(model.beforeName))"))
         }
         if !rows.onlyAfter.isEmpty {
-            parts.append(String(localized: "only in \(model.afterName): \(rows.onlyAfter.formatted())"))
+            parts.append(String(localized: "\(rows.onlyAfter.formatted()) (only in \(model.afterName))"))
         }
-        return String(localized: "Columns not compared, \(parts.joined(separator: "; "))")
+        return String(localized: "Columns not compared: \(parts.joined(separator: "; "))")
     }
 
     @ViewBuilder private func differences(_ rows: RowComparison) -> some View {
