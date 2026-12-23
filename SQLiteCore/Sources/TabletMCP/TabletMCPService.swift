@@ -69,7 +69,7 @@ public final class TabletMCPService: Sendable {
         do {
             try await server.start(transport: stateless)
         } catch {
-            http.stop()
+            await http.stop()
             throw error
         }
         transport.withLock { $0 = stateless }
@@ -78,7 +78,7 @@ public final class TabletMCPService: Sendable {
 
     /// Stops listening, ends requests in flight and stops the server.
     public func stop() async {
-        http.stop()
+        await http.stop()
         await server.stop()
     }
 

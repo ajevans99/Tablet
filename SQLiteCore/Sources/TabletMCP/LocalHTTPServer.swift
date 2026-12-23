@@ -19,16 +19,18 @@ public final class LocalHTTPServer: Sendable {
     private let listener: NWListener
     private let state: Mutex<State>
     private let queue: DispatchQueue
+    private let closed: ListenerClosed
 
     private struct State {
         var connections: [ObjectIdentifier: NWConnection] = [:]
         var isStopped = false
     }
 
-    private init(port: UInt16, listener: NWListener, queue: DispatchQueue) {
+    private init(port: UInt16, listener: NWListener, queue: DispatchQueue, closed: ListenerClosed) {
         self.port = port
         self.listener = listener
         self.queue = queue
+        self.closed = closed
         self.state = Mutex(State())
     }
 
@@ -44,6 +46,7 @@ public final class LocalHTTPServer: Sendable {
         let queue = DispatchQueue(label: "TabletMCP.LocalHTTPServer")
 
         let ready = Mutex<CheckedContinuation<UInt16, any Error>?>(nil)
+        let closed = ListenerClosed()
         let bound: UInt16 = try await withCheckedThrowingContinuation { continuation in
             ready.withLock { $0 = continuation }
             listener.stateUpdateHandler = { state in
@@ -60,6 +63,7 @@ public final class LocalHTTPServer: Sendable {
                     resume(.failure(error))
                     listener.cancel()
                 case .cancelled:
+                    closed.signal()
                     resume(.failure(CancellationError()))
                 default:
                     break
@@ -70,7 +74,7 @@ public final class LocalHTTPServer: Sendable {
             listener.start(queue: queue)
         }
 
-        let server = LocalHTTPServer(port: bound, listener: listener, queue: queue)
+        let server = LocalHTTPServer(port: bound, listener: listener, queue: queue, closed: closed)
         listener.newConnectionHandler = { [weak server] connection in
             guard let server else { return connection.cancel() }
             server.accept(connection, handler: handler)
@@ -78,8 +82,14 @@ public final class LocalHTTPServer: Sendable {
         return server
     }
 
-    /// Stops listening and closes every connection, ending requests in flight.
-    public func stop() {
+    /// Stops listening and closes every connection, ending requests in flight. Returns once the
+    /// listening socket is closed, so the port can be listened on again.
+    public func stop() async {
+        cancel()
+        await closed.wait()
+    }
+
+    private func cancel() {
         let connections = state.withLock { state in
             state.isStopped = true
             defer { state.connections = [:] }
@@ -90,7 +100,7 @@ public final class LocalHTTPServer: Sendable {
     }
 
     deinit {
-        stop()
+        cancel()
     }
 
     private func accept(_ connection: NWConnection, handler: @escaping Handler) {
@@ -116,6 +126,31 @@ public final class LocalHTTPServer: Sendable {
             }
         }
         connection.start(queue: queue)
+    }
+}
+
+/// Tells those waiting when a listener is cancelled. Cancelling closes its socket
+/// asynchronously, so the port is only free once the listener reports `.cancelled`.
+private final class ListenerClosed: Sendable {
+    private let state = Mutex<(isClosed: Bool, waiters: [CheckedContinuation<Void, Never>])>((false, []))
+
+    func signal() {
+        let waiters = state.withLock { state in
+            state.isClosed = true
+            defer { state.waiters = [] }
+            return state.waiters
+        }
+        for waiter in waiters { waiter.resume() }
+    }
+
+    func wait() async {
+        await withCheckedContinuation { continuation in
+            let isClosed = state.withLock { state in
+                if !state.isClosed { state.waiters.append(continuation) }
+                return state.isClosed
+            }
+            if isClosed { continuation.resume() }
+        }
     }
 }
 
