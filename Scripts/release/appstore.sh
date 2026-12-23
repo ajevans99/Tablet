@@ -41,7 +41,8 @@ xcode_build=$(xcodebuild -version | awk '/Build version/ { print $3 }')
 [[ ! $xcode_build =~ [a-z]$ ]] ||
     die "Xcode $xcode_build is a beta, which App Store Connect rejects. Set DEVELOPER_DIR to a release, such as /Applications/Xcode.app/Contents/Developer."
 
-settings=(CODE_SIGN_STYLE=Automatic "CODE_SIGN_IDENTITY=Apple Development" "DEVELOPMENT_TEAM=$team")
+settings=(CODE_SIGN_STYLE=Automatic "CODE_SIGN_IDENTITY=Apple Development" "DEVELOPMENT_TEAM=$team"
+    TABLET_RELEASE_CHANNEL=app-store)
 if [ -n "$build_number" ]; then settings+=("CURRENT_PROJECT_VERSION=$build_number"); fi
 
 for platform in "${platforms[@]}"; do

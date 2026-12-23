@@ -36,7 +36,11 @@ final class DatabaseSession {
         }
     }
 
-    var detailMode = DetailMode.data
+    var detailMode = DetailMode.data {
+        didSet {
+            if detailMode != oldValue, detailMode != .data { Analytics.send(.viewShown(detailMode)) }
+        }
+    }
     var showsInspector = false
     var showsCommandPalette = false
     /// Tables, views and (once loaded) their columns, for the command palette.
@@ -531,6 +535,7 @@ final class DatabaseSession {
                 }
                 remember()
                 arrival = Arrival(table: destination.id, filters: filters, origin: origin, destination: destination.name)
+                Analytics.send(.relationshipFollowed)
                 detailMode = .data
                 show(destination.id) { description in
                     (QuerySpec(table: description.ref, filters: filters), (row: 0, column: filters.first?.column))
@@ -677,6 +682,7 @@ final class DatabaseSession {
                 arrival = Arrival(
                     table: source.id, filters: filters, origin: "\(table.ref.name) (\(described))",
                     destination: source.name, isReferrers: true)
+                Analytics.send(.relationshipFollowed)
                 detailMode = .data
                 show(source.id) { description in
                     (QuerySpec(table: description.ref, filters: filters), (row: 0, column: filters.first?.column))

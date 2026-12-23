@@ -57,7 +57,7 @@ MADE FOR DEVELOPERS
 • Count, query, and export from Shortcuts.
 
 PRIVATE
-Tablet has no accounts, analytics, or ads, and it doesn’t collect any data. It’s open source.
+Your databases never leave your device unless you share them. Tablet has no accounts or ads, and it’s open source. It shares basic usage data that doesn’t identify you, and you can turn that off in Settings.
 
 Tablet can’t edit databases or open encrypted ones.
 ```
@@ -77,7 +77,13 @@ The first version needs none.
 
 ## App privacy
 
-**Data Not Collected.** Tablet sends nothing to Atlas Apps or to third parties.
+Answer **Yes, we collect data from this app**, for the usage data in
+[0019](../decisions/0019-usage-data.md), then add two types:
+
+| Data type | Purpose | Linked to the user | Used for tracking |
+|---|---|---|---|
+| Identifiers > Device ID | Analytics | No | No |
+| Usage Data > Product Interaction | Analytics | No | No |
 
 ## Age rating
 
@@ -86,7 +92,7 @@ Answer No or None to everything. Tablet shows only the user’s own files.
 ## Export compliance
 
 The builds set `ITSAppUsesNonExemptEncryption` to `NO`, so App Store Connect doesn’t ask. Tablet
-uses only hashing and an access token, plus what the system provides.
+uses only hashing and an access token, plus the HTTPS the system provides.
 
 ## Review notes
 
@@ -99,7 +105,9 @@ To try it without a file of your own:
 • Mac, iPhone, iPad: choose Open Sample Database when Tablet opens.
 • Apple Vision Pro: in the document browser, open Bookshop in On My Apple Vision Pro > Tablet.
 
-Mac only: the com.apple.security.network.server entitlement is for an optional Model Context Protocol server, which lets AI assistants on the same Mac read the databases that are open. It is off by default (Settings > MCP Server), listens only on 127.0.0.1, and requires an access token. Tablet makes no outgoing connections.
+Mac only: the com.apple.security.network.server entitlement is for an optional Model Context Protocol server, which lets AI assistants on the same Mac read the databases that are open. It is off by default (Settings > MCP Server), listens only on 127.0.0.1, and requires an access token.
+
+Tablet connects only to nom.telemetrydeck.com, to send usage data. To turn it off, use Share Usage Data in Settings. Nothing from a database is sent.
 
 Mac only: File > Open from Simulator lists databases in the iOS Simulator’s folder. The user grants access to that folder in an open panel. It is empty on a Mac without Xcode.
 ```

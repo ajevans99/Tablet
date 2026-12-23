@@ -14,6 +14,12 @@
     {
       "kind": "local",
       "path": "SQLiteCore",
+    }, {
+      "kind": "remote",
+      "repository": "https://github.com/TelemetryDeck/SwiftSDK",
+      "version": {
+        "up-to-next-major-version": "3.0.2",
+      },
     },
   ],
   "files": [
@@ -61,6 +67,10 @@
           "package": "SQLiteCore",
           "product-name": "TabletMCP",
           "build-phase": { "build-phase": "frameworks", "platforms": [ "macos" ] },
+        }, {
+          "package": "SwiftSDK",
+          "product-name": "TelemetryDeck",
+          "build-phase": { "build-phase": "frameworks" },
         },
       ],
     }, {

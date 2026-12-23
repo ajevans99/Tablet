@@ -3,6 +3,8 @@
 <plist version="1.0">
 <dict>
 	<!-- Keys that GENERATE_INFOPLIST_FILE cannot express. Everything else lives in Config/Tablet.xcconfig. -->
+	<key>TabletReleaseChannel</key>
+	<string>$(TABLET_RELEASE_CHANNEL)</string>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>

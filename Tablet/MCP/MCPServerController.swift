@@ -54,6 +54,7 @@ final class MCPServerController {
                     host: AppMCPHost(), port: wanted.port, token: wanted.token, version: version)
                 service = started
                 status = .running(started.endpoint)
+                Analytics.send(.mcpServerStarted)
             } catch {
                 status = .failed(Self.message(for: error, port: wanted.port))
             }

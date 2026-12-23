@@ -8,6 +8,7 @@ struct TabletApp: App {
     #endif
 
     init() {
+        Analytics.startWhenActive()
         // Shortcuts forgets the databases and tables in App Shortcuts when Tablet updates.
         TabletShortcuts.updateAppShortcutParameters()
         #if os(visionOS)

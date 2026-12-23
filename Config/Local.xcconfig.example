@@ -11,3 +11,7 @@
 // Use your own bundle ID if you sign with a personal team (the Quick Look extension's ID is
 // this one plus ".QuickLook"):
 // TABLET_BUNDLE_IDENTIFIER = com.example.Tablet
+
+// Send usage data from your builds, to work on Tablet/App/Analytics.swift. Debug builds mark it as
+// test data. Without this, builds made from source send none.
+// TABLET_RELEASE_CHANNEL = direct

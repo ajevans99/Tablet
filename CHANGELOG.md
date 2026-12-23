@@ -60,6 +60,8 @@ The first public release: a read-only SQLite browser for macOS 27 on Apple silic
   Spotlight finds your databases and tables.
 - Tabs, and windows that reopen as you left them after a relaunch.
 - A welcome window with recent databases, a Settings window, and Help menu links.
+- Usage data that helps improve Tablet and doesn't identify you. It never includes your databases,
+  their names, or your queries. To turn it off, use Share usage data in Settings.
 - Signed with Developer ID and notarized by Apple; also available through Homebrew.
 
 [0.1.0]: https://github.com/ajevans99/Tablet/releases/tag/v0.1.0

@@ -17,6 +17,13 @@ enum Preferences {
         UserDefaults.standard.object(forKey: refreshesOnChangeKey) == nil || UserDefaults.standard.bool(forKey: refreshesOnChangeKey)
     }
 
+    /// Whether published builds send usage data; on unless turned off. See ``Analytics``.
+    static let sharesUsageDataKey = "SharesUsageData"
+
+    static var sharesUsageData: Bool {
+        UserDefaults.standard.object(forKey: sharesUsageDataKey) == nil || UserDefaults.standard.bool(forKey: sharesUsageDataKey)
+    }
+
     #if os(macOS)
     /// Whether the MCP server runs; off unless turned on.
     static let mcpServerEnabledKey = "MCPServerEnabled"
@@ -82,6 +89,7 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            UsageDataSection()
         }
         .formStyle(.grouped)
         .scrollDisabled(true)

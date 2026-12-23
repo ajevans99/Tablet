@@ -25,6 +25,8 @@ LLC team (`VSK4YJB7D8`). [app-store/listing.md](app-store/listing.md) has the te
    ```
 
    Signing is automatic, with the account in Xcode > Settings > Apple Accounts.
+   These builds send usage data; see [0019](decisions/0019-usage-data.md). TelemetryDeck marks what
+   comes from TestFlight.
 3. Try the uploaded builds in TestFlight, above all on a real iPhone and Apple Vision Pro.
 4. For each platform, add the screenshots and text, choose the build, and enter the review notes.
 5. Click **Add for Review**, then **Submit for Review**.

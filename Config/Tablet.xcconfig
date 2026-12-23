@@ -18,6 +18,8 @@ ENABLE_USER_SELECTED_FILES[sdk=macosx*] = readwrite
 ENABLE_HARDENED_RUNTIME[sdk=macosx*] = YES
 // The MCP server (off unless turned on in Settings) listens on 127.0.0.1.
 ENABLE_INCOMING_NETWORK_CONNECTIONS[sdk=macosx*] = YES
+// Usage data goes to TelemetryDeck (Tablet/App/Analytics.swift). Tablet connects to nothing else.
+ENABLE_OUTGOING_NETWORK_CONNECTIONS[sdk=macosx*] = YES
 // The sandbox settings above are merged into this file, which adds what has no build setting:
 // security-scoped bookmarks, so a folder the user grants (iOS Simulator data) stays readable.
 CODE_SIGN_ENTITLEMENTS[sdk=macosx*] = Config/Tablet.entitlements
@@ -53,6 +55,10 @@ STRING_CATALOG_GENERATE_SYMBOLS = YES
 // on the command line, which would also reach the packages.
 TABLET_SWIFT_CONDITIONS =
 SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) $(TABLET_SWIFT_CONDITIONS)
+
+// Where a published build came from: the release scripts set app-store or direct. Only a build with
+// a channel sends usage data, so builds made from source and CI's send none.
+TABLET_RELEASE_CHANNEL =
 
 // Signing comes last so Local.xcconfig can override anything above.
 #include "Signing.xcconfig"

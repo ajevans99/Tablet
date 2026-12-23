@@ -109,7 +109,10 @@ extension DatabaseSession {
         guard let query = activeQuery else { return }
         clearNotice()
         let statement = query.statementToRun()
-        if !SQLScript.statements(in: statement).isEmpty { recordHistory(statement) }
+        if !SQLScript.statements(in: statement).isEmpty {
+            recordHistory(statement)
+            Analytics.send(.queryRun)
+        }
         run(statement, in: query)
     }
 

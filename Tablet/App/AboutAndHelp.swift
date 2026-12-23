@@ -102,11 +102,17 @@ struct Acknowledgement {
             url: URL(string: "https://github.com/groue/GRDB.swift")!,
             license: "Copyright (C) 2015-2025 Gwendal Roué\n\n" + mit
         )
+        let telemetryDeck = Acknowledgement(
+            name: "TelemetryDeck Swift SDK",
+            url: URL(string: "https://github.com/TelemetryDeck/SwiftSDK")!,
+            license: "Copyright (c) 2020 Daniel Jilg. Released under the MIT License."
+        )
         #if os(macOS)
         // The MCP server, and what it's built on, is only in the Mac app. When a dependency
         // changes, check what's linked: Tablet.LinkFileList in the build folder lists it.
         return [
             grdb,
+            telemetryDeck,
             Acknowledgement(
                 name: "MCP Swift SDK",
                 url: URL(string: "https://github.com/modelcontextprotocol/swift-sdk")!,
@@ -138,7 +144,7 @@ struct Acknowledgement {
             ),
         ]
         #else
-        return [grdb]
+        return [grdb, telemetryDeck]
         #endif
     }()
 

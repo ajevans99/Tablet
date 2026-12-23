@@ -211,6 +211,15 @@ details, see [0017](docs/decisions/0017-iphone-ipad-and-vision-pro.md).
 | ⌘, | Settings |
 | ⌘? | Tablet Help (this page) |
 
+## Privacy
+
+Nothing from your databases leaves your device unless you share it. Published builds send usage data,
+such as which features people use, with your app and system versions, device model, language, region,
+and time zone. It never includes your databases, their names, or your queries. To turn it off, use
+**Share usage data** in Settings. Builds you make from source send nothing.
+[docs/decisions/0019-usage-data.md](docs/decisions/0019-usage-data.md) lists everything Tablet sends,
+and the [privacy policy](https://ajevans.dev/tablet/privacy/) says how it's handled.
+
 ## Requirements
 
 - macOS 27 on Apple silicon, or iOS 27, iPadOS 27, or visionOS 27.

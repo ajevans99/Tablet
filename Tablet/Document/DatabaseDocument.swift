@@ -51,6 +51,10 @@ nonisolated final class DatabaseDocument: ReadableDocument {
                 let session = DatabaseSession(opened: opened, documentCreatedAt: createdAt)
                 self.session = session
                 session.recordInLibrary()
+                Analytics.send(
+                    .databaseOpened(
+                        isCoreData: opened.coreData != nil, isSnapshot: session.openMode == .immutable,
+                        isSample: opened.database.url.lastPathComponent == SampleDatabase.fileName))
             }
             openFailure = nil
             Telemetry.report(
@@ -62,6 +66,7 @@ nonisolated final class DatabaseDocument: ReadableDocument {
                 ])
         case .failed(let failure):
             openFailure = failure
+            Analytics.send(.databaseOpenFailed(failure.reason))
         }
     }
 }
@@ -75,11 +80,26 @@ nonisolated enum DatabaseOpenResult: Sendable {
 }
 
 nonisolated struct OpenFailure: Sendable, Hashable {
+    /// The kind of failure, for usage data.
+    enum Reason: String {
+        case notADatabase, accessDenied, corrupt, busy, cannotOpen, other
+    }
+
     var title: String
     var message: String
     var detail: String
+    var reason: Reason
 
     init(_ error: any Error, url: URL) {
+        reason =
+            switch error as? SQLiteCoreError {
+            case .notADatabase: .notADatabase
+            case .accessDenied: .accessDenied
+            case .corrupt: .corrupt
+            case .busy: .busy
+            case .cannotOpen, .cannotRead: .cannotOpen
+            default: .other
+            }
         detail = String(describing: error)
         switch error as? SQLiteCoreError {
         case .notADatabase:

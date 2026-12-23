@@ -142,6 +142,7 @@ final class ComparisonModel {
                 .map { object in TableEntry(name: object.name, entity: entityTitles[object.name.lowercased()], object: object) }
                 .sorted { ($0.entity ?? $0.name).localizedStandardCompare($1.entity ?? $1.name) == .orderedAscending }
             state = .ready
+            Analytics.send(.databasesCompared)
             Telemetry.report(
                 "COMPARE",
                 [

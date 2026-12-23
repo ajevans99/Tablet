@@ -24,3 +24,4 @@ know about later, and update an existing one when its decision changes.
 | [0016](0016-connections-and-background-work.md) | Connections and background work |
 | [0017](0017-iphone-ipad-and-vision-pro.md) | iPhone, iPad and Apple Vision Pro |
 | [0018](0018-app-intents.md) | Shortcuts, Siri and Spotlight |
+| [0019](0019-usage-data.md) | Usage data |

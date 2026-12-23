@@ -135,7 +135,7 @@ Paste the summary into your pull request. See [Performance](README.md#performanc
 
 | Path | What's there |
 |---|---|
-| `Tablet/App/` | App entry point, menus, About and Help, launch options, and telemetry |
+| `Tablet/App/` | App entry point, menus, About and Help, launch options, performance logging, and usage data |
 | `Tablet/Document/` | SwiftUI document API adoption: reading a database without loading it |
 | `Tablet/Model/` | Per-window session state, copying, exporting, and Core Data names |
 | `Tablet/Grid/` | The grid: `NSTableView` on the Mac, `UICollectionView` in the `+UIKit` files, their shared model, custom-drawn cells, and scroll benchmark |

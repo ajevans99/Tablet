@@ -19,7 +19,7 @@ on your Mac (see [Building locally](#building-locally)):
 | `version.sh` | Checks the tag against `MARKETING_VERSION` in `Config/Project.xcconfig` |
 | `require-secrets.sh` | Fails early, naming every missing secret |
 | `import-certificate.sh` | Imports the certificate into a temporary keychain (CI only) |
-| `archive.sh` | Archives with Developer ID signing and exports with `Config/ExportOptions-DeveloperID.plist` |
+| `archive.sh` | Archives with Developer ID signing and exports with `Config/ExportOptions-DeveloperID.plist`. The build sends usage data ([0019](decisions/0019-usage-data.md)), so if you publish a fork, change the app ID in `Tablet/App/Analytics.swift` |
 | `verify-signature.sh` | Checks the signer, team, timestamp, hardened runtime, App Sandbox, absence of `get-task-allow`, version and, with `--notarized`, the stapled ticket and Gatekeeper; the same for each extension in the app, which must have the app's version |
 | `notarize.sh` | Submits to the notary service, prints the log, and staples the ticket |
 | `make-dmg.sh` | Makes and signs `Tablet-<version>.dmg` with the app and a link to `/Applications` |

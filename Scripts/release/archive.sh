@@ -49,6 +49,7 @@ settings=(
     "DEVELOPMENT_TEAM=$team"
     PROVISIONING_PROFILE_SPECIFIER=
     OTHER_CODE_SIGN_FLAGS=--timestamp
+    TABLET_RELEASE_CHANNEL=direct
 )
 if [ -n "$build_number" ]; then settings+=("CURRENT_PROJECT_VERSION=$build_number"); fi
 

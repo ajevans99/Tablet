@@ -34,6 +34,7 @@ struct SettingsSheet: View {
                 } footer: {
                     Text("Shows page load times in the status bar and database open times in the inspector.")
                 }
+                UsageDataSection()
                 Section("About") {
                     LabeledContent("Version", value: Self.version)
                     Link("Tablet Help", destination: ProjectLinks.help)
