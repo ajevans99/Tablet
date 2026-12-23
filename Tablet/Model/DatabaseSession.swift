@@ -106,6 +106,8 @@ final class DatabaseSession {
     @ObservationIgnored private var incomingKeys: [TableSummary.ID: [IncomingForeignKey]] = [:]
     /// Counts the rows referring to the inspected row, so the counts never wait behind the grid's.
     @ObservationIgnored private var referrersDatabase: SQLiteDatabase?
+    /// Reads column statistics, which can take seconds, without holding up anything else.
+    @ObservationIgnored private var statisticsDatabase: SQLiteDatabase?
 
     /// The queries in the sidebar, in order, and the one showing instead of a table.
     var queries: [QueryEditor] = []
@@ -603,6 +605,24 @@ final class DatabaseSession {
         }
     }
 
+    // MARK: Column statistics
+
+    /// Statistics read the first this many matching rows unless asked to read them all.
+    static let statisticsRowLimit = 1_000_000
+
+    /// Statistics of `column` over `grid`'s rows, with its filters, on a connection of its own.
+    func columnStatistics(grid: GridModel, column: String, allRows: Bool) async throws -> ColumnStatistics {
+        let connection = try statisticsDatabase ?? database.makeBackgroundConnection()
+        statisticsDatabase = connection
+        return try await connection.columnStatistics(grid.query, column: column, limit: allRows ? nil : Self.statisticsRowLimit)
+    }
+
+    /// Adds a filter for the rows whose `column` holds one of its commonest values, as stored.
+    func filter(_ column: String, to frequent: ColumnStatistics.Frequent) {
+        guard let filter = Filter(column: column, equalTo: frequent.value) else { return }
+        filterBar.tokens.append(FilterToken(filter: filter))
+    }
+
     /// A table a foreign key refers to, described once.
     private func description(of summary: TableSummary) async throws -> TableDescription {
         if let described = describedTables[summary.id] { return described }
@@ -751,6 +771,7 @@ final class DatabaseSession {
         self.opened = opened
         backgroundDatabase = try? opened.database.makeBackgroundConnection()
         referrersDatabase = nil
+        statisticsDatabase = nil
         dataVersion += 1
         tableGrid?.reconnect(database: database, backgroundDatabase: backgroundDatabase)
         for query in queries {

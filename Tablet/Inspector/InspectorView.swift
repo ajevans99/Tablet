@@ -2,10 +2,11 @@ import SQLiteCore
 import SwiftUI
 
 enum InspectorPane: String {
-    case selection, database
+    case selection, column, database
 }
 
-/// The window's trailing inspector: the focused cell and its row, or database details.
+/// The window's trailing inspector: the focused cell and its row, statistics of its column, or
+/// database details.
 struct InspectorView: View {
     var session: DatabaseSession
     @AppStorage("InspectorPane") private var pane = InspectorPane.selection
@@ -14,6 +15,7 @@ struct InspectorView: View {
         VStack(spacing: 0) {
             Picker("Inspector", selection: $pane) {
                 Text("Selection").tag(InspectorPane.selection)
+                Text("Column").tag(InspectorPane.column)
                 Text("Database").tag(InspectorPane.database)
             }
             .pickerStyle(.segmented)
@@ -23,6 +25,8 @@ struct InspectorView: View {
             switch pane {
             case .selection:
                 SelectionInspector(session: session)
+            case .column:
+                ColumnInspector(session: session)
             case .database:
                 Form {
                     DatabaseSection(opened: session.opened)

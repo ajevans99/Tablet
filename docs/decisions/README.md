@@ -16,3 +16,4 @@ know about later, and update an existing one when its decision changes.
 | [0008](0008-mcp-server.md) | An MCP server for AI assistants |
 | [0009](0009-referenced-by.md) | Referenced By: foreign keys in reverse |
 | [0010](0010-er-diagram.md) | The diagram of tables and keys |
+| [0011](0011-column-statistics.md) | Column statistics |

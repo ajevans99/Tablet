@@ -91,6 +91,10 @@ an option to show performance details (page and open timings).
   focused row, with how many rows refer to it through each, and an arrow that shows those rows.
   Counts stop at 1,000, and are skipped for large tables without an index for the key, which would
   have to be read in full.
+- **Column statistics**: the inspector's Column pane describes the focused cell's column over the
+  rows the filters match: NULLs, distinct values, how values are stored, the minimum, maximum and
+  mean, text lengths, a histogram of the numbers, and the most common values, each with a button
+  that filters to it. Only the first million rows are read until you click Read All Rows.
 - **Copy** (⌘C) copies the selected rows as tab-separated text that pastes into Numbers or Excel,
   with every value in full. Edit ▸ Copy with Column Names (⌥⌘C) adds a header line, Copy as JSON
   gives typed JSON, and Copy Cell Value (⇧⌘C) copies the focused cell. Right-click a row for the

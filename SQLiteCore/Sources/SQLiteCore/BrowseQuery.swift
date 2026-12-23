@@ -345,6 +345,15 @@ public struct BrowseQuery: Sendable, Hashable {
         return ("SELECT count(*) FROM (SELECT 1 FROM \(table.quoted)\(whereSQL) LIMIT ?)", arguments)
     }
 
+    /// One column of the rows that match, the first `limit` of them (`-1` for all), in no
+    /// particular order.
+    func columnSQL(_ column: String, limit: Int) -> (sql: String, arguments: StatementArguments) {
+        let (whereSQL, filterArguments) = whereClause(nil)
+        var arguments = StatementArguments(filterArguments)
+        arguments += [limit]
+        return ("SELECT \(column.sqlIdentifier) FROM \(table.quoted)\(whereSQL) LIMIT ?", arguments)
+    }
+
     /// One row in full, by key.
     func valuesByKeySQL() -> String? {
         guard !keyColumns.isEmpty else { return nil }

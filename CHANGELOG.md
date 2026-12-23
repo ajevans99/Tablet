@@ -28,6 +28,9 @@ The first public release: a read-only SQLite browser for macOS 27 on Apple silic
   referred-to tables to the tables that refer to them, with zoom and Keys Only.
 - Referenced By: the inspector shows the rows in other tables that refer to the focused row,
   counted per foreign key, and opens them; the Structure view lists the keys that refer to a table.
+- Column statistics in the inspector: NULLs, distinct values, storage classes, range, mean, a
+  histogram and the most common values of the focused column, over the filtered rows, with a
+  filter button for each common value.
 - Copy as tab-separated text or JSON, and export to CSV, TSV or JSON.
 - Read-only SQL queries (⌥⌘N): an editor with syntax colors and name completion that runs the
   statement at the cursor (⌘Return), results in the same grid with sorting, filters, export and
