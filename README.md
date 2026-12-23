@@ -106,6 +106,11 @@ an option to show performance details (page and open timings).
   simulator folder and remembers it.
 - **Quick Look**: press Space on a database in Finder to see its tables with their row counts
   and the first rows of a few, with Core Data names, without opening it.
+- **Compare databases**: File ▸ Compare With… compares the open database with another file, such
+  as a copy taken after a migration. It lists the tables, columns, indexes, views and triggers that
+  were added, removed or redefined, and for each table the rows that were removed, added or
+  changed, matched by primary key, with the changed values side by side. Values stored differently
+  (`1` and `'1'`) count as changed.
 - **Copy** (⌘C) copies the selected rows as tab-separated text that pastes into Numbers or Excel,
   with every value in full. Edit ▸ Copy with Column Names (⌥⌘C) adds a header line, Copy as JSON
   gives typed JSON, and Copy Cell Value (⇧⌘C) copies the focused cell. Right-click a row for the

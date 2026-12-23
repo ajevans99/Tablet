@@ -28,6 +28,14 @@ struct TabletApp: App {
         .restorationBehavior(.disabled)
         .keyboardShortcut("1", modifiers: [.command, .shift])
 
+        // Never restored: the file being compared was granted for this run only.
+        WindowGroup("Comparison", id: ComparisonWindow.id, for: UUID.self) { $id in
+            ComparisonView(id: id)
+        }
+        .defaultSize(width: 1100, height: 720)
+        .restorationBehavior(.disabled)
+        .commandsRemoved()
+
         Settings {
             SettingsView()
         }

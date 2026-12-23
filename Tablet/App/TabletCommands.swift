@@ -21,6 +21,10 @@ struct TabletCommands: Commands {
             }
             .keyboardShortcut("t")
             Button("Open from Simulator…") { WelcomeWindow.show(.simulators) }
+            Button("Compare With…") {
+                if let session { ComparisonWindow.chooseFile(comparingWith: session, openWindow: openWindow) }
+            }
+            .disabled(session == nil)
         }
         CommandGroup(after: .pasteboard) {
             Section {

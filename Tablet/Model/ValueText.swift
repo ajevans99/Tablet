@@ -67,3 +67,22 @@ nonisolated extension Data {
         return String(decoding: bytes, as: UTF8.self)
     }
 }
+
+nonisolated extension Cell {
+    /// The value on one line, as a list of values shows it: text cut like the grid's, a BLOB as
+    /// its first bytes in hex, and its size when there's more. NULL and empty text are
+    /// placeholders, which show dimmed.
+    var lineText: (text: String, isPlaceholder: Bool) {
+        switch value.storage {
+        case .null: (String(localized: "NULL"), true)
+        case .int64(let value): (String(value), false)
+        case .double(let value): (value.description, false)
+        case .string(let string) where string.isEmpty && !isTruncated: (String(localized: "Empty"), true)
+        case .string(let string): (CellFormatter.singleLine(string, truncated: isTruncated), false)
+        case .blob(let data) where data.count <= 16 && !isTruncated:
+            ("x'\(data.hexString)'", false)
+        case .blob(let data):
+            ("x'\(data.prefix(16).hexString)…' · \(Int64(length ?? data.count).formatted(.byteCount(style: .file)))", false)
+        }
+    }
+}
