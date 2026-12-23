@@ -263,7 +263,7 @@ final class GridTableView: NSTableView {
 
     override func accessibilityChildren() -> [Any]? {
         guard limitsAccessibilityRows else { return super.accessibilityChildren() }
-        var children: [Any] = accessibilityVisibleRows() ?? []
+        var children = visibleRowElements
         children += accessibilityColumns() ?? []
         if let header = accessibilityHeader() { children.append(header) }
         return children
@@ -274,8 +274,15 @@ final class GridTableView: NSTableView {
         guard selectedRowIndexes.count > Self.accessibilityRowLimit else { return super.accessibilitySelectedRows() }
         let visible = rows(in: visibleRect)
         // The visible rows' elements come in row order; they don't answer `accessibilityIndex()`.
-        guard let elements = accessibilityVisibleRows(), elements.count == visible.length else { return [] }
-        return zip(visible.location..., elements).filter { selectedRowIndexes.contains($0.0) }.map(\.1)
+        let elements = visibleRowElements
+        guard elements.count == visible.length else { return [] }
+        return zip(visible.location..., elements).filter { selectedRowIndexes.contains($0.0) }.compactMap { $0.1 as? any NSAccessibilityRow }
+    }
+
+    /// The elements of the rows on screen. AppKit declares them as `NSAccessibilityRow`, but some
+    /// don't conform to it, and reading one from an array of that type crashes.
+    private var visibleRowElements: [Any] {
+        perform(#selector(accessibilityVisibleRows))?.takeUnretainedValue() as? [Any] ?? []
     }
 
     /// The table's real size, as `accessibilityRows()` may list only the rows on screen.
