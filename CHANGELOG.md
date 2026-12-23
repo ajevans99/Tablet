@@ -36,6 +36,8 @@ The first public release: a read-only SQLite browser for macOS 27 on Apple silic
   using the model saved in the store.
 - The welcome window lists the databases of apps in the iOS Simulator, by device and app, once
   you grant access to the simulator folder.
+- Quick Look previews of databases in Finder: the tables with their row counts and the first rows
+  of a few, with Core Data and SwiftData names.
 - Copy as tab-separated text or JSON, and export to CSV, TSV or JSON.
 - Read-only SQL queries (⌥⌘N): an editor with syntax colors and name completion that runs the
   statement at the cursor (⌘Return), results in the same grid with sorting, filters, export and

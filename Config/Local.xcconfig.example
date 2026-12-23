@@ -8,5 +8,6 @@
 // CODE_SIGN_IDENTITY = Apple Development
 // DEVELOPMENT_TEAM = ABCDE12345
 
-// Use your own bundle ID if you sign with a personal team:
-// PRODUCT_BUNDLE_IDENTIFIER = com.example.Tablet
+// Use your own bundle ID if you sign with a personal team (the Quick Look extension's ID is
+// this one plus ".QuickLook"):
+// TABLET_BUNDLE_IDENTIFIER = com.example.Tablet

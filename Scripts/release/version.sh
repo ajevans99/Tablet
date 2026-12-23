@@ -1,5 +1,5 @@
 #!/bin/bash
-# Checks a release tag against MARKETING_VERSION in Config/Tablet.xcconfig, which is the source of
+# Checks a release tag against MARKETING_VERSION in Config/Project.xcconfig, which is the source of
 # truth for the version, and prints the release's details as key=value lines (the format of
 # $GITHUB_OUTPUT).
 #
@@ -17,13 +17,13 @@ set -euo pipefail
 [ $# -le 1 ] || die "usage: Scripts/release/version.sh [vMAJOR.MINOR.PATCH[-PRERELEASE]]"
 tag=${1:-}
 
-xcconfig=$REPO_ROOT/Config/Tablet.xcconfig
+xcconfig=$REPO_ROOT/Config/Project.xcconfig
 values=$(sed -nE 's/^[[:space:]]*MARKETING_VERSION[[:space:]]*=[[:space:]]*([^[:space:]]*)[[:space:]]*$/\1/p' "$xcconfig")
 [ "$(printf '%s\n' "$values" | grep -c .)" -eq 1 ] ||
-    die "Config/Tablet.xcconfig must set MARKETING_VERSION exactly once, unconditionally."
+    die "Config/Project.xcconfig must set MARKETING_VERSION exactly once, unconditionally."
 marketing_version=$values
 [[ $marketing_version =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] ||
-    die "MARKETING_VERSION in Config/Tablet.xcconfig is \"$marketing_version\"; it must be MAJOR.MINOR.PATCH, such as 0.1.0."
+    die "MARKETING_VERSION in Config/Project.xcconfig is \"$marketing_version\"; it must be MAJOR.MINOR.PATCH, such as 0.1.0."
 
 if [ -z "$tag" ]; then
     version=$marketing_version
@@ -34,7 +34,7 @@ else
         die "Tag \"$tag\" isn't a release tag. Use vMAJOR.MINOR.PATCH, optionally with a prerelease suffix: v1.2.0 or v1.2.0-rc.1."
     core=${BASH_REMATCH[1]}
     [ "$core" = "$marketing_version" ] ||
-        die "Tag $tag is for $core, but MARKETING_VERSION in Config/Tablet.xcconfig is $marketing_version. Bump MARKETING_VERSION and tag that commit, or fix the tag."
+        die "Tag $tag is for $core, but MARKETING_VERSION in Config/Project.xcconfig is $marketing_version. Bump MARKETING_VERSION and tag that commit, or fix the tag."
     version=${tag#v}
     if [ "$version" = "$core" ]; then prerelease=false; else prerelease=true; fi
     note "Tag $tag: version $version, prerelease $prerelease."

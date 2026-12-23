@@ -66,8 +66,12 @@ jobs:
         run: |
           app=.build/DerivedData/Build/Products/Release/Tablet.app
           codesign --verify --deep --strict --verbose=2 "$app"
-          codesign --display --verbose=2 "$app" 2>&1 | tee "$RUNNER_TEMP/codesign.txt"
-          grep -q 'Signature=adhoc' "$RUNNER_TEMP/codesign.txt"
-          grep -q 'flags=.*runtime' "$RUNNER_TEMP/codesign.txt"
-          codesign --display --entitlements - --xml "$app" > "$RUNNER_TEMP/entitlements.plist"
-          [ "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.app-sandbox' "$RUNNER_TEMP/entitlements.plist")" = true ]
+          [ -d "$app/Contents/PlugIns/TabletQuickLook.appex" ]
+          # The app and each extension it embeds.
+          for bundle in "$app" "$app"/Contents/PlugIns/*.appex; do
+            codesign --display --verbose=2 "$bundle" 2>&1 | tee "$RUNNER_TEMP/codesign.txt"
+            grep -q 'Signature=adhoc' "$RUNNER_TEMP/codesign.txt"
+            grep -q 'flags=.*runtime' "$RUNNER_TEMP/codesign.txt"
+            codesign --display --entitlements - --xml "$bundle" > "$RUNNER_TEMP/entitlements.plist"
+            [ "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.app-sandbox' "$RUNNER_TEMP/entitlements.plist")" = true ]
+          done

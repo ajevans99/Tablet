@@ -1,0 +1,28 @@
+// Settings for TabletQuickLook, the Quick Look preview extension embedded in Tablet.app.
+
+PRODUCT_NAME = TabletQuickLook
+// Archived inside Tablet.app, not as a product of its own.
+SKIP_INSTALL = YES
+
+GENERATE_INFOPLIST_FILE = YES
+INFOPLIST_FILE = Config/TabletQuickLook-Info.plist
+INFOPLIST_KEY_CFBundleDisplayName = Tablet
+INFOPLIST_KEY_NSHumanReadableCopyright = Copyright © 2026 Tablet contributors. Released under the MIT License.
+
+// Quick Look grants read access to the file it previews; nothing else is reachable.
+ENABLE_APP_SANDBOX = YES
+ENABLE_USER_SELECTED_FILES = readonly
+ENABLE_HARDENED_RUNTIME = YES
+APPLICATION_EXTENSION_API_ONLY = YES
+LD_RUNPATH_SEARCH_PATHS = $(inherited) @executable_path/../Frameworks @executable_path/../../../../Frameworks
+
+SWIFT_APPROACHABLE_CONCURRENCY = YES
+SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES
+
+// Signing comes last so Local.xcconfig can override anything above.
+#include "Signing.xcconfig"
+
+// After Local.xcconfig, so that overriding the app's PRODUCT_BUNDLE_IDENTIFIER there can't give
+// the extension the same ID: an extension's ID must be its app's plus a suffix. Override
+// TABLET_BUNDLE_IDENTIFIER instead.
+PRODUCT_BUNDLE_IDENTIFIER = $(TABLET_BUNDLE_IDENTIFIER).QuickLook

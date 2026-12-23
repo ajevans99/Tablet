@@ -104,6 +104,8 @@ an option to show performance details (page and open timings).
   Simulator…) lists the SQLite databases of the apps you've run in each simulator, booted ones
   first, with app groups beside their apps. Tablet asks once for permission to read the
   simulator folder and remembers it.
+- **Quick Look**: press Space on a database in Finder to see its tables with their row counts
+  and the first rows of a few, with Core Data names, without opening it.
 - **Copy** (⌘C) copies the selected rows as tab-separated text that pastes into Numbers or Excel,
   with every value in full. Edit ▸ Copy with Column Names (⌥⌘C) adds a header line, Copy as JSON
   gives typed JSON, and Copy Cell Value (⇧⌘C) copies the focused cell. Right-click a row for the
@@ -212,8 +214,9 @@ Or open `Tablet.xcodeproj` in Xcode and run the **Tablet** scheme.
 |---|---|
 | `Tablet/` | The app: `App/`, `Document/` (document API adoption), `Model/`, `Grid/` (the `NSTableView` grid), `Views/` (SwiftUI), `MCP/` (the windows the MCP server sees, and its settings). This is a synchronized folder, so new files don't touch the project file. |
 | `Tablet/AppIcon.icon` | The app icon in Icon Composer's layered format: an arched stone tablet engraved with a table grid, crossed by a violet glass selected row, over a navy field, as SVG layers (with slate variants for Dark). Open it in Icon Composer (it ships with Xcode) to edit; the system derives the clear and tinted styles from the layers. `docs/images/` has rendered copies for this page. |
+| `TabletQuickLook/` | The Quick Look preview extension embedded in the app. It renders SQLiteCore's `DatabasePreview` as HTML. |
 | `SQLiteCore/` | Swift package with the database engine: read-only opening, schema introspection, keyset paging, cancellation. Depends only on GRDB, so App Intents and extensions can reuse it. Its `TabletMCP` target is the MCP server (tools and a loopback HTTP server), built on the official MCP Swift SDK. |
-| `Config/` | Build settings as `.xcconfig` files, the Info.plist (document types) and export options. |
+| `Config/` | Build settings as `.xcconfig` files (the version is in `Project.xcconfig`), the Info.plists (document types, the Quick Look extension) and export options. |
 | `Scripts/` | Project-format check, formatter, test-corpus generator; `Scripts/release/` builds, signs, notarizes and packages releases. |
 | `Packaging/` | The Homebrew cask template the release workflow fills in. |
 | `Perf/` | Fixture generator, benchmark harness and the performance check. |

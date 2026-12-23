@@ -24,6 +24,7 @@ cask "tablet" do
     "~/Library/Application Scripts/io.github.ajevans99.Tablet",
     "~/Library/Application Support/com.apple.sharedfilelist/com.apple.LSSharedFileList.ApplicationRecentDocuments/io.github.ajevans99.tablet.sfl*",
     "~/Library/Containers/io.github.ajevans99.Tablet",
+    "~/Library/Containers/io.github.ajevans99.Tablet.QuickLook",
     "~/Library/Preferences/io.github.ajevans99.Tablet.plist",
     "~/Library/Saved Application State/io.github.ajevans99.Tablet.savedState",
   ]

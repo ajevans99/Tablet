@@ -1,7 +1,8 @@
 #!/bin/bash
 # Checks that Tablet.app, or a Tablet disk image and the app inside it, is ready to distribute:
-# a valid Developer ID signature from the expected team with a secure timestamp and, for the app,
-# the hardened runtime, the App Sandbox and no get-task-allow entitlement.
+# a valid Developer ID signature from the expected team with a secure timestamp and, for the app
+# and each extension inside it, the hardened runtime, the App Sandbox and no get-task-allow
+# entitlement. Extensions must have the app's version and build number.
 #
 #   Scripts/release/verify-signature.sh [options] <Tablet.app | Tablet-X.Y.Z.dmg>
 #
@@ -66,30 +67,47 @@ check_gatekeeper() {
     while IFS= read -r line; do note "  $line"; done <<<"$assessment"
 }
 
+# Checks the signature, hardened runtime, entitlements and version of $1, the app or an extension
+# in it, which must be version $2 build $3.
+check_bundle() {
+    local bundle=$1 expected_version=$2 expected_build=$3 plist value
+    check_signer "$bundle"
+    grep -Eq "^CodeDirectory .*flags=0x[0-9a-f]+\(([a-z-]+,)*runtime(,[a-z-]+)*\)" <<<"$info" ||
+        die "$bundle doesn't use the hardened runtime."
+
+    entitlements=$(codesign --display --entitlements - --xml "$bundle" 2>/dev/null | plutil -convert xml1 -o - -) ||
+        die "Couldn't read $bundle's entitlements."
+    [ "$(entitlement com.apple.security.app-sandbox)" = "<true/>" ] ||
+        die "$bundle doesn't have the App Sandbox entitlement."
+    [ -z "$(entitlement com.apple.security.get-task-allow)" ] ||
+        die "$bundle has the get-task-allow entitlement: it's a development build, which notarization rejects."
+
+    plist=$bundle/Contents/Info.plist
+    if [ -n "$expected_version" ]; then
+        value=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$plist")
+        [ "$value" = "$expected_version" ] || die "$bundle is version $value, not $expected_version."
+    fi
+    if [ -n "$expected_build" ]; then
+        value=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$plist")
+        [ "$value" = "$expected_build" ] || die "$bundle is build $value, not $expected_build."
+    fi
+}
+
 check_app() {
-    local app=$1 plist value
+    local app=$1 plist extension
     note "Checking $app"
     codesign --verify --deep --strict --verbose=2 "$app" 2>&1 | sed 's/^/  /' >&2
-    check_signer "$app"
-    grep -Eq "^CodeDirectory .*flags=0x[0-9a-f]+\(([a-z-]+,)*runtime(,[a-z-]+)*\)" <<<"$info" ||
-        die "$app doesn't use the hardened runtime."
+    check_bundle "$app" "$version" "$build_number"
 
-    entitlements=$(codesign --display --entitlements - --xml "$app" 2>/dev/null | plutil -convert xml1 -o - -) ||
-        die "Couldn't read $app's entitlements."
-    [ "$(entitlement com.apple.security.app-sandbox)" = "<true/>" ] ||
-        die "$app doesn't have the App Sandbox entitlement."
-    [ -z "$(entitlement com.apple.security.get-task-allow)" ] ||
-        die "$app has the get-task-allow entitlement: it's a development build, which notarization rejects."
-
+    [ -d "$app/Contents/PlugIns/TabletQuickLook.appex" ] ||
+        die "$app doesn't contain the Quick Look extension, Contents/PlugIns/TabletQuickLook.appex."
     plist=$app/Contents/Info.plist
-    if [ -n "$version" ]; then
-        value=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$plist")
-        [ "$value" = "$version" ] || die "$app is version $value, not $version."
-    fi
-    if [ -n "$build_number" ]; then
-        value=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$plist")
-        [ "$value" = "$build_number" ] || die "$app is build $value, not $build_number."
-    fi
+    for extension in "$app"/Contents/PlugIns/*.appex; do
+        note "Checking $extension"
+        check_bundle "$extension" \
+            "$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$plist")" \
+            "$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$plist")"
+    done
 
     if $notarized; then check_gatekeeper "$app" --type execute; fi
 }

@@ -19,3 +19,4 @@ know about later, and update an existing one when its decision changes.
 | [0011](0011-column-statistics.md) | Column statistics |
 | [0012](0012-core-data-stores.md) | Core Data and SwiftData stores |
 | [0013](0013-simulator-databases.md) | Databases in the iOS Simulator |
+| [0014](0014-quick-look.md) | Quick Look previews |

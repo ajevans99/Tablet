@@ -18,12 +18,14 @@
   ],
   "files": [
     { "kind": "folder", "path": "Tablet", "target-membership": [ "Tablet" ] },
+    { "kind": "folder", "path": "TabletQuickLook", "target-membership": [ "TabletQuickLook" ] },
     { "kind": "folder", "path": "Config" },
     {
       "kind": "group",
       "name": "Products",
       "children": [
         { "path": "<PRODUCTS>/Tablet.app", "id": "7AB1E0000000000000000001", "type": "wrapper.application", "index": false },
+        { "path": "<PRODUCTS>/TabletQuickLook.appex", "id": "7AB1E0000000000000000002", "type": "wrapper.app-extension", "index": false, "target-membership": [ { "build-phase": "Tablet/copy/Embed Foundation Extensions", "code-sign-on-copy": true } ] },
       ],
     },
   ],
@@ -37,10 +39,18 @@
         { "name": "Debug", "file": { "anchor": "Config", "relative-path": "Tablet.xcconfig" } },
         { "name": "Release", "file": { "anchor": "Config", "relative-path": "Tablet.xcconfig" } },
       ],
+      "dependencies": [
+        "TabletQuickLook",
+      ],
       "build-phases": [
         "compile-sources",
         "frameworks",
         "resources",
+        {
+          "kind": "copy",
+          "name": "Embed Foundation Extensions",
+          "bundle-base-path": "plugins-directory",
+        },
       ],
       "package-product-members": [
         {
@@ -50,6 +60,27 @@
         }, {
           "package": "SQLiteCore",
           "product-name": "TabletMCP",
+          "build-phase": { "build-phase": "frameworks" },
+        },
+      ],
+    }, {
+      "name": "TabletQuickLook",
+      "id": "7AB1E0000000000200000000",
+      "product": "Products/TabletQuickLook.appex",
+      "product-type": "app-extension",
+      "specialized-configurations": [
+        { "name": "Debug", "file": { "anchor": "Config", "relative-path": "TabletQuickLook.xcconfig" } },
+        { "name": "Release", "file": { "anchor": "Config", "relative-path": "TabletQuickLook.xcconfig" } },
+      ],
+      "build-phases": [
+        "compile-sources",
+        "frameworks",
+        "resources",
+      ],
+      "package-product-members": [
+        {
+          "package": "SQLiteCore",
+          "product-name": "SQLiteCore",
           "build-phase": { "build-phase": "frameworks" },
         },
       ],

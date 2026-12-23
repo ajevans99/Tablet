@@ -2,7 +2,7 @@ name: Release
 
 # Builds a Developer ID-signed, notarized Tablet-<version>.dmg and attaches it to a draft GitHub
 # release. Pushing a tag vX.Y.Z (or vX.Y.Z-rc.1, a prerelease) starts it; the tag must match
-# MARKETING_VERSION in Config/Tablet.xcconfig. Running it by hand is a dry run: it builds, signs
+# MARKETING_VERSION in Config/Project.xcconfig. Running it by hand is a dry run: it builds, signs
 # and (by default) notarizes, and uploads the files as a workflow artifact, but doesn't create a
 # release. See docs/release.md.
 

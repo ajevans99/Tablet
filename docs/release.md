@@ -14,11 +14,11 @@ on your Mac (see [Building locally](#building-locally)):
 
 | Script | Does |
 |---|---|
-| `version.sh` | Checks the tag against `MARKETING_VERSION` in `Config/Tablet.xcconfig` |
+| `version.sh` | Checks the tag against `MARKETING_VERSION` in `Config/Project.xcconfig` |
 | `require-secrets.sh` | Fails early, naming every missing secret |
 | `import-certificate.sh` | Imports the certificate into a temporary keychain (CI only) |
 | `archive.sh` | Archives with Developer ID signing and exports with `Config/ExportOptions-DeveloperID.plist` |
-| `verify-signature.sh` | Checks the signer, team, timestamp, hardened runtime, App Sandbox, absence of `get-task-allow`, version and, with `--notarized`, the stapled ticket and Gatekeeper |
+| `verify-signature.sh` | Checks the signer, team, timestamp, hardened runtime, App Sandbox, absence of `get-task-allow`, version and, with `--notarized`, the stapled ticket and Gatekeeper; the same for each extension in the app, which must have the app's version |
 | `notarize.sh` | Submits to the notary service, prints the log, and staples the ticket |
 | `make-dmg.sh` | Makes and signs `Tablet-<version>.dmg` with the app and a link to `/Applications` |
 | `release-notes.sh` | Prints the version's section of `CHANGELOG.md` |
@@ -117,7 +117,7 @@ requests must never receive the signing secrets.
 
 ## Cutting a release
 
-1. On `main`, set `MARKETING_VERSION` in `Config/Tablet.xcconfig` to the new version. Leave
+1. On `main`, set `MARKETING_VERSION` in `Config/Project.xcconfig` to the new version. Leave
    `CURRENT_PROJECT_VERSION` alone; the workflow sets the build number.
 2. In `CHANGELOG.md`, date the version's heading (`## [0.1.0] - 2026-12-22`) and check its link at
    the bottom. That section becomes the release notes; without one, the release gets GitHub's
@@ -222,7 +222,8 @@ codesign --display --verbose=2 /Applications/Tablet.app 2>&1 | grep -E 'Authorit
 ```
 
 From a checkout, `Scripts/release/verify-signature.sh --notarized --team <team ID>
-Tablet-0.1.0.dmg` does all of the above for the image and the app inside it.
+Tablet-0.1.0.dmg` does all of the above for the image, the app inside it and the app's Quick Look
+extension.
 
 ## Troubleshooting
 

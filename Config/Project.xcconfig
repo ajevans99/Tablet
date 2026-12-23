@@ -1,6 +1,13 @@
 // Project-wide settings shared by every target.
 // Keep build settings here (not in project.xcproj) so they are reviewable as plain text.
 
+// The version of Tablet and the extensions it embeds, which must match. Release tags are checked
+// against MARKETING_VERSION (Scripts/release/version.sh); releases set CURRENT_PROJECT_VERSION.
+MARKETING_VERSION = 0.1.0
+CURRENT_PROJECT_VERSION = 1
+// Tablet's bundle ID, which its extensions' IDs start with. Override it in Local.xcconfig.
+TABLET_BUNDLE_IDENTIFIER = io.github.ajevans99.Tablet
+
 MACOSX_DEPLOYMENT_TARGET = 27.0
 SDKROOT = macosx
 SUPPORTED_PLATFORMS = macosx

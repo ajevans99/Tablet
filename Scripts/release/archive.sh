@@ -7,7 +7,7 @@
 # Writes $RELEASE_DIR/Tablet.xcarchive and $RELEASE_DIR/export/Tablet.app (RELEASE_DIR defaults
 # to .build/release). The team is --team, else APPLE_TEAM_ID, else the only team with a Developer
 # ID Application identity in your keychains. --build-number sets CURRENT_PROJECT_VERSION
-# (CFBundleVersion); without it the value in Config/Tablet.xcconfig is used. Derived data goes in
+# (CFBundleVersion); without it the value in Config/Project.xcconfig is used. Derived data goes in
 # .build/ReleaseDerivedData unless --derived-data says otherwise.
 #
 # Signing settings are passed on the command line, so they win over Config/Signing.xcconfig and
@@ -33,6 +33,8 @@ done
 [ -z "$build_number" ] || [[ $build_number =~ ^[1-9][0-9]*$ ]] ||
     die "--build-number must be a positive integer, not \"$build_number\"."
 if [ -f "$REPO_ROOT/Config/Local.xcconfig" ]; then
+    ! grep -Eq '^[[:space:]]*PRODUCT_BUNDLE_IDENTIFIER[[:space:]]*=' "$REPO_ROOT/Config/Local.xcconfig" ||
+        die "Config/Local.xcconfig sets PRODUCT_BUNDLE_IDENTIFIER, which the Quick Look extension's ID can't follow. Set TABLET_BUNDLE_IDENTIFIER instead (see Config/Local.xcconfig.example)."
     note "Note: Config/Local.xcconfig exists. Its signing settings are overridden here, but any other setting in it (a bundle ID, say) still applies."
 fi
 

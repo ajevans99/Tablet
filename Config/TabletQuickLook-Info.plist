@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Keys that GENERATE_INFOPLIST_FILE cannot express. Everything else lives in Config/TabletQuickLook.xcconfig. -->
+	<key>NSExtension</key>
+	<dict>
+		<key>NSExtensionPointIdentifier</key>
+		<string>com.apple.quicklook.preview</string>
+		<key>NSExtensionPrincipalClass</key>
+		<string>$(PRODUCT_MODULE_NAME).PreviewProvider</string>
+		<key>NSExtensionAttributes</key>
+		<dict>
+			<!-- A data-based preview: the extension returns HTML instead of a view. -->
+			<key>QLIsDataBasedPreview</key>
+			<true/>
+			<key>QLSupportsSearchableItems</key>
+			<false/>
+			<!-- Declared by Tablet.app (UTImportedTypeDeclarations): .sqlite, .sqlite3, .db and others. -->
+			<key>QLSupportedContentTypes</key>
+			<array>
+				<string>org.sqlite.sqlite3</string>
+			</array>
+		</dict>
+	</dict>
+</dict>
+</plist>
