@@ -10,8 +10,10 @@ import UIKit
 /// Shows one inspected value in the ways that suit it, with a picker when there are several.
 struct ValueViewer: View {
     var value: InspectedValue
+    /// The way to show the value picked with the picker. The inspector keeps it while the focus
+    /// stays in one column.
+    @Binding var chosenMode: ValueMode?
     var showWholeValue: () -> Void
-    @State private var chosenMode: ValueMode?
 
     private var mode: ValueMode? {
         if let chosenMode, value.modes.contains(chosenMode) { return chosenMode }

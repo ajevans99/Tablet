@@ -12,6 +12,12 @@ struct RowInspector: View {
 
     @State private var row: Loadable<[Cell]> = .loading
     @State private var value: Loadable<InspectedValue> = .loading
+    /// The cell ``value`` is of. While the next one loads, the last one stays, dimmed if it takes
+    /// a moment, so the inspector doesn't jump to a spinner and back.
+    @State private var loadedValue: ValueRequest?
+    /// How the value is shown, as picked for the focused column.
+    @State private var chosenMode: ValueMode?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The cell whose whole value was asked for with Show All.
     @State private var wholeValueRequest: ValueRequest?
 
@@ -53,6 +59,7 @@ struct RowInspector: View {
                 .frame(maxHeight: .infinity)
         }
         .task(id: rowRequest) { await loadRow() }
+        .onChange(of: focus.column) { chosenMode = nil }
         .task(id: ValueLoad(request: valueRequest, whole: wholeValueRequest == valueRequest)) {
             await loadValue(whole: wholeValueRequest == valueRequest)
         }
@@ -95,20 +102,38 @@ struct RowInspector: View {
             }
             switch value {
             case .loading:
-                ProgressView().controlSize(.small).frame(maxWidth: .infinity, minHeight: 60)
+                DelayedProgressView().controlSize(.small).frame(maxWidth: .infinity, minHeight: 60)
             case .gone:
                 Text("This row no longer exists.").foregroundStyle(.secondary)
             case .failed(let message):
                 Text(message).foregroundStyle(.secondary).textSelection(.enabled)
             case .loaded(let inspected):
-                ValueViewer(value: inspected) {
-                    wholeValueRequest = valueRequest
+                // One view per cell, so moving to another cell crossfades from the last value.
+                ZStack(alignment: .topLeading) {
+                    ValueViewer(value: inspected, chosenMode: $chosenMode) {
+                        wholeValueRequest = valueRequest
+                    }
+                    .id(loadedValue)
+                    .transition(.opacity)
                 }
-                .id(focus.column)
+                .opacity(isValueStale ? 0.5 : 1)
+                // Dims only once the next value has taken long enough to notice.
+                .animation(isValueStale ? .easeIn(duration: 0.2).delay(0.15) : .easeOut(duration: 0.1), value: isValueStale)
             }
         }
         .padding(.horizontal, isSheet ? 20 : 12)
         .padding(.vertical, 12)
+    }
+
+    /// Whether ``value`` is still the last cell's while the focused one loads.
+    private var isValueStale: Bool { loadedValue != valueRequest }
+
+    /// Shows a loaded value, crossfading from the last one.
+    private func showValue(_ loaded: Loadable<InspectedValue>, for request: ValueRequest) {
+        withAnimation(.easeInOut(duration: reduceMotion ? 0.1 : 0.15)) {
+            value = loaded
+            loadedValue = request
+        }
     }
 
     /// Whether the column's declared type is spelled exactly as `storageClass` (`TEXT`, `INTEGER`…).
@@ -140,8 +165,10 @@ struct RowInspector: View {
     }
 
     private func loadValue(whole: Bool) async {
+        let request = valueRequest
         guard let locator = focus.locator else {
             value = .loading
+            loadedValue = request
             return
         }
         let database = session.database
@@ -152,7 +179,7 @@ struct RowInspector: View {
             let fetched = try await database.fetchCell(query, column: column.name, at: locator, limit: limit)
             try Task.checkCancellation()
             guard var cell = fetched else {
-                value = .gone
+                showValue(.gone, for: request)
                 return
             }
             if InspectedValue.wantsWholeBlob(cell),
@@ -162,10 +189,10 @@ struct RowInspector: View {
             }
             let inspected = await InspectedValue.analyze(cell, column: column)
             try Task.checkCancellation()
-            value = .loaded(inspected)
+            showValue(.loaded(inspected), for: request)
         } catch is CancellationError {
         } catch {
-            value = .failed(error.localizedDescription)
+            showValue(.failed(error.localizedDescription), for: request)
         }
     }
 }

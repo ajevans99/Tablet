@@ -32,11 +32,13 @@ extension DatabaseSession {
         if format == .cell {
             guard let focus = grid.focus else { return Platform.beep() }
             let column = grid.columns[focus.column].name
+            let title = grid.columns[focus.column].title
             let locator = grid.copyLocator(forRow: focus.row)
             tasks[.copy] = Task {
                 guard let cell = try? await database.fetchCell(query, column: column, at: locator), !Task.isCancelled
                 else { return }
                 Platform.copy(cell.value.copyText)
+                showConfirmation(String(localized: "Copied the value of \(title)"))
             }
             return
         }
@@ -58,16 +60,31 @@ extension DatabaseSession {
         let locators = rows.map { grid.copyLocator(forRow: $0) }
         let writer = RowWriter(
             format: format == .json ? .json : .tsv, columns: query.columns, includesHeader: format == .rowsWithColumnNames)
+        let confirmation = Self.confirmation(copying: rows.count, as: format)
         tasks[.copy] = Task {
             do {
                 let values = try await database.fetchValues(query, at: locators)
                 let text = await Self.text(values, writer: writer)
                 try Task.checkCancellation()
                 Platform.copy(text, as: format == .json ? .json : .utf8TabSeparatedText)
+                showConfirmation(confirmation)
             } catch is CancellationError {
             } catch {
                 Platform.beep()
             }
+        }
+    }
+
+    private static func confirmation(copying count: Int, as format: CopyFormat) -> String {
+        switch format {
+        case .json:
+            count == 1 ? String(localized: "Copied 1 row as JSON") : String(localized: "Copied \(count.formatted()) rows as JSON")
+        case .rowsWithColumnNames:
+            count == 1
+                ? String(localized: "Copied 1 row with column names")
+                : String(localized: "Copied \(count.formatted()) rows with column names")
+        case .rows, .cell:
+            count == 1 ? String(localized: "Copied 1 row") : String(localized: "Copied \(count.formatted()) rows")
         }
     }
 

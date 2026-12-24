@@ -384,16 +384,18 @@ final class GridModel {
     }
 
     /// A row to select once its page loads, for example the target of a foreign-key jump.
-    @ObservationIgnored private(set) var pendingSelection: (row: Int, column: Int)?
+    /// `flashes` lights the row once it's selected, to show where a jump landed.
+    @ObservationIgnored private(set) var pendingSelection: (row: Int, column: Int, flashes: Bool)?
 
-    /// Selects `row` and focuses `column` now if the row's page is loaded, or when it loads.
-    func requestSelection(row: Int, column: String?) {
-        pendingSelection = (row, column.flatMap { name in columns.firstIndex { $0.name == name } } ?? 0)
+    /// Selects `row` and focuses `column` now if the row's page is loaded, or when it loads. With
+    /// `flashes`, for a jump the user made, the row lights up for a moment.
+    func requestSelection(row: Int, column: String?, flashes: Bool = false) {
+        pendingSelection = (row, column.flatMap { name in columns.firstIndex { $0.name == name } } ?? 0, flashes)
         view?.gridModelDidRequestSelection(self)
     }
 
     /// The pending selection, once the first rows of the query have loaded, if the row exists.
-    func takePendingSelection() -> (row: Int, column: Int)? {
+    func takePendingSelection() -> (row: Int, column: Int, flashes: Bool)? {
         guard let pending = pendingSelection else { return nil }
         pendingSelection = nil
         return pending.row < displayRowCount ? pending : nil
