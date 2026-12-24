@@ -125,12 +125,13 @@ extension DatabaseSession {
             recordHistory(statement)
             Analytics.send(.queryRun)
         }
-        run(statement, in: query)
+        run(statement, in: query, announcesEnd: true)
     }
 
     /// Runs `statement` and shows its rows as `query`'s result. `keeping` is a sort and filter to
-    /// apply to the new rows, if they still fit, as when a result is read again.
-    private func run(_ statement: String, in query: QueryEditor, keeping kept: QuerySpec? = nil) {
+    /// apply to the new rows, if they still fit, as when a result is read again. `announcesEnd`
+    /// plays a haptic when a run the user asked for succeeds or fails.
+    private func run(_ statement: String, in query: QueryEditor, keeping kept: QuerySpec? = nil, announcesEnd: Bool = false) {
         let database = self.database
         let name = query.name
         let started = ContinuousClock.now
@@ -142,9 +143,12 @@ extension DatabaseSession {
                     try Task.checkCancellation()
                     guard let self, let query else { return }
                     // The document opened the file again while this ran: run it on the new connection.
-                    guard database === self.database else { return self.run(statement, in: query, keeping: kept) }
+                    guard database === self.database else {
+                        return self.run(statement, in: query, keeping: kept, announcesEnd: announcesEnd)
+                    }
                     let grid = GridModel(prepared: table, database: database, session: self)
                     query.finish(.init(grid: grid, prepared: prepared, elapsed: ContinuousClock.now - started))
+                    if announcesEnd { Platform.play(.success) }
                     guard self.activeQueryID == query.id else { return }
                     if var kept, kept != QuerySpec(table: kept.table) {
                         kept.table = table.description.ref
@@ -157,6 +161,7 @@ extension DatabaseSession {
                 } catch is CancellationError {
                 } catch {
                     query?.fail(error.localizedDescription)
+                    if announcesEnd { Platform.play(.error) }
                 }
             })
     }

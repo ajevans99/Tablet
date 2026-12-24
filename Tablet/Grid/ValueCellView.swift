@@ -1,6 +1,7 @@
 #if os(macOS)
 import AppKit
 import CoreText
+import QuartzCore
 
 /// One grid cell. Draws a line typeset off the main thread; no subviews and no layers of its
 /// own (``GridRowView`` flattens a row's cells into one layer), so reuse while scrolling costs
@@ -286,6 +287,9 @@ final class RowNumberCellView: NSTableCellView {
 /// Draws all of a row's cells into the row's single layer.
 final class GridRowView: NSTableRowView {
     static let identifier = NSUserInterfaceItemIdentifier("GridRow")
+    /// Lights the row for a moment; see ``flash()``. A layer rather than a view, so the row's
+    /// cells still draw into the row's one layer.
+    private var flashLayer: CALayer?
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -296,6 +300,41 @@ final class GridRowView: NSTableRowView {
     @available(*, unavailable)
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
+    }
+
+    override func prepareForReuse() {
+        super.prepareForReuse()
+        flashLayer?.removeAllAnimations()
+    }
+
+    /// Lights the row and lets it fade, to show where a jump landed, such as the row a foreign
+    /// key refers to.
+    func flash() {
+        guard let layer else { return }
+        let flash = flashLayer ?? CALayer()
+        flashLayer = flash
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        // AppKit can replace the row's layer.
+        if flash.superlayer !== layer {
+            flash.opacity = 0
+            layer.addSublayer(flash)
+        }
+        flash.frame = layer.bounds
+        // Over the selection's accent color, a glint of white; elsewhere, the accent color.
+        let color = isSelected ? NSColor.white.withAlphaComponent(0.4) : NSColor.controlAccentColor.withAlphaComponent(0.3)
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            flash.backgroundColor = color.cgColor
+        }
+        CATransaction.commit()
+        let animation = CAKeyframeAnimation(keyPath: "opacity")
+        animation.values = [0, 1, 1, 0]
+        animation.keyTimes = [0, 0.12, 0.35, 1]
+        animation.duration = 0.9
+        animation.timingFunctions = [
+            CAMediaTimingFunction(name: .easeOut), CAMediaTimingFunction(name: .linear), CAMediaTimingFunction(name: .easeIn),
+        ]
+        flash.add(animation, forKey: "flash")
     }
 
     override var isSelected: Bool {

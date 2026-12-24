@@ -22,11 +22,12 @@ struct DiagramView: View {
             } else if let error {
                 ContentUnavailableView {
                     Label("Couldn’t Read the Schema", systemImage: "exclamationmark.triangle")
+                        .symbolEffectOnAppear(.wiggle)
                 } description: {
                     Text(error)
                 }
             } else {
-                ProgressView()
+                DelayedProgressView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
@@ -163,6 +164,11 @@ private struct DiagramCanvas: View {
     @State private var position = ScrollPosition()
     /// A table chosen by clicking its box, which is in view already.
     @State private var clicked: String?
+    /// Bumped to pulse a table's box once it's scrolled into view, by table name.
+    @State private var pulses: [String: Int] = [:]
+    /// The table ``reveal(_:animated:)`` is scrolling to, which pulses once it's in view. Its box
+    /// may not exist until then: only boxes near the visible part of the diagram do.
+    @State private var revealing: String?
 
     private var scale: CGFloat { (zoom * pinch).clamped(to: Metrics.zoomRange) }
 
@@ -195,8 +201,15 @@ private struct DiagramCanvas: View {
             .frame(width: contentSize.width, height: contentSize.height, alignment: .topLeading)
         }
         .scrollPosition($position)
-        .onScrollGeometryChange(for: CGRect.self, of: { $0.visibleRect }) { _, rect in visible = rect }
+        .onScrollGeometryChange(for: CGRect.self, of: { $0.visibleRect }) { _, rect in
+            visible = rect
+            pulseIfRevealed(scale: scale)
+        }
         .onScrollGeometryChange(for: EdgeInsets.self, of: { $0.contentInsets }) { _, value in insets = value }
+        .onScrollPhaseChange { _, phase in
+            // Scrolling somewhere else cancels a reveal's pulse.
+            if phase == .interacting { revealing = nil }
+        }
         .gesture(
             MagnifyGesture()
                 .onChanged { pinch = $0.magnification }
@@ -216,6 +229,7 @@ private struct DiagramCanvas: View {
             reveal(session.selectedTableName, animated: false)
         }
         .onChange(of: session.selectedTableName) { _, name in
+            revealing = nil
             // A box that was clicked stays where it is, so a double-click lands on it twice.
             if let name, name == clicked {
                 clicked = nil
@@ -234,6 +248,8 @@ private struct DiagramCanvas: View {
                     x: max(middle.x * ratio + Metrics.margin - area.width / 2, 0),
                     y: max(middle.y * ratio + Metrics.margin - area.height / 2, 0)))
         }
+        // A detent at 100%, felt on a Force Touch trackpad or iPhone as a pinch passes it.
+        .sensoryFeedback(.alignment, trigger: scale >= 1)
         .accessibilityLabel(model.tables.count == 1 ? "Diagram of 1 table" : "Diagram of \(model.tables.count) tables")
     }
 
@@ -244,22 +260,25 @@ private struct DiagramCanvas: View {
     #endif
 
     private func cardView(_ card: Card, named name: String, frame: CGRect, scale: CGFloat) -> some View {
-        CardView(card: card, scale: scale, isSelected: name == session.selectedTableName, coreData: session.coreData?.table(named: name))
-            .onHover { hovered = $0 ? name : (hovered == name ? nil : hovered) }
-            .onTapGesture(count: 2) { show(name) }
-            .simultaneousGesture(TapGesture().onEnded { select(name) })
-            .accessibilityAction { select(name) }
-            .contextMenu {
-                Button("Show Rows") { show(name) }
-                Button("Show Structure") {
-                    select(name)
-                    session.detailMode = .structure
-                }
+        CardView(
+            card: card, scale: scale, isSelected: name == session.selectedTableName, isHovered: name == hovered,
+            pulse: pulses[name, default: 0], coreData: session.coreData?.table(named: name)
+        )
+        .onHover { hovered = $0 ? name : (hovered == name ? nil : hovered) }
+        .onTapGesture(count: 2) { show(name) }
+        .simultaneousGesture(TapGesture().onEnded { select(name) })
+        .accessibilityAction { select(name) }
+        .contextMenu {
+            Button("Show Rows") { show(name) }
+            Button("Show Structure") {
+                select(name)
+                session.detailMode = .structure
             }
-            .accessibilityAction(named: "Show Rows") { show(name) }
-            .accessibilityValue(model.relations[name] ?? "")
-            .padding(.leading, Metrics.margin + frame.minX * scale)
-            .padding(.top, Metrics.margin + frame.minY * scale)
+        }
+        .accessibilityAction(named: "Show Rows") { show(name) }
+        .accessibilityValue(model.relations[name] ?? "")
+        .padding(.leading, Metrics.margin + frame.minX * scale)
+        .padding(.top, Metrics.margin + frame.minY * scale)
     }
 
     private func select(_ name: String) {
@@ -274,10 +293,31 @@ private struct DiagramCanvas: View {
         let area = unobscured
         let point = CGPoint(x: max(box.midX - area.width / 2, 0), y: max(box.midY - area.height / 2, 0))
         if animated {
+            revealing = name
             withAnimation { position.scrollTo(point: point) }
+            // When there was nowhere to scroll, or the scroll stopped short of showing the box.
+            Task {
+                // Longer than the scroll takes.
+                try? await Task.sleep(for: .milliseconds(800))
+                guard revealing == name else { return }
+                revealing = nil
+                pulses[name, default: 0] += 1
+            }
         } else {
             position.scrollTo(point: point)
         }
+    }
+
+    /// Pulses the box ``reveal(_:animated:)`` is scrolling to, once it's in view: all of it, or
+    /// its middle when it's larger than the window.
+    private func pulseIfRevealed(scale: CGFloat) {
+        guard let name = revealing, let frame = model.layout.frames[name] else { return }
+        let box = rect(frame, scale: scale)
+        let area = unobscured
+        let fits = box.width <= area.width && box.height <= area.height
+        guard fits ? area.contains(box) : area.contains(CGPoint(x: box.midX, y: box.midY)) else { return }
+        revealing = nil
+        pulses[name, default: 0] += 1
     }
 
     private func show(_ name: String) {
@@ -422,8 +462,13 @@ private struct CardView: View {
     var card: Card
     var scale: CGFloat
     var isSelected: Bool
+    /// The pointer is over the box, which lifts a little.
+    var isHovered = false
+    /// Bumped to pulse the box, as when it's scrolled into view.
+    var pulse = 0
     /// What Core Data calls the table and its columns.
     var coreData: CoreDataStore.Table?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var title: String { coreData?.title ?? card.table.name }
 
@@ -456,6 +501,19 @@ private struct CardView: View {
             RoundedRectangle(cornerRadius: 8 * scale)
                 .strokeBorder(isSelected ? Color.accentColor : Color.secondary.opacity(0.35), lineWidth: isSelected ? 2 : 1)
         }
+        .shadow(color: .black.opacity(isHovered ? 0.16 : 0), radius: 10 * scale, y: 4 * scale)
+        .scaleEffect(isHovered && !reduceMotion ? 1.015 : 1)
+        // No pulse under Reduce Motion: the trigger never changes.
+        .keyframeAnimator(initialValue: 1.0, trigger: reduceMotion ? 0 : pulse) { content, value in
+            content.scaleEffect(value)
+        } keyframes: { _ in
+            KeyframeTrack {
+                SpringKeyframe(1.06, duration: 0.2, spring: .snappy)
+                SpringKeyframe(1.0, duration: 0.35, spring: .bouncy)
+            }
+        }
+        .animation(.snappy(duration: 0.18), value: isHovered)
+        .animation(.easeInOut(duration: 0.2), value: isSelected)
         .contentShape(.rect(cornerRadius: 8 * scale))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(card.table.columns.count == 1 ? "\(title), 1 column" : "\(title), \(card.table.columns.count) columns")

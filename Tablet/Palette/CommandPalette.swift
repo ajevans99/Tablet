@@ -6,6 +6,8 @@ struct CommandPalette: View {
     var session: DatabaseSession
     @State private var query = ""
     @State private var highlighted: PaletteItem.ID?
+    /// The highlight slides from row to row.
+    @Namespace private var highlight
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var results: [PaletteResult] {
@@ -14,6 +16,7 @@ struct CommandPalette: View {
 
     var body: some View {
         let results = self.results
+        let highlightedID = highlightedResult(in: results)?.id
         VStack(spacing: 0) {
             HStack(spacing: 10) {
                 Image(systemName: "magnifyingglass")
@@ -36,12 +39,13 @@ struct CommandPalette: View {
                     ScrollView {
                         LazyVStack(spacing: 2) {
                             ForEach(results) { result in
-                                PaletteRow(result: result, isHighlighted: result.id == highlightedResult(in: results)?.id)
+                                PaletteRow(result: result, isHighlighted: result.id == highlightedID, highlight: highlight)
                                     .id(result.id)
                                     .onTapGesture { open(result.item) }
                             }
                         }
                         .padding(6)
+                        .animation(reduceMotion ? nil : .snappy(duration: 0.18), value: highlightedID)
                     }
                     .frame(maxHeight: 380)
                     .fixedSize(horizontal: false, vertical: true)
@@ -62,6 +66,8 @@ struct CommandPalette: View {
         #else
         .frame(maxWidth: 560)
         #endif
+        // The panel grows and shrinks with the results.
+        .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: results.count)
         .panelGlass(in: .rect(cornerRadius: 18))
         .shadow(color: .black.opacity(0.25), radius: 24, y: 10)
         #if !os(macOS)
@@ -92,6 +98,7 @@ struct CommandPalette: View {
 private struct PaletteRow: View {
     var result: PaletteResult
     var isHighlighted: Bool
+    var highlight: Namespace.ID
 
     var body: some View {
         let item = result.item
@@ -120,6 +127,7 @@ private struct PaletteRow: View {
         .background {
             if isHighlighted {
                 RoundedRectangle(cornerRadius: 8).fill(.tint)
+                    .matchedGeometryEffect(id: "highlight", in: highlight)
             }
         }
         .contentShape(.rect)

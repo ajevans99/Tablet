@@ -122,9 +122,9 @@ private struct MCPServerSection: View {
                 }
                 LabeledContent("Set up an assistant") {
                     HStack {
-                        Button("Copy JSON") { copy(controller.configurationJSON) }
+                        CopyButton("Copy JSON") { controller.configurationJSON }
                             .help("Copy an mcpServers entry, including the access token, for an assistant’s configuration file")
-                        Button("Copy Claude Code Command") { copy(controller.claudeCodeCommand) }
+                        CopyButton("Copy Claude Code Command") { controller.claudeCodeCommand }
                             .help("Copy a claude mcp add command, including the access token, to paste in Terminal")
                     }
                 }
@@ -178,11 +178,6 @@ private struct MCPServerSection: View {
             return
         }
         port = value
-    }
-
-    private func copy(_ text: String) {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
     }
 }
 #endif

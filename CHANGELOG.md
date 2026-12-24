@@ -60,6 +60,10 @@ The first public release: a native SQLite browser for macOS 27 on Apple silicon.
   Spotlight finds your databases and tables.
 - Tabs, and windows that reopen as you left them after a relaunch.
 - A welcome window with recent databases, a Settings window, and Help menu links.
+- Small animations that show what happened: a confirmation after copying, a flash on the row a
+  foreign key or Back lands on, a sliding highlight in Jump To, and Run turning into Stop. When a
+  filter matches no rows, Tablet says so and offers to clear it. Spinners appear only for loads
+  long enough to notice. With Reduce Motion on, movement becomes a fade or is left out.
 - Usage data that helps improve Tablet and doesn't identify you. It never includes your databases,
   their names, or your queries. To turn it off, use Share usage data in Settings.
 - Signed with Developer ID and notarized by Apple; also available through Homebrew.

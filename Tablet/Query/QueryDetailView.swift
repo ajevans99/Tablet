@@ -72,6 +72,11 @@ struct QueryResults: View {
                 }
                 rows(result)
                     .opacity(query.isRunning ? 0.4 : 1)
+                    // Dims only once a run has taken long enough to notice, and brightens at once.
+                    .animation(
+                        query.isRunning ? .easeIn(duration: 0.2).delay(RunningView.delay) : .easeOut(duration: 0.15),
+                        value: query.isRunning
+                    )
                     .overlay {
                         if query.isRunning { RunningView(session: session) }
                     }
@@ -92,6 +97,7 @@ struct QueryResults: View {
         } else if case .failed(let message) = query.status {
             ContentUnavailableView {
                 Label("Couldn’t Run the Query", systemImage: "exclamationmark.triangle")
+                    .symbolEffectOnAppear(.wiggle)
             } description: {
                 Text(message)
                     .textSelection(.enabled)
@@ -115,6 +121,7 @@ struct QueryResults: View {
 
     @ViewBuilder private func rows(_ result: QueryEditor.Result) -> some View {
         let grid = DataGrid(model: result.grid, actions: session.gridActions(for: result.grid))
+            .overlay { NoMatchesOverlay(session: session, grid: result.grid) }
         #if !os(macOS)
         if isInSheet {
             let hasStatus = StatusBar.hasActivity(session: session, grid: result.grid)
@@ -153,12 +160,9 @@ private struct QueryBar: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            if query.isRunning {
-                RunButton(session: session, query: query)
-            } else {
-                RunButton(session: session, query: query)
-                    .buttonStyle(.borderedProminent)
-            }
+            RunButton(session: session, query: query)
+                .buttonStyle(.borderedProminent)
+                .tint(query.isRunning ? Color.secondary : nil)
             Spacer()
             HistoryMenu(session: session, query: query)
                 .menuIndicator(.hidden)
@@ -174,19 +178,24 @@ private struct QueryBar: View {
 }
 #endif
 
-/// Run, or Stop while the query runs.
+/// Run, or Stop while the query runs: one button that turns from one into the other, so it
+/// doesn't jump or flash.
 struct RunButton: View {
     var session: DatabaseSession
     var query: QueryEditor
 
     var body: some View {
-        if query.isRunning {
-            Button("Stop", systemImage: "stop.fill") { session.stop() }
-                .help("Stop the query (⌘.)")
-        } else {
-            Button("Run", systemImage: "play.fill") { runButtonTapped() }
-                .help("Run the selected text or the statement at the insertion point (⌘Return)")
+        Button {
+            if query.isRunning { session.stop() } else { runButtonTapped() }
+        } label: {
+            Label(query.isRunning ? "Stop" : "Run", systemImage: query.isRunning ? "stop.fill" : "play.fill")
+                .contentTransition(.symbolEffect(.replace))
+                #if os(macOS)
+            .frame(minWidth: 48)
+                #endif
         }
+        .help(query.isRunning ? "Stop the query (⌘.)" : "Run the selected text or the statement at the insertion point (⌘Return)")
+        .animation(.snappy(duration: 0.2), value: query.isRunning)
     }
 
     private func runButtonTapped() {
@@ -228,8 +237,12 @@ struct HistoryMenu: View {
     }
 }
 
+/// Shows only once a query has run long enough to notice, so a quick one doesn't flash it.
 private struct RunningView: View {
+    static let delay = 0.25
     var session: DatabaseSession
+    @State private var isShowing = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(spacing: 10) {
@@ -240,6 +253,12 @@ private struct RunningView: View {
         }
         .padding(20)
         .panelGlass(in: .rect(cornerRadius: 16))
+        .opacity(isShowing ? 1 : 0)
+        .scaleEffect(isShowing || reduceMotion ? 1 : 0.95)
+        .task {
+            guard (try? await Task.sleep(for: .seconds(Self.delay))) != nil else { return }
+            withAnimation(.snappy(duration: 0.25)) { isShowing = true }
+        }
     }
 }
 

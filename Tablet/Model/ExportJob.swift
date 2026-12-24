@@ -126,6 +126,7 @@ extension DatabaseSession {
             switch error {
             case nil:
                 Analytics.send(.rowsExported(format))
+                Platform.play(.success)
                 // Leave "Exported" showing for a while, unless another export replaced it. Without
                 // Finder, the status bar is where the file is shared from, so it stays longer.
                 #if os(macOS)

@@ -124,8 +124,16 @@ final class DatabaseSession {
     }
 
     struct Notice: Identifiable, Equatable {
+        enum Kind {
+            /// Why something couldn't be done.
+            case problem
+            /// That something worked, such as a copy. Goes away sooner.
+            case confirmation
+        }
+
         let id = UUID()
         var message: String
+        var kind = Kind.problem
     }
 
     /// An alert the window shows on iPhone, iPad and Apple Vision Pro. The Mac shows a sheet.
@@ -158,7 +166,8 @@ final class DatabaseSession {
     var completionCatalog = SQLCompletionCatalog()
     @ObservationIgnored let queryStore: QueryStore
     /// A sort and filter for a table that's still loading, applied when its grid is installed.
-    @ObservationIgnored private var pendingSpec: (id: TableSummary.ID, make: (TableDescription) -> Destination?)?
+    /// `flashes` lights the selected row, for a jump the user made.
+    @ObservationIgnored private var pendingSpec: (id: TableSummary.ID, make: (TableDescription) -> Destination?, flashes: Bool)?
     /// The export in progress, or the last one for a few seconds after it finishes.
     var export: ExportJob?
     /// Reads every table's columns for the palette and completions, so they never wait behind
@@ -341,7 +350,7 @@ final class DatabaseSession {
             if let destination = pending.make(prepared.description) {
                 // Applying the spec the grid already has changes nothing, so start it here.
                 if destination.spec == model.spec { model.start() }
-                apply(destination, to: model)
+                apply(destination, to: model, flashes: pending.flashes)
                 return
             }
         }
@@ -411,11 +420,11 @@ final class DatabaseSession {
         detailMode = .data
         if item.kind == .column {
             if activeQuery == nil, selection == item.tableID, let grid = tableGrid {
-                grid.requestSelection(row: grid.focus?.row ?? 0, column: item.columnName)
+                grid.requestSelection(row: grid.focus?.row ?? 0, column: item.columnName, flashes: true)
                 return
             }
             remember()
-            show(item.tableID) { description in (QuerySpec(table: description.ref), (row: 0, column: item.columnName)) }
+            show(item.tableID, flashes: true) { description in (QuerySpec(table: description.ref), (row: 0, column: item.columnName)) }
         } else if activeQuery != nil || selection != item.tableID {
             remember()
             showTable(item.tableID)
@@ -443,12 +452,14 @@ final class DatabaseSession {
     func goBack() {
         guard let place = backStack.popLast() else { return }
         if let current = currentPlace() { forwardStack.append(current) }
+        Platform.play(.selection)
         go(to: place)
     }
 
     func goForward() {
         guard let place = forwardStack.popLast() else { return }
         if let current = currentPlace() { backStack.append(current) }
+        Platform.play(.selection)
         go(to: place)
     }
 
@@ -459,12 +470,12 @@ final class DatabaseSession {
         switch place.target {
         case .table(let id):
             guard let spec = place.spec else { return }
-            show(id) { _ in (spec, selection) }
+            show(id, flashes: true) { _ in (spec, selection) }
         case .query(let id):
             guard queries.contains(where: { $0.id == id }) else { return }
             showQuery(id)
             if let grid = activeQuery?.result?.grid, let spec = place.spec, spec.table == grid.spec.table {
-                apply((spec, selection), to: grid)
+                apply((spec, selection), to: grid, flashes: true)
             }
         }
     }
@@ -474,6 +485,13 @@ final class DatabaseSession {
     /// Says briefly, over the grid, why something couldn't be done; VoiceOver reads it too.
     func showNotice(_ message: String) {
         notice = Notice(message: message)
+        Platform.announce(message)
+        Platform.play(.warning)
+    }
+
+    /// Confirms briefly, over the grid, that something worked, such as a copy.
+    func showConfirmation(_ message: String) {
+        notice = Notice(message: message, kind: .confirmation)
         Platform.announce(message)
     }
 
@@ -545,8 +563,9 @@ final class DatabaseSession {
                 remember()
                 arrival = Arrival(table: destination.id, filters: filters, origin: origin, destination: destination.name)
                 Analytics.send(.relationshipFollowed)
+                Platform.play(.impact)
                 detailMode = .data
-                show(destination.id) { description in
+                show(destination.id, flashes: true) { description in
                     (QuerySpec(table: description.ref, filters: filters), (row: 0, column: filters.first?.column))
                 }
             } catch is CancellationError {
@@ -692,8 +711,9 @@ final class DatabaseSession {
                     table: source.id, filters: filters, origin: "\(table.ref.name) (\(described))",
                     destination: source.name, isReferrers: true)
                 Analytics.send(.relationshipFollowed)
+                Platform.play(.impact)
                 detailMode = .data
-                show(source.id) { description in
+                show(source.id, flashes: true) { description in
                     (QuerySpec(table: description.ref, filters: filters), (row: 0, column: filters.first?.column))
                 }
             } catch is CancellationError {
@@ -776,24 +796,26 @@ final class DatabaseSession {
     /// What to show after a jump: a sort and filter, and the row to select once it loads.
     typealias Destination = (spec: QuerySpec, selection: (row: Int, column: String?)?)
 
-    func show(_ id: TableSummary.ID, make: @escaping (TableDescription) -> Destination?) {
+    /// Shows a table with what `make` gives it. `flashes` lights the selected row, for a jump the
+    /// user made, such as following a foreign key.
+    func show(_ id: TableSummary.ID, flashes: Bool = false, make: @escaping (TableDescription) -> Destination?) {
         notice = nil
         leaveQuery()
         if selection == id, let grid = tableGrid {
             if let destination = make(grid.description) {
-                apply(destination, to: grid)
+                apply(destination, to: grid, flashes: flashes)
             }
         } else {
-            pendingSpec = (id, make)
+            pendingSpec = (id, make, flashes)
             selection = id
         }
     }
 
-    func apply(_ destination: Destination, to grid: GridModel) {
+    func apply(_ destination: Destination, to grid: GridModel, flashes: Bool = false) {
         grid.apply(destination.spec)
         attachFilterBar(grid)
         if let selection = destination.selection {
-            grid.requestSelection(row: selection.row, column: selection.column)
+            grid.requestSelection(row: selection.row, column: selection.column, flashes: flashes)
         }
     }
 
@@ -1013,7 +1035,8 @@ final class DatabaseSession {
                 kept.table = description.ref
                 guard (try? BrowseQuery(description, spec: kept)) != nil else { return nil }
                 return (kept, focus)
-            }
+            },
+            false
         )
         loadedSelection = nil
         loadSelection()

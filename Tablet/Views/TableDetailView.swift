@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 
 struct TableDetailView: View {
     var session: DatabaseSession
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         // A VStack rather than safeAreaInset: the grid ignores the top safe area so rows scroll
@@ -11,9 +12,11 @@ struct TableDetailView: View {
         VStack(spacing: 0) {
             if let reason = session.opened.fallbackReason {
                 SnapshotBanner(session: session, reason: reason, mayBeStale: session.opened.hadWALContent)
+                    .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
             }
             content
         }
+        .animation(reduceMotion ? .easeInOut(duration: 0.2) : .snappy(duration: 0.3), value: session.opened.fallbackReason)
     }
 
     /// The grid stays in the hierarchy while Structure or Diagram is showing, so switching back
@@ -30,6 +33,8 @@ struct TableDetailView: View {
             case .diagram: DiagramView(session: session)
             }
         }
+        // A crossfade, which isn't motion, so it stays under Reduce Motion.
+        .animation(.easeInOut(duration: 0.15), value: session.detailMode)
         .modifier(NoticeOverlay(session: session))
     }
 
@@ -39,8 +44,12 @@ struct TableDetailView: View {
                 DataGrid(model: grid, actions: session.gridActions(for: grid))
                     .ignoresSafeArea(.container, edges: .top)
                     .overlay {
-                        if let arrival = session.arrival(for: grid), !arrival.isReferrers, grid.rowCount == .exact(0) {
-                            MissingReferenceView(arrival: arrival) { session.goBack() }
+                        if let arrival = session.arrival(for: grid) {
+                            if !arrival.isReferrers, grid.rowCount == .exact(0) {
+                                MissingReferenceView(arrival: arrival) { session.goBack() }
+                            }
+                        } else {
+                            NoMatchesOverlay(session: session, grid: grid)
                         }
                     }
                     .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -49,6 +58,7 @@ struct TableDetailView: View {
             } else if let error = session.selectionError {
                 ContentUnavailableView {
                     Label("Couldn’t Load Rows", systemImage: "exclamationmark.triangle")
+                        .symbolEffectOnAppear(.wiggle)
                 } description: {
                     Text(error)
                 } actions: {
@@ -57,7 +67,7 @@ struct TableDetailView: View {
             } else if session.selection == nil {
                 ContentUnavailableView("No Table Selected", systemImage: "tablecells", description: Text("Select a table in the sidebar."))
             } else {
-                ProgressView()
+                DelayedProgressView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
@@ -88,30 +98,36 @@ struct NoticeOverlay: ViewModifier {
             .overlay(alignment: .bottom) {
                 if let notice = session.notice {
                     NoticeView(notice: notice) { session.dismissNotice(notice.id) }
+                        // Each notice is a view of its own, so a newer one replaces it with a
+                        // transition and gets its full time on screen.
+                        .id(notice.id)
                         // Above the status bar.
                         .padding(.bottom, 38)
                         .padding(.horizontal, 16)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                        .task(id: notice.id) {
-                            try? await Task.sleep(for: .seconds(6))
-                            session.dismissNotice(notice.id)
-                        }
+                        .transition(
+                            reduceMotion
+                                ? .opacity
+                                : .move(edge: .bottom).combined(with: .opacity).combined(with: .scale(scale: 0.96, anchor: .bottom)))
                 }
             }
-            .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: session.notice)
+            .animation(reduceMotion ? .easeInOut(duration: 0.2) : .snappy(duration: 0.25), value: session.notice)
     }
 }
 
-/// Why something couldn't be done, such as following a foreign key that's NULL. Goes away by
-/// itself after a few seconds.
+/// Why something couldn't be done, such as following a foreign key that's NULL, or that a copy
+/// worked. Goes away by itself after a few seconds, but not while the pointer is over it.
 private struct NoticeView: View {
     var notice: DatabaseSession.Notice
     var dismiss: () -> Void
+    @State private var isHovered = false
+
+    private var isConfirmation: Bool { notice.kind == .confirmation }
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: "info.circle.fill")
-                .foregroundStyle(.secondary)
+            Image(systemName: isConfirmation ? "checkmark.circle.fill" : "info.circle.fill")
+                .foregroundStyle(isConfirmation ? AnyShapeStyle(.green) : AnyShapeStyle(.secondary))
+                .symbolEffectOnAppear(.bounce)
                 .accessibilityHidden(true)
             Text(notice.message)
                 .fixedSize(horizontal: false, vertical: true)
@@ -126,6 +142,47 @@ private struct NoticeView: View {
         .frame(maxWidth: 460)
         .panelGlass(in: .rect(cornerRadius: 14))
         .accessibilityElement(children: .combine)
+        .onHover { isHovered = $0 }
+        .task(id: isHovered) {
+            guard !isHovered else { return }
+            // A confirmation needs only a glance; a problem may need reading.
+            guard (try? await Task.sleep(for: isConfirmation ? .seconds(2) : .seconds(6))) != nil else { return }
+            dismiss()
+        }
+    }
+}
+
+/// Over rows a filter left none of: says so, with a button that clears the filter.
+struct NoMatchesOverlay: View {
+    var session: DatabaseSession
+    var grid: GridModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var isEmpty: Bool { !grid.spec.filters.isEmpty && grid.rowCount == .exact(0) }
+
+    var body: some View {
+        ZStack {
+            if isEmpty {
+                ContentUnavailableView {
+                    Label("No Matching Rows", systemImage: "line.3.horizontal.decrease.circle")
+                        .symbolEffectOnAppear(.bounce)
+                } description: {
+                    Text("No rows match \(filterDescription).")
+                } actions: {
+                    Button(grid.spec.filters.count == 1 ? "Clear Filter" : "Clear Filters") { session.filterBar.clear() }
+                }
+                .frame(maxWidth: 420)
+                .fixedSize(horizontal: false, vertical: true)
+                .panelGlass(in: .rect(cornerRadius: 18))
+                .padding(24)
+                .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.96)))
+            }
+        }
+        .animation(.snappy(duration: 0.25), value: isEmpty)
+    }
+
+    private var filterDescription: String {
+        grid.spec.filters.map { $0.displayText(titles: session.filterBar.titles) }.formatted(.list(type: .and))
     }
 }
 
@@ -234,15 +291,17 @@ private struct SnapshotBanner: View {
 }
 
 /// "Updated" for a few seconds after the database changed under the window and its rows were
-/// read again.
+/// read again. Its arrow turns once for each change.
 private struct RefreshStatus: View {
     var date: Date?
     @State private var isShowing = false
+    @State private var turns = 0
 
     var body: some View {
         ZStack {
             if isShowing, let date {
                 Label("Updated", systemImage: "arrow.clockwise")
+                    .symbolEffect(.rotate, value: turns)
                     .help("Another app changed this database at \(date.formatted(date: .omitted, time: .standard)). Tablet reloaded it.")
                     .transition(.opacity)
             }
@@ -250,6 +309,9 @@ private struct RefreshStatus: View {
         .task(id: date) {
             guard date != nil else { return }
             withAnimation(.easeOut(duration: 0.15)) { isShowing = true }
+            // Once the label is on screen, so a label that's just appearing turns too.
+            guard (try? await Task.sleep(for: .milliseconds(100))) != nil else { return }
+            turns += 1
             // A newer change restarts the task; leave the label showing for it.
             guard (try? await Task.sleep(for: .seconds(3))) != nil else { return }
             withAnimation(.easeIn(duration: 0.6)) { isShowing = false }
@@ -265,6 +327,7 @@ struct StatusBar: View {
     /// Floats over a sheet's rows, whose bar already has the counts, rather than filling the bottom edge.
     var isFloating = false
     @AppStorage(Preferences.showsPerformanceDetailsKey) private var showsPerformanceDetails = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Whether there's more to say than the counts, for a place that shows those elsewhere.
     static func hasActivity(session: DatabaseSession, grid: GridModel) -> Bool {
@@ -302,25 +365,30 @@ struct StatusBar: View {
                         ? "Showing the rows in \(arrival.destination) that refer to \(arrival.origin). Click to go back (⌘[)."
                         : "Showing the row in \(arrival.destination) that \(arrival.origin) refers to. Click to go back (⌘[)."
                 )
+                .transition(appearing)
             }
             if let sort = grid.sort {
                 Label {
                     Text("Sorted by \(sort.column)")
                 } icon: {
                     Image(systemName: sort.ascending ? "arrow.up" : "arrow.down")
+                        .contentTransition(.symbolEffect(.replace))
                 }
+                .transition(appearing)
                 if !grid.isSortCheap(sort.column), !grid.hasSnapshot {
                     Text("not indexed")
                         .foregroundStyle(.orange)
                         .help(
                             "This column has no index, so each page scans and sorts the table until Tablet finishes reading the order in the background. Add an index for faster sorting."
                         )
+                        .transition(appearing)
                 }
             }
             if let error = grid.loadError {
                 Label(error, systemImage: "exclamationmark.triangle")
                     .foregroundStyle(.red)
                     .lineLimit(1)
+                    .transition(appearing)
             }
             if !isFloating {
                 Spacer(minLength: 8)
@@ -328,6 +396,7 @@ struct StatusBar: View {
             RefreshStatus(date: session.lastRefresh)
             if let job = session.export {
                 ExportStatus(job: job)
+                    .transition(appearing)
             }
             progress
             if showsPerformanceDetails, let fetch = grid.lastFetch {
@@ -340,6 +409,31 @@ struct StatusBar: View {
         .foregroundStyle(.secondary)
         .lineLimit(1)
         .modifier(StatusBarBackground(isFloating: isFloating))
+        .animation(changeAnimation, value: Self.rowCountText(for: grid))
+        .animation(changeAnimation, value: grid.sort)
+        .animation(changeAnimation, value: session.arrival(for: grid))
+        .animation(changeAnimation, value: grid.loadError)
+        .animation(changeAnimation, value: session.export?.state)
+        .animation(changeAnimation, value: isShowingProgress)
+    }
+
+    /// How a change in the bar animates: the row count rolls, and items fade in and out.
+    private var changeAnimation: Animation {
+        reduceMotion ? .easeInOut(duration: 0.2) : .snappy(duration: 0.3)
+    }
+
+    /// How an item comes and goes, making room for itself rather than pushing in.
+    private var appearing: AnyTransition {
+        reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.9))
+    }
+
+    /// Whether ``progress`` shows anything; its own changes, such as how far a scan has got, don't
+    /// animate.
+    private var isShowingProgress: Bool {
+        switch grid.indexing {
+        case .running, .failed: true
+        case .idle, .done: false
+        }
     }
 
     static func columnCountText(for grid: GridModel) -> String {
@@ -452,6 +546,7 @@ private struct ExportStatus: View {
                     rows == 1 ? "Exported 1 row" : "Exported \(rows.formatted()) rows",
                     systemImage: "checkmark.circle"
                 )
+                .symbolEffectOnAppear(.bounce)
                 .help(job.url.path(percentEncoded: false))
                 #if os(macOS)
                 Button("Show in Finder") { job.showInFinder() }

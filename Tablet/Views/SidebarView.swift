@@ -155,11 +155,16 @@ private struct QueryRow: View {
             Label {
                 Text(query.name)
             } icon: {
-                if query.isRunning {
-                    ProgressView().controlSize(.mini)
-                } else {
-                    Image(systemName: "text.page")
+                ZStack {
+                    if query.isRunning {
+                        ProgressView().controlSize(.mini)
+                            .transition(.opacity)
+                    } else {
+                        Image(systemName: "text.page")
+                            .transition(.opacity)
+                    }
                 }
+                .animation(.easeInOut(duration: 0.2), value: query.isRunning)
             }
             .lineLimit(1)
             .truncationMode(.middle)
@@ -179,6 +184,7 @@ private struct SidebarRow: View {
             .lineLimit(1)
             .truncationMode(.middle)
             .badge(badge)
+            .animation(.easeInOut(duration: 0.25), value: count)
             .help(help)
     }
 

@@ -16,11 +16,16 @@ struct StructureView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             } else if let error = session.structureError {
-                ContentUnavailableView("Couldn’t Read the Structure", systemImage: "exclamationmark.triangle", description: Text(error))
+                ContentUnavailableView {
+                    Label("Couldn’t Read the Structure", systemImage: "exclamationmark.triangle")
+                        .symbolEffectOnAppear(.wiggle)
+                } description: {
+                    Text(error)
+                }
             } else if session.selection == nil {
                 ContentUnavailableView("No Table Selected", systemImage: "tablecells", description: Text("Select a table in the sidebar."))
             } else {
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                DelayedProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
     }
@@ -467,6 +472,7 @@ struct CodeBlock: View {
     var sql: String
     var caption: String?
     @State private var copied = false
+    @State private var copies = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -483,8 +489,9 @@ struct CodeBlock: View {
                 .overlay(alignment: .topTrailing) {
                     Button(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc") {
                         Platform.copy(sql)
-                        copied = true
+                        copies += 1
                     }
+                    .contentTransition(.symbolEffect(.replace))
                     .labelStyle(.iconOnly)
                     .buttonStyle(.borderless)
                     .padding(8)
@@ -492,5 +499,11 @@ struct CodeBlock: View {
                 }
         }
         .onChange(of: sql) { copied = false }
+        .task(id: copies) {
+            guard copies > 0 else { return }
+            withAnimation(.snappy(duration: 0.2)) { copied = true }
+            guard (try? await Task.sleep(for: .seconds(1.5))) != nil else { return }
+            withAnimation(.snappy(duration: 0.3)) { copied = false }
+        }
     }
 }

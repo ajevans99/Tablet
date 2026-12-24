@@ -422,6 +422,7 @@ final class GridView: UIView, UICollectionViewDataSource, UICollectionViewDelega
         guard let model else { return }
         let name = model.columns[column].name
         let ascending = model.sort?.column == name ? !(model.sort?.ascending ?? false) : true
+        Platform.play(.selection)
         model.setSort(SortSpec(column: name, ascending: ascending))
     }
 
@@ -487,6 +488,31 @@ final class GridView: UIView, UICollectionViewDataSource, UICollectionViewDelega
         selectionAnchor = pending.row
         refreshVisibleCells()
         scrollToRow(pending.row, column: pending.column, alignTop: false)
+        if pending.flashes { flashRow(pending.row) }
+    }
+
+    /// Lights `row` and lets it fade, to show where a jump landed, such as the row a foreign key
+    /// refers to.
+    private func flashRow(_ row: Int) {
+        guard row < layout.rowCount else { return }
+        let visible = visibleContentRect
+        let frame = layout.frame(row: row, column: 0)
+        let flash = UIView(frame: CGRect(x: visible.minX, y: frame.minY, width: visible.width, height: frame.height))
+        flash.backgroundColor = tintColor.withAlphaComponent(0.3)
+        flash.isUserInteractionEnabled = false
+        flash.alpha = 0
+        // Over the cells, under the pinned header and row numbers.
+        flash.layer.zPosition = 5
+        collectionView.addSubview(flash)
+        UIView.animate(withDuration: 0.12, delay: 0, options: [.curveEaseOut]) {
+            flash.alpha = 1
+        } completion: { _ in
+            UIView.animate(withDuration: 0.7, delay: 0.2, options: [.curveEaseIn]) {
+                flash.alpha = 0
+            } completion: { _ in
+                flash.removeFromSuperview()
+            }
+        }
     }
 
     /// Moves the focus with the arrow keys; Shift extends the selection up or down.

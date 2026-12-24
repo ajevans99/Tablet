@@ -29,6 +29,7 @@ struct DocumentWindow: View {
             } else if let failure = document.openFailure {
                 ContentUnavailableView {
                     Label(failure.title, systemImage: "exclamationmark.triangle")
+                        .symbolEffectOnAppear(.wiggle)
                 } description: {
                     Text(failure.message)
                 } actions: {
@@ -38,7 +39,7 @@ struct DocumentWindow: View {
                         .textSelection(.enabled)
                 }
             } else {
-                ProgressView("Opening…")
+                DelayedProgressView("Opening…")
                     .controlSize(.large)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -138,6 +139,8 @@ struct SessionView: View {
             }
         }
         .animation(reduceMotion ? nil : .snappy(duration: 0.18), value: session.showsCommandPalette)
+        // Bounces, wiggles and turns of symbols are motion too.
+        .symbolEffectsRemoved(reduceMotion)
         .background { WindowStateKeeper(session: session) }
         #if os(macOS)
         .background { WindowReader { MCPRegistry.shared.register(session, window: $0) } }
@@ -396,7 +399,7 @@ struct DetailModePicker: View {
     @Binding var selection: DetailMode
 
     var body: some View {
-        Picker("Show", selection: $selection) {
+        Picker("Show", selection: $selection.playing(.selection)) {
             Label("Data", systemImage: "tablecells").tag(DetailMode.data)
             Label("Structure", systemImage: "list.bullet.rectangle").tag(DetailMode.structure)
             Label("Diagram", systemImage: "point.3.connected.trianglepath.dotted").tag(DetailMode.diagram)
