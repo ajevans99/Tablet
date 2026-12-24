@@ -262,22 +262,23 @@ private struct DiagramCanvas: View {
     private func cardView(_ card: Card, named name: String, frame: CGRect, scale: CGFloat) -> some View {
         CardView(
             card: card, scale: scale, isSelected: name == session.selectedTableName, isHovered: name == hovered,
-            pulse: pulses[name, default: 0], coreData: session.coreData?.table(named: name))
-            .onHover { hovered = $0 ? name : (hovered == name ? nil : hovered) }
-            .onTapGesture(count: 2) { show(name) }
-            .simultaneousGesture(TapGesture().onEnded { select(name) })
-            .accessibilityAction { select(name) }
-            .contextMenu {
-                Button("Show Rows") { show(name) }
-                Button("Show Structure") {
-                    select(name)
-                    session.detailMode = .structure
-                }
+            pulse: pulses[name, default: 0], coreData: session.coreData?.table(named: name)
+        )
+        .onHover { hovered = $0 ? name : (hovered == name ? nil : hovered) }
+        .onTapGesture(count: 2) { show(name) }
+        .simultaneousGesture(TapGesture().onEnded { select(name) })
+        .accessibilityAction { select(name) }
+        .contextMenu {
+            Button("Show Rows") { show(name) }
+            Button("Show Structure") {
+                select(name)
+                session.detailMode = .structure
             }
-            .accessibilityAction(named: "Show Rows") { show(name) }
-            .accessibilityValue(model.relations[name] ?? "")
-            .padding(.leading, Metrics.margin + frame.minX * scale)
-            .padding(.top, Metrics.margin + frame.minY * scale)
+        }
+        .accessibilityAction(named: "Show Rows") { show(name) }
+        .accessibilityValue(model.relations[name] ?? "")
+        .padding(.leading, Metrics.margin + frame.minX * scale)
+        .padding(.top, Metrics.margin + frame.minY * scale)
     }
 
     private func select(_ name: String) {
