@@ -30,9 +30,38 @@ extension URL {
     }
 }
 
+/// A haptic that confirms or explains something the user did. Only iPhone plays them; elsewhere
+/// they do nothing.
+enum Haptic {
+    /// Something finished as asked: a copy, an export, a query.
+    case success
+    /// Something couldn't be done, and a notice says why.
+    case warning
+    /// A query failed.
+    case error
+    /// The rows on screen were replaced by others, as when following a foreign key.
+    case impact
+    /// A choice changed, such as the sort or Back to the previous place.
+    case selection
+}
+
+extension Binding where Value: Equatable {
+    /// The same binding, playing `haptic` when a control sets a new value. Changes made in code,
+    /// such as restoring a window, play nothing.
+    func playing(_ haptic: Haptic) -> Binding<Value> {
+        Binding {
+            wrappedValue
+        } set: { newValue in
+            if newValue != wrappedValue { Platform.play(haptic) }
+            wrappedValue = newValue
+        }
+    }
+}
+
 /// The system services Tablet uses that differ between AppKit and UIKit.
 enum Platform {
-    /// Puts `text` on the clipboard as plain text, and also as `type` if given.
+    /// Puts `text` on the clipboard as plain text, and also as `type` if given. On iPhone, a
+    /// haptic confirms it.
     static func copy(_ text: String, as type: UTType? = nil) {
         #if os(macOS)
         let pasteboard = NSPasteboard.general
@@ -45,6 +74,20 @@ enum Platform {
         var item: [String: Any] = [UTType.utf8PlainText.identifier: text]
         if let type { item[type.identifier] = text }
         UIPasteboard.general.items = [item]
+        play(.success)
+        #endif
+    }
+
+    /// Plays `haptic` on iPhone.
+    static func play(_ haptic: Haptic) {
+        #if os(iOS)
+        switch haptic {
+        case .success: UINotificationFeedbackGenerator().notificationOccurred(.success)
+        case .warning: UINotificationFeedbackGenerator().notificationOccurred(.warning)
+        case .error: UINotificationFeedbackGenerator().notificationOccurred(.error)
+        case .impact: UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        case .selection: UISelectionFeedbackGenerator().selectionChanged()
+        }
         #endif
     }
 

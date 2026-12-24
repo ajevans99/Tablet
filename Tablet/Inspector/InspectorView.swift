@@ -61,7 +61,7 @@ struct InspectorView: View {
 
     private var panes: some View {
         VStack(spacing: 0) {
-            Picker("Inspector", selection: $pane) {
+            Picker("Inspector", selection: $pane.playing(.selection)) {
                 Text("Selection").tag(InspectorPane.selection)
                 Text("Column").tag(InspectorPane.column)
                 Text("Database").tag(InspectorPane.database)

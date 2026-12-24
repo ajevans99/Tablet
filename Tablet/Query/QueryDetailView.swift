@@ -58,10 +58,16 @@ struct QueryDetailView: View {
                     )
                 }
                 DataGrid(model: result.grid, actions: session.gridActions(for: result.grid))
+                    .overlay { NoMatchesOverlay(session: session, grid: result.grid) }
                     .safeAreaInset(edge: .bottom, spacing: 0) {
                         StatusBar(session: session, grid: result.grid, leading: Self.timing(result.elapsed))
                     }
                     .opacity(query.isRunning ? 0.4 : 1)
+                    // Dims only once a run has taken long enough to notice, and brightens at once.
+                    .animation(
+                        query.isRunning ? .easeIn(duration: 0.2).delay(RunningView.delay) : .easeOut(duration: 0.15),
+                        value: query.isRunning
+                    )
                     .overlay {
                         if query.isRunning { RunningView(session: session) }
                     }
@@ -71,6 +77,7 @@ struct QueryDetailView: View {
         } else if case .failed(let message) = query.status {
             ContentUnavailableView {
                 Label("Couldn’t Run the Query", systemImage: "exclamationmark.triangle")
+                    .symbolEffectOnAppear(.wiggle)
             } description: {
                 Text(message)
                     .textSelection(.enabled)
@@ -107,19 +114,25 @@ private struct QueryBar: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            if query.isRunning {
-                Button("Stop", systemImage: "stop.fill") { session.stop() }
-                    .help("Stop the query (⌘.)")
-            } else {
-                Button("Run", systemImage: "play.fill") {
+            // One button that turns from Run into Stop and back, so it doesn't jump or flash.
+            Button {
+                if query.isRunning {
+                    session.stop()
+                } else {
                     session.runQuery()
                     #if !os(macOS)
                     Platform.dismissKeyboard()
                     #endif
                 }
-                .buttonStyle(.borderedProminent)
-                .help("Run the selected text or the statement at the insertion point (⌘Return)")
+            } label: {
+                Label(query.isRunning ? "Stop" : "Run", systemImage: query.isRunning ? "stop.fill" : "play.fill")
+                    .contentTransition(.symbolEffect(.replace))
+                    .frame(minWidth: 48)
             }
+            .buttonStyle(.borderedProminent)
+            .tint(query.isRunning ? Color.secondary : nil)
+            .help(query.isRunning ? "Stop the query (⌘.)" : "Run the selected text or the statement at the insertion point (⌘Return)")
+            .animation(.snappy(duration: 0.2), value: query.isRunning)
             Spacer()
             Menu {
                 if session.queryHistory.isEmpty {
@@ -160,8 +173,12 @@ private struct QueryBar: View {
     }
 }
 
+/// Shows only once a query has run long enough to notice, so a quick one doesn't flash it.
 private struct RunningView: View {
+    static let delay = 0.25
     var session: DatabaseSession
+    @State private var isShowing = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(spacing: 10) {
@@ -172,6 +189,12 @@ private struct RunningView: View {
         }
         .padding(20)
         .panelGlass(in: .rect(cornerRadius: 16))
+        .opacity(isShowing ? 1 : 0)
+        .scaleEffect(isShowing || reduceMotion ? 1 : 0.95)
+        .task {
+            guard (try? await Task.sleep(for: .seconds(Self.delay))) != nil else { return }
+            withAnimation(.snappy(duration: 0.25)) { isShowing = true }
+        }
     }
 }
 
@@ -210,6 +233,9 @@ private struct EditorSplit<Editor: View, Header: View, Results: View>: View {
     /// The height when the drag began, while there's one.
     @State private var dragStart: Double?
     @GestureState private var isDragging = false
+    /// The height the panel last snapped to on iPhone, where it rests at one of three; a haptic
+    /// marks each change, as a sheet's detents do.
+    @State private var detent: Double? = EditorHeight.saved
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -223,6 +249,7 @@ private struct EditorSplit<Editor: View, Header: View, Results: View>: View {
             }
         }
         .background(Color(.systemBackground))
+        .sensoryFeedback(.levelChange, trigger: detent)
     }
 
     private func panel(limits: ClosedRange<Double>) -> some View {
@@ -285,6 +312,7 @@ private struct EditorSplit<Editor: View, Header: View, Results: View>: View {
             dragStart = nil
             height = target
         }
+        if horizontalSizeClass == .compact { detent = target }
         EditorHeight.saved = target
     }
 

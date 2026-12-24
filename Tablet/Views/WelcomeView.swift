@@ -49,6 +49,9 @@ struct WelcomeView: View {
     @State private var recents: [URL] = []
     @State private var selection: URL?
     @State private var isDropTargeted = false
+    /// Bumped to bounce Open's folder when files are dragged over the window.
+    @State private var dropBounces = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: 0) {
@@ -80,10 +83,17 @@ struct WelcomeView: View {
             if isDropTargeted {
                 RoundedRectangle(cornerRadius: 14)
                     .strokeBorder(.tint, lineWidth: 3)
+                    .background(Color.accentColor.opacity(0.06), in: .rect(cornerRadius: 14))
                     .padding(6)
                     .allowsHitTesting(false)
+                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 1.02)))
             }
         }
+        .animation(.snappy(duration: 0.2), value: isDropTargeted)
+        .onChange(of: isDropTargeted) { _, targeted in
+            if targeted { dropBounces += 1 }
+        }
+        .symbolEffectsRemoved(reduceMotion)
         .dropDestination(for: URL.self) { urls, _ in
             let files = urls.filter(\.isFileURL)
             open(files)
@@ -116,6 +126,7 @@ struct WelcomeView: View {
                 NSDocumentController.shared.openDocument(nil)
             } label: {
                 Label("Open Database…", systemImage: "folder")
+                    .symbolEffect(.bounce, value: dropBounces)
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.glassProminent)

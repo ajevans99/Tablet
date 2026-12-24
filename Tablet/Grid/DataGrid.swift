@@ -593,6 +593,13 @@ struct DataGrid: NSViewRepresentable {
             gridModelDidChangeFocus(model)
             // Keep the keyboard on the grid after a jump, so the arrow keys carry on from there.
             tableView.window?.makeFirstResponder(tableView)
+            guard pending.flashes else { return }
+            // Once the scroll has laid out the row's view.
+            let row = pending.row
+            Task { [weak tableView] in
+                guard let tableView, row < tableView.numberOfRows else { return }
+                (tableView.rowView(atRow: row, makeIfNecessary: true) as? GridRowView)?.flash()
+            }
         }
 
         func gridModelDidChangeRowCount(_ model: GridModel) {
