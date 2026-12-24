@@ -262,17 +262,31 @@ struct StatusBar: View {
     var grid: GridModel
     /// Shown before the row count, such as how long a query took.
     var leading: String?
+    /// Floats over a sheet's rows, whose bar already has the counts, rather than filling the bottom edge.
+    var isFloating = false
     @AppStorage(Preferences.showsPerformanceDetailsKey) private var showsPerformanceDetails = false
+
+    /// Whether there's more to say than the counts, for a place that shows those elsewhere.
+    static func hasActivity(session: DatabaseSession, grid: GridModel) -> Bool {
+        switch grid.indexing {
+        case .running, .failed: return true
+        case .idle, .done: break
+        }
+        return session.export != nil || grid.sort != nil || grid.loadError != nil || session.arrival(for: grid) != nil
+            || UserDefaults.standard.bool(forKey: Preferences.showsPerformanceDetailsKey)
+    }
 
     var body: some View {
         HStack(spacing: 14) {
             if let leading {
                 Text(leading).monospacedDigit()
             }
-            Text(rowCountText)
-                .monospacedDigit()
-                .contentTransition(.numericText())
-            Text(grid.columns.count == 1 ? "1 column" : "\(grid.columns.count) columns")
+            if !isFloating {
+                Text(Self.rowCountText(for: grid))
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
+                Text(Self.columnCountText(for: grid))
+            }
             if let arrival = session.arrival(for: grid) {
                 Button {
                     session.goBack()
@@ -308,7 +322,9 @@ struct StatusBar: View {
                     .foregroundStyle(.red)
                     .lineLimit(1)
             }
-            Spacer(minLength: 8)
+            if !isFloating {
+                Spacer(minLength: 8)
+            }
             RefreshStatus(date: session.lastRefresh)
             if let job = session.export {
                 ExportStatus(job: job)
@@ -323,14 +339,15 @@ struct StatusBar: View {
         .font(.caption)
         .foregroundStyle(.secondary)
         .lineLimit(1)
-        .padding(.horizontal, 12)
-        .frame(height: 26)
-        .background(.bar)
-        .overlay(alignment: .top) { Divider() }
+        .modifier(StatusBarBackground(isFloating: isFloating))
     }
 
-    private var rowCountText: String {
-        guard grid.spec.isFiltered else { return Self.rows(grid.rowCount) }
+    static func columnCountText(for grid: GridModel) -> String {
+        grid.columns.count == 1 ? "1 column" : "\(grid.columns.count) columns"
+    }
+
+    static func rowCountText(for grid: GridModel) -> String {
+        guard grid.spec.isFiltered else { return rows(grid.rowCount) }
         let matches =
             switch grid.rowCount {
             case .exact(let count): count == 1 ? "1 match" : "\(count.formatted()) matches"
@@ -381,6 +398,27 @@ struct StatusBar: View {
                 .help(message)
         case .idle, .done:
             EmptyView()
+        }
+    }
+}
+
+private struct StatusBarBackground: ViewModifier {
+    var isFloating: Bool
+
+    func body(content: Content) -> some View {
+        if isFloating {
+            content
+                .padding(.horizontal, 14)
+                .frame(height: 34)
+                .panelGlass(in: .capsule)
+                .padding(.horizontal, 24)
+                .padding(.bottom, 20)
+        } else {
+            content
+                .padding(.horizontal, 12)
+                .frame(height: 26)
+                .background(.bar)
+                .overlay(alignment: .top) { Divider() }
         }
     }
 }

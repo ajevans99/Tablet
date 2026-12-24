@@ -3,12 +3,15 @@ import SwiftUI
 
 struct SidebarView: View {
     @Bindable var session: DatabaseSession
+    /// Whether the window is compact, where the sidebar is a screen of its own. The size class here
+    /// is the sidebar's, which is compact in any window.
+    var isCompact = false
     @State private var filter = ""
     @State private var renaming: QueryEditor.ID?
     @State private var deleting: QueryEditor?
 
     var body: some View {
-        List(selection: $session.sidebarSelection) {
+        List(selection: $session[sidebarSelectionIsCompact: isCompact]) {
             if let coreData = session.coreData {
                 // A Core Data store: its entities by name, then join tables, then any others.
                 let kinds = Dictionary(grouping: session.schema.tables) { coreData.table(for: $0)?.kind }

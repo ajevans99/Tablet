@@ -25,13 +25,25 @@ extension DatabaseSession {
         }
     }
 
+    /// The sidebar's selection. On iPhone, going back to the sidebar clears it, so that tapping the
+    /// same item again is a change that opens it.
+    subscript(sidebarSelectionIsCompact isCompact: Bool) -> SidebarItem? {
+        get { isCompact && isSidebarSelectionCleared ? nil : sidebarSelection }
+        set {
+            isSidebarSelectionCleared = newValue == nil
+            sidebarSelection = newValue
+        }
+    }
+
     /// Shows a table, leaving the query that was showing.
     func showTable(_ id: TableSummary.ID) {
+        isSidebarSelectionCleared = false
         leaveQuery()
         if selection != id { selection = id }
     }
 
     func showQuery(_ id: QueryEditor.ID) {
+        isSidebarSelectionCleared = false
         guard activeQueryID != id, let query = queries.first(where: { $0.id == id }) else { return }
         clearNotice()
         pauseShownQuery()

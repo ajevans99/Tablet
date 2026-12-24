@@ -31,6 +31,13 @@ final class QueryEditor: Identifiable {
     private(set) var status = Status.idle
     private(set) var result: Result?
     private(set) var replacement: Replacement?
+    #if !os(macOS)
+    /// Whether its SQL is being edited.
+    var isFocused = false
+    /// The requests for focus already met, so an editor made again, as after a rotation, doesn't
+    /// repeat the last one.
+    @ObservationIgnored var metFocusRequests = 0
+    #endif
     /// Bumped to move keyboard focus to the editor.
     private(set) var focusRequests = 0
     /// The editor's selection, in UTF-16 units, kept while something else is showing.

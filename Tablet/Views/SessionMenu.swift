@@ -6,7 +6,6 @@ import SwiftUI
 /// On iPad the same commands are also in the menu bar, with their keyboard shortcuts.
 struct SessionMenu: View {
     @Bindable var session: DatabaseSession
-    @Binding var showsSettings: Bool
     /// Whether the menu offers Data, Structure and Diagram, for a bar too narrow for the picker.
     var showsModePicker = false
 
@@ -46,7 +45,7 @@ struct SessionMenu: View {
                 }
             }
             Section {
-                Button("Settings", systemImage: "gear") { showsSettings = true }
+                Button("Settings", systemImage: "gear") { session.showsSettings = true }
             }
         } label: {
             Label("More", systemImage: "ellipsis")

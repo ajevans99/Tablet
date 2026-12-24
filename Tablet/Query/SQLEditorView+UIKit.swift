@@ -9,6 +9,10 @@ struct SQLEditorView: UIViewRepresentable {
     var editor: QueryEditor
     /// Completions for the identifier being typed, the name before its `.`, and the statement.
     var completions: (_ partial: String, _ qualifier: String?, _ statement: String) -> [String]
+    /// How much of the editor's bottom something covers, such as a sheet.
+    var bottomInset: CGFloat = 0
+    /// Called with the height of the text when it changes.
+    var onTextHeightChange: ((CGFloat) -> Void)?
 
     #if os(visionOS)
     private static let baseFont = UIFont.monospacedSystemFont(ofSize: 17, weight: .regular)
@@ -52,6 +56,8 @@ struct SQLEditorView: UIViewRepresentable {
     func updateUIView(_ host: SQLEditorHost, context: Context) {
         let textView = host.textView
         let coordinator = context.coordinator
+        textView.coveredHeight = bottomInset
+        textView.onTextHeightChange = onTextHeightChange
         textView.completionProvider = completions
         textView.editorUndoManager = editor.undoManager
         coordinator.editor = editor
@@ -77,8 +83,8 @@ struct SQLEditorView: UIViewRepresentable {
                 }
             }
         }
-        if editor.focusRequests != coordinator.focusRequests {
-            coordinator.focusRequests = editor.focusRequests
+        if editor.focusRequests != editor.metFocusRequests {
+            editor.metFocusRequests = editor.focusRequests
             Task { textView.becomeFirstResponder() }
         }
     }
@@ -88,7 +94,6 @@ struct SQLEditorView: UIViewRepresentable {
         var editor: QueryEditor?
         weak var shownEditor: QueryEditor?
         var appliedReplacement: UUID?
-        var focusRequests = 0
         /// Set while the text is swapped for another query's, which isn't an edit.
         var isLoading = false
 
@@ -97,6 +102,10 @@ struct SQLEditorView: UIViewRepresentable {
             editor?.sql = textView.text
             self.textView?.updateCompletions()
         }
+
+        func textViewDidBeginEditing(_ textView: UITextView) { editor?.isFocused = true }
+
+        func textViewDidEndEditing(_ textView: UITextView) { editor?.isFocused = false }
 
         func textViewDidChangeSelection(_ textView: UITextView) {
             guard !isLoading else { return }
@@ -153,13 +162,31 @@ final class SQLTextView: UITextView {
     /// The query's own undo history, so switching queries doesn't mix their edits.
     weak var editorUndoManager: UndoManager?
     let completionBar = CompletionBar()
+    var coveredHeight: CGFloat = 0 {
+        didSet { if coveredHeight != oldValue { updateBottomInset() } }
+    }
+    var onTextHeightChange: ((CGFloat) -> Void)?
+    private var reportedTextHeight: CGFloat = 0
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let height = contentSize.height
+        guard height != reportedTextHeight, bounds.width > 0 else { return }
+        reportedTextHeight = height
+        // After this layout pass, which SwiftUI may be running.
+        Task { onTextHeightChange?(height) }
+    }
 
     override var undoManager: UndoManager? { editorUndoManager ?? super.undoManager }
 
     /// Offers names for the identifier before the cursor, or nothing while text is selected.
     func updateCompletions() {
         completionBar.completions = currentCompletions()
-        let inset = completionBar.isHidden ? 0 : CompletionBar.height
+        updateBottomInset()
+    }
+
+    private func updateBottomInset() {
+        let inset = max(completionBar.isHidden ? 0 : CompletionBar.height, coveredHeight)
         guard contentInset.bottom != inset else { return }
         contentInset.bottom = inset
         verticalScrollIndicatorInsets.bottom = inset

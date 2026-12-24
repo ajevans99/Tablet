@@ -110,6 +110,19 @@ extension View {
     }
 }
 
+#if !os(macOS)
+extension View {
+    /// The main action in a toolbar: tinted glass, or on Apple Vision Pro a bordered button.
+    @ViewBuilder func prominentToolbarButton() -> some View {
+        #if os(visionOS)
+        buttonStyle(.borderedProminent)
+        #else
+        buttonStyle(.glassProminent)
+        #endif
+    }
+}
+#endif
+
 extension View {
     /// The window's subtitle, where the platform shows one: not on Apple Vision Pro.
     @ViewBuilder func windowSubtitle(_ subtitle: String) -> some View {

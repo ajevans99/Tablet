@@ -8,7 +8,9 @@ enum GridColors {
     static let background = UIColor.clear
     static let bar = UIColor.systemFill
     #else
-    static let background = UIColor.systemBackground
+    /// Resolved here because a glass sheet replaces the system color itself with a lighter fill,
+    /// which made rows brighter than their header in dark mode.
+    static let background = UIColor { UIColor.systemBackground.resolvedColor(with: $0) }
     static let bar = UIColor.secondarySystemBackground
     #endif
     static let stripe = UIColor.secondarySystemBackground.withAlphaComponent(0.6)

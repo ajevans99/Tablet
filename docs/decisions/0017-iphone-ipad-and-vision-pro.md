@@ -59,9 +59,21 @@ browser inside any document app shows the app's own folder as empty.
 | Settings | Settings window | A sheet that also has About and Help |
 | Compare | A window | A sheet |
 | Inspector | A column | A column on iPad, a panel on Apple Vision Pro, and a sheet with its own bar on iPhone |
-| Query editor | A split view, with a completion menu | Results in a panel that drags like a sheet, with completions in a row below the SQL |
+| Query editor | A split view, with a completion menu | A split view on iPad and Apple Vision Pro. On iPhone, results in a sheet over the SQL, or beside it in landscape. Run and History are in the toolbar, and completions in a row below the SQL |
 | Quick Look extension | Finder | Files |
 | iOS Simulator databases, MCP server | Yes | No |
+
+### Query results on iPhone
+
+The results are a system sheet, so its glass, corners and gestures are iOS's own. It appears once a
+query runs and can't be dismissed, only lowered. It rests at three heights: a bar with the row count
+and timing, just below the last line of SQL, or just below the toolbar, which keeps Run in reach.
+Editing the SQL lowers it, and running raises it. An error with no earlier rows gets a short sheet.
+
+A view can't present a sheet while it's presenting another, so while the results are up, the results
+sheet presents the inspector, Settings, comparisons and alerts (`SessionModals`). The filter field
+moves into it as well. In landscape, where iOS makes every sheet cover the screen, the SQL and the
+rows are side by side instead.
 
 ### On Apple Vision Pro
 

@@ -1,10 +1,13 @@
 import SQLiteCore
 import SwiftUI
 
-/// A query: its SQL above, and below, the rows it returned in the same grid tables use.
+/// A query: its SQL, and the rows it returned in the same grid tables use. The rows are below the
+/// SQL, or on iPhone in a sheet over it.
 struct QueryDetailView: View {
     var session: DatabaseSession
     var query: QueryEditor
+    /// Whether the rows are in a sheet over the SQL, as on iPhone held upright.
+    var showsResultsInSheet = false
 
     var body: some View {
         #if os(macOS)
@@ -17,14 +20,16 @@ struct QueryDetailView: View {
         }
         .modifier(NoticeOverlay(session: session))
         #else
-        EditorSplit {
-            editor
-        } header: {
-            QueryBar(session: session, query: query)
-        } results: {
-            results
+        if showsResultsInSheet {
+            QuerySheetLayout(session: session, query: query)
+        } else {
+            EditorSplit {
+                editor
+            } results: {
+                QueryResults(session: session, query: query)
+            }
+            .modifier(NoticeOverlay(session: session))
         }
-        .modifier(NoticeOverlay(session: session))
         #endif
     }
 
@@ -38,13 +43,21 @@ struct QueryDetailView: View {
     private var resultsPane: some View {
         VStack(spacing: 0) {
             QueryBar(session: session, query: query)
-            results
+            QueryResults(session: session, query: query)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
     #endif
+}
 
-    @ViewBuilder private var results: some View {
+/// A query's rows, or what there is instead: progress, an error, or how to run it.
+struct QueryResults: View {
+    var session: DatabaseSession
+    var query: QueryEditor
+    /// In a sheet, whose bar already has the counts and the timing.
+    var isInSheet = false
+
+    var body: some View {
         if let result = query.result {
             VStack(spacing: 0) {
                 if case .failed(let message) = query.status {
@@ -57,10 +70,7 @@ struct QueryDetailView: View {
                         isError: false
                     )
                 }
-                DataGrid(model: result.grid, actions: session.gridActions(for: result.grid))
-                    .safeAreaInset(edge: .bottom, spacing: 0) {
-                        StatusBar(session: session, grid: result.grid, leading: Self.timing(result.elapsed))
-                    }
+                rows(result)
                     .opacity(query.isRunning ? 0.4 : 1)
                     .overlay {
                         if query.isRunning { RunningView(session: session) }
@@ -68,6 +78,17 @@ struct QueryDetailView: View {
             }
         } else if query.isRunning {
             RunningView(session: session)
+        } else if case .failed(let message) = query.status, isInSheet {
+            // The sheet's title says it couldn't run.
+            ScrollView {
+                Text(message)
+                    .textSelection(.enabled)
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity)
+                    .padding()
+            }
+            .scrollBounceBehavior(.basedOnSize)
         } else if case .failed(let message) = query.status {
             ContentUnavailableView {
                 Label("Couldn’t Run the Query", systemImage: "exclamationmark.triangle")
@@ -85,14 +106,38 @@ struct QueryDetailView: View {
                 )
                 #else
                 Text(
-                    "Type SQL above and tap Run to run the selected text or the statement at the insertion point. Matching table and column names appear as you type. Tablet opens databases read-only, so queries can’t change anything."
+                    "Type SQL above and tap Run in the toolbar to run the selected text or the statement at the insertion point. Matching table and column names appear as you type. Tablet opens databases read-only, so queries can’t change anything."
                 )
                 #endif
             }
         }
     }
 
-    private static func timing(_ elapsed: Duration) -> String {
+    @ViewBuilder private func rows(_ result: QueryEditor.Result) -> some View {
+        let grid = DataGrid(model: result.grid, actions: session.gridActions(for: result.grid))
+        #if !os(macOS)
+        if isInSheet {
+            let hasStatus = StatusBar.hasActivity(session: session, grid: result.grid)
+            // The rows go to the sheet's edge, and scroll clear of its corners and the status.
+            grid
+                .environment(\.gridBottomMargin, hasStatus ? 66 : 28)
+                .overlay(alignment: .bottom) {
+                    if hasStatus { StatusBar(session: session, grid: result.grid, isFloating: true) }
+                }
+                .ignoresSafeArea(.container, edges: .bottom)
+        } else {
+            grid.safeAreaInset(edge: .bottom, spacing: 0) { statusBar(result) }
+        }
+        #else
+        grid.safeAreaInset(edge: .bottom, spacing: 0) { statusBar(result) }
+        #endif
+    }
+
+    private func statusBar(_ result: QueryEditor.Result) -> some View {
+        StatusBar(session: session, grid: result.grid, leading: Self.timing(result.elapsed))
+    }
+
+    static func timing(_ elapsed: Duration) -> String {
         let milliseconds = elapsed / .milliseconds(1)
         return milliseconds < 1_000
             ? "\(milliseconds.formatted(.number.precision(.fractionLength(0)))) ms"
@@ -100,7 +145,8 @@ struct QueryDetailView: View {
     }
 }
 
-/// Run, Stop and History, between the SQL and its rows.
+#if os(macOS)
+/// Run, Stop and History, between the SQL and its rows. On other platforms they're in the toolbar.
 private struct QueryBar: View {
     var session: DatabaseSession
     var query: QueryEditor
@@ -108,49 +154,71 @@ private struct QueryBar: View {
     var body: some View {
         HStack(spacing: 8) {
             if query.isRunning {
-                Button("Stop", systemImage: "stop.fill") { session.stop() }
-                    .help("Stop the query (⌘.)")
+                RunButton(session: session, query: query)
             } else {
-                Button("Run", systemImage: "play.fill") {
-                    session.runQuery()
-                    #if !os(macOS)
-                    Platform.dismissKeyboard()
-                    #endif
-                }
-                .buttonStyle(.borderedProminent)
-                .help("Run the selected text or the statement at the insertion point (⌘Return)")
+                RunButton(session: session, query: query)
+                    .buttonStyle(.borderedProminent)
             }
             Spacer()
-            Menu {
-                if session.queryHistory.isEmpty {
-                    Text("No History")
-                } else {
-                    Section("Recent Statements") {
-                        ForEach(session.queryHistory.prefix(30)) { entry in
-                            Button(Self.title(of: entry)) { query.replaceText(with: entry.sql) }
-                        }
-                    }
-                    Divider()
-                    Button("Clear History") { session.clearHistory() }
-                }
-            } label: {
-                Label("History", systemImage: "clock.arrow.circlepath")
-            }
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .help("Statements you’ve run in this database")
+            HistoryMenu(session: session, query: query)
+                .menuIndicator(.hidden)
+                .fixedSize()
         }
         .labelStyle(.titleAndIcon)
-        #if os(macOS)
         .controlSize(.small)
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
         .background(.bar)
-        #else
-        .padding(.horizontal, 16)
-        .padding(.bottom, 10)
-        #endif
         .overlay(alignment: .bottom) { Divider() }
+    }
+}
+#endif
+
+/// Run, or Stop while the query runs.
+struct RunButton: View {
+    var session: DatabaseSession
+    var query: QueryEditor
+
+    var body: some View {
+        if query.isRunning {
+            Button("Stop", systemImage: "stop.fill") { session.stop() }
+                .help("Stop the query (⌘.)")
+        } else {
+            Button("Run", systemImage: "play.fill") { runButtonTapped() }
+                .help("Run the selected text or the statement at the insertion point (⌘Return)")
+        }
+    }
+
+    private func runButtonTapped() {
+        session.runQuery()
+        #if !os(macOS)
+        Platform.dismissKeyboard()
+        #endif
+    }
+}
+
+/// The statements run in this database, to put back in the editor.
+struct HistoryMenu: View {
+    var session: DatabaseSession
+    var query: QueryEditor
+
+    var body: some View {
+        Menu {
+            if session.queryHistory.isEmpty {
+                Text("No History")
+            } else {
+                Section("Recent Statements") {
+                    ForEach(session.queryHistory.prefix(30)) { entry in
+                        Button(Self.title(of: entry)) { query.replaceText(with: entry.sql) }
+                    }
+                }
+                Divider()
+                Button("Clear History") { session.clearHistory() }
+            }
+        } label: {
+            Label("History", systemImage: "clock.arrow.circlepath")
+        }
+        .help("Statements you’ve run in this database")
     }
 
     private static func title(of entry: QueryHistoryEntry) -> String {
@@ -199,131 +267,73 @@ private struct QueryMessage: View {
 }
 
 #if !os(macOS)
-/// The editor, and over its lower part a panel with the results. The panel's header drags to
-/// resize it, like a sheet's.
-private struct EditorSplit<Editor: View, Header: View, Results: View>: View {
+/// The editor above the results on iPad and Apple Vision Pro, with a divider to drag between them.
+/// Beside them on an iPhone on its side, which has little height to share.
+private struct EditorSplit<Editor: View, Results: View>: View {
     @ViewBuilder var editor: Editor
-    @ViewBuilder var header: Header
     @ViewBuilder var results: Results
-    /// The one height behind both dragging and settling, so letting go never makes it jump.
-    @State private var height = EditorHeight.saved
+    @AppStorage("QueryEditorHeight") private var height = 200.0
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     /// The height when the drag began, while there's one.
-    @State private var dragStart: Double?
-    @GestureState private var isDragging = false
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @GestureState private var dragStart: Double?
 
     var body: some View {
         GeometryReader { geometry in
-            let limits = EditorHeight.minimum...max(geometry.size.height - 160, EditorHeight.minimum)
-            VStack(spacing: 0) {
+            let isSideBySide = verticalSizeClass == .compact
+            let limits = 88...max(Double(geometry.size.height) - 200, 88)
+            let layout = isSideBySide ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+            layout {
                 editor
-                    .frame(height: dragStart == nil ? height.clamped(to: limits) : height)
-                panel(limits: limits)
+                    .frame(
+                        width: isSideBySide ? geometry.size.width * 0.42 : nil,
+                        height: isSideBySide ? nil : height.clamped(to: limits))
+                if isSideBySide {
+                    Divider()
+                } else {
+                    divider(limits: limits)
+                }
+                results
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .background(Color(.systemBackground))
     }
 
-    private func panel(limits: ClosedRange<Double>) -> some View {
-        let shape = UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24, style: .continuous)
-        return VStack(spacing: 0) {
-            VStack(spacing: 6) {
-                grabber(limits: limits)
-                header
-            }
-            .contentShape(.rect)
-            .gesture(resize(limits: limits))
-            // The system can cancel a drag, which then never ends.
-            .onChange(of: isDragging) {
-                if !isDragging, dragStart != nil { settle(at: rest(for: height, from: height, in: limits)) }
-            }
-            results
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-        .background(.bar)
-        .clipShape(shape)
-        .background { shape.fill(Color(.systemBackground).shadow(.drop(color: .black.opacity(0.14), radius: 8, y: -2))) }
-    }
-
-    private func grabber(limits: ClosedRange<Double>) -> some View {
+    private func divider(limits: ClosedRange<Double>) -> some View {
         Capsule()
             .fill(.tertiary)
             .frame(width: 36, height: 5)
-            .padding(.top, 6)
             .frame(maxWidth: .infinity)
+            .frame(height: 20)
+            .contentShape(.rect)
+            .overlay(alignment: .bottom) { Divider() }
+            .gesture(resize(limits: limits))
             .accessibilityElement()
             .accessibilityLabel("Editor height")
             .accessibilityValue("\(Int(height)) points")
             .accessibilityAdjustableAction { direction in
                 switch direction {
-                case .increment: settle(at: (height + 40).clamped(to: limits))
-                case .decrement: settle(at: (height - 40).clamped(to: limits))
+                case .increment: height = (height + 40).clamped(to: limits)
+                case .decrement: height = (height - 40).clamped(to: limits)
                 @unknown default: break
                 }
             }
     }
 
     private func resize(limits: ClosedRange<Double>) -> some Gesture {
-        // Measured in the window: the header moves with the drag, so in its own coordinates each
+        // Measured in the window: the divider moves with the drag, so in its own coordinates each
         // move would undo the last.
-        DragGesture(minimumDistance: 4, coordinateSpace: .global)
-            .updating($isDragging) { _, isDragging, _ in isDragging = true }
+        DragGesture(minimumDistance: 2, coordinateSpace: .global)
+            .updating($dragStart) { _, start, _ in start = start ?? height.clamped(to: limits) }
             .onChanged { value in
-                let start = dragStart ?? height.clamped(to: limits)
-                dragStart = start
-                height = Self.resist(start + value.translation.height, beyond: limits)
+                height = ((dragStart ?? height) + value.translation.height).clamped(to: limits)
             }
-            .onEnded { value in
-                let momentum = value.predictedEndTranslation.height - value.translation.height
-                settle(at: rest(for: height + momentum, from: height, in: limits))
-            }
-    }
-
-    private func settle(at target: Double) {
-        withAnimation(reduceMotion ? nil : .snappy(duration: 0.3)) {
-            dragStart = nil
-            height = target
-        }
-        EditorHeight.saved = target
-    }
-
-    /// Where the panel settles. On iPhone, as a sheet does, at the nearest of three heights to
-    /// where the drag was heading; with more room, where it was let go.
-    private func rest(for predicted: Double, from released: Double, in limits: ClosedRange<Double>) -> Double {
-        guard horizontalSizeClass == .compact else { return released.clamped(to: limits) }
-        let middle = min(EditorHeight.standard, limits.upperBound)
-        return [limits.lowerBound, middle, limits.upperBound].min { abs($0 - predicted) < abs($1 - predicted) } ?? middle
-    }
-
-    /// Follows the finger within `limits`, and gives less and less past them.
-    private static func resist(_ height: Double, beyond limits: ClosedRange<Double>) -> Double {
-        let clamped = height.clamped(to: limits)
-        let excess = height - clamped
-        return clamped + excess.sign.factor * 24 * (1 - exp(-abs(excess) / 80))
     }
 }
 
-/// The height last chosen for the editor, for the next query. In the app's preferences, because
-/// scene storage keeps nothing for the sample, which is shown outside a document's scene.
-private enum EditorHeight {
-    static let standard = 180.0
-    static let minimum = 88.0
-    private static let key = "QueryEditorHeight"
-
-    static var saved: Double {
-        get { UserDefaults.standard.object(forKey: key) as? Double ?? standard }
-        set { UserDefaults.standard.set(newValue, forKey: key) }
-    }
-}
-
-extension Double {
-    fileprivate func clamped(to limits: ClosedRange<Double>) -> Double {
+extension BinaryFloatingPoint {
+    func clamped(to limits: ClosedRange<Self>) -> Self {
         min(max(self, limits.lowerBound), limits.upperBound)
     }
-}
-
-extension FloatingPointSign {
-    fileprivate var factor: Double { self == .minus ? -1 : 1 }
 }
 #endif

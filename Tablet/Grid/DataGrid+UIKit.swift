@@ -11,6 +11,7 @@ struct DataGrid: UIViewRepresentable {
     var actions: GridActions
     @AppStorage(GridAppearance.densityKey) private var density = GridDensity.regular
     @AppStorage(GridAppearance.alternatesRowsKey) private var alternatesRows = false
+    @Environment(\.gridBottomMargin) private var bottomMargin
 
     private var appearance: GridAppearance {
         GridAppearance(density: density, alternatesRows: alternatesRows)
@@ -26,6 +27,7 @@ struct DataGrid: UIViewRepresentable {
 
     func updateUIView(_ view: GridView, context: Context) {
         view.actions = actions
+        view.bottomMargin = bottomMargin
         view.apply(appearance)
         view.setModel(model)
     }
@@ -35,10 +37,18 @@ struct DataGrid: UIViewRepresentable {
     }
 }
 
+extension EnvironmentValues {
+    /// Room to leave after a grid's last row, for what covers the bottom of the grid.
+    @Entry var gridBottomMargin: CGFloat = 0
+}
+
 final class GridView: UIView, UICollectionViewDataSource, UICollectionViewDelegate, UIGestureRecognizerDelegate, GridModelView {
     private let layout = GridLayout()
     private let collectionView: UICollectionView
     var actions = GridActions()
+    var bottomMargin: CGFloat = 0 {
+        didSet { if bottomMargin != oldValue { collectionView.contentInset.bottom = bottomMargin } }
+    }
     private(set) var model: GridModel?
     private var appearance: GridAppearance?
     private var didAutosize = false

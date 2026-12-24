@@ -42,6 +42,15 @@ final class DatabaseSession {
         }
     }
     var showsInspector = false
+    /// Whether the sidebar, on iPhone, went back to having nothing selected.
+    var isSidebarSelectionCleared = false
+    #if !os(macOS)
+    /// The comparison Compare With… opened.
+    var comparison: ComparisonModel?
+    var showsSettings = false
+    /// Whether a query's results are in a sheet, which other sheets and alerts then come from.
+    var showsResultsSheet = false
+    #endif
     var showsCommandPalette = false
     /// Tables, views and (once loaded) their columns, for the command palette.
     private(set) var paletteItems: [PaletteItem] = []
