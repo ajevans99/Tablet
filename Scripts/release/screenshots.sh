@@ -42,11 +42,19 @@ GROUP BY books.id
 ORDER BY sold DESC, title
 LIMIT 20"
 
+books="SELECT title, name AS author, price
+FROM books
+JOIN authors ON authors.id = author_id
+WHERE published < 1900
+ORDER BY published"
+
 capture 1-data -TabletSelectTable books
 capture 2-inspector -TabletSelectTable books -TabletShow inspector -TabletFocus "4 author_id" -InspectorPane selection
-capture 3-query -TabletQuery "$query"
-capture 4-diagram -TabletSelectTable books -TabletShow diagram
-capture 5-statistics -TabletSelectTable order_items -TabletShow inspector -TabletFocus "3 unit_price" -InspectorPane column
-capture 6-structure -TabletSelectTable books -TabletShow structure
+capture 3-query -TabletQuery "$query" -TabletQueryName "Best Sellers"
+capture 4-describe -TabletQuery "$books" -TabletQueryName "19th-Century Books" \
+    -TabletDescribeChange "Only authors from England"
+capture 5-diagram -TabletSelectTable books -TabletShow diagram
+capture 6-statistics -TabletSelectTable order_items -TabletShow inspector -TabletFocus "3 unit_price" -InspectorPane column
+capture 7-structure -TabletSelectTable books -TabletShow structure
 
 xcrun simctl status_bar "$device" clear 2>/dev/null || true

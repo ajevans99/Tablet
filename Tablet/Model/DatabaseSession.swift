@@ -320,8 +320,13 @@ final class DatabaseSession {
             writeQuery(query)
         }
         if let sql = LaunchOptions.initialQuery {
-            newQuery(sql: sql)
+            let query = newQuery(sql: sql)
+            if let name = LaunchOptions.initialQueryName { query.name = name }
             runQuery()
+            if let change = LaunchOptions.initialChange {
+                query.assistant.panel = .request
+                query.assistant.request = change
+            }
             #if !os(macOS)
             Task {
                 try? await Task.sleep(for: .seconds(1))

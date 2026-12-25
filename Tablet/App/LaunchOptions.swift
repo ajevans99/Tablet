@@ -43,8 +43,15 @@ nonisolated enum LaunchOptions {
     /// `-TabletQuery "SQL"` runs a query and shows its rows, for screenshots.
     static var initialQuery: String? { defaults.string(forKey: "TabletQuery") }
 
+    /// `-TabletQueryName "name"` names the `-TabletQuery` query, for screenshots.
+    static var initialQueryName: String? { defaults.string(forKey: "TabletQueryName") }
+
     /// `-TabletDescribe "words"` has Apple Intelligence write a query, for screenshots.
     static var initialDescription: String? { defaults.string(forKey: "TabletDescribe") }
+
+    /// `-TabletDescribeChange "words"` types a change to the `-TabletQuery` query without sending
+    /// it, for screenshots.
+    static var initialChange: String? { defaults.string(forKey: "TabletDescribeChange") }
 
     /// `-TabletSort "column [desc]"` sorts the first table shown (performance harness).
     static var initialSort: SortSpec? {

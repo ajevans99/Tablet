@@ -376,4 +376,5 @@ Launch arguments for experiments: `-TabletSelectTable <name>`, `-TabletSort "<co
 files outside a granted folder, as an iPhone does but the Simulator doesn't),
 `-TabletFallbackToImmutable NO` and `-TabletQuitWhenDone YES`. For screenshots:
 `-TabletOpenSample YES`, `-TabletShow structure|diagram|inspector`, `-TabletFocus "<row> <column>"`,
-and `-TabletQuery "<SQL>"`.
+`-TabletQuery "<SQL>"`, `-TabletQueryName "<name>"`, `-TabletDescribe "<words>"`, and
+`-TabletDescribeChange "<words>"`.

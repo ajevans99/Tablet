@@ -124,4 +124,4 @@ Mac only: File > Open from Simulator lists databases in the iOS Simulator’s fo
 | iPad 13-inch | 2752 × 2064 |
 | Apple Vision Pro | 3840 × 2160 |
 
-In this order: data, inspector, query, diagram, statistics, structure.
+In this order: data, inspector, query, describe, diagram, statistics, structure.
