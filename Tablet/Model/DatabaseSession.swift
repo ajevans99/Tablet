@@ -42,6 +42,7 @@ final class DatabaseSession {
         }
     }
     var showsInspector = false
+    var showsSidebar = true
     /// Whether the sidebar, on iPhone, went back to having nothing selected.
     var isSidebarSelectionCleared = false
     #if !os(macOS)

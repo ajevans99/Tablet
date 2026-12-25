@@ -70,7 +70,6 @@ struct SessionView: View {
     /// has the system's Back button and title instead, so it leaves this `nil`.
     var close: (() -> Void)?
     #endif
-    @SceneStorage("ShowsSidebar") private var showsSidebar = true
     @FocusState private var filterFocused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var colorSchemeContrast
@@ -87,7 +86,7 @@ struct SessionView: View {
     #endif
 
     var body: some View {
-        NavigationSplitView(columnVisibility: columnVisibility) {
+        NavigationSplitView(columnVisibility: $session.showsSidebar.columnVisibility) {
             sidebar
                 .navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 360)
         } detail: {
@@ -141,7 +140,9 @@ struct SessionView: View {
         .animation(reduceMotion ? nil : .snappy(duration: 0.18), value: session.showsCommandPalette)
         // Bounces, wiggles and turns of symbols are motion too.
         .symbolEffectsRemoved(reduceMotion)
-        .background { WindowStateKeeper(session: session) }
+        .background {
+            if isInScene { WindowStateKeeper(session: session) }
+        }
         #if os(macOS)
         .background { WindowReader { MCPRegistry.shared.register(session, window: $0) } }
         #endif
@@ -154,6 +155,16 @@ struct SessionView: View {
             #endif
             session.close()
         }
+    }
+
+    /// Whether the window belongs to a SwiftUI scene, which can save its state. The sample's view
+    /// controller doesn't, and scene storage there only gives default values.
+    private var isInScene: Bool {
+        #if os(macOS)
+        true
+        #else
+        close == nil
+        #endif
     }
 
     #if !os(macOS)
@@ -257,14 +268,6 @@ struct SessionView: View {
         #else
         .secondaryAction
         #endif
-    }
-
-    private var columnVisibility: Binding<NavigationSplitViewVisibility> {
-        Binding {
-            showsSidebar ? .all : .detailOnly
-        } set: {
-            showsSidebar = $0 != .detailOnly
-        }
     }
 
     private var subtitle: String {
@@ -414,6 +417,14 @@ struct DetailModePicker: View {
             Label("Structure", systemImage: "list.bullet.rectangle").tag(DetailMode.structure)
             Label("Diagram", systemImage: "point.3.connected.trianglepath.dotted").tag(DetailMode.diagram)
         }
+    }
+}
+
+extension Bool {
+    /// Whether a sidebar shows, as a split view's columns.
+    fileprivate var columnVisibility: NavigationSplitViewVisibility {
+        get { self ? .all : .detailOnly }
+        set { self = newValue != .detailOnly }
     }
 }
 

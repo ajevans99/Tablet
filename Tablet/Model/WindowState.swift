@@ -14,11 +14,14 @@ struct WindowState: Codable, Equatable {
     var focusColumn: String?
     var detailMode = DetailMode.data
     var showsInspector = false
+    /// `nil` in state saved before the sidebar was part of it.
+    var showsSidebar: Bool?
 }
 
 extension DatabaseSession {
     var windowState: WindowState {
-        var state = WindowState(table: selectedTableName, query: activeQueryID, detailMode: detailMode, showsInspector: showsInspector)
+        var state = WindowState(
+            table: selectedTableName, query: activeQueryID, detailMode: detailMode, showsInspector: showsInspector, showsSidebar: showsSidebar)
         if let grid = tableGrid {
             if grid.spec != QuerySpec(table: grid.description.ref) { state.spec = grid.spec }
             if let focus = grid.focus {
@@ -32,6 +35,7 @@ extension DatabaseSession {
     /// Shows what a restored window showed before. A saved sort or filter that no longer fits
     /// the table (a column was dropped or renamed) is ignored rather than shown as an error.
     func restore(_ state: WindowState) {
+        showsSidebar = state.showsSidebar ?? true
         // An explicit table on the command line (the performance harness) wins.
         guard LaunchOptions.initialTable == nil else { return }
         detailMode = state.detailMode
