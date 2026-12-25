@@ -5,6 +5,8 @@ import SwiftUI
 struct TabletApp: App {
     #if os(macOS)
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    #else
+    @UIApplicationDelegateAdaptor(SceneConnector.self) private var sceneConnector
     #endif
 
     init() {

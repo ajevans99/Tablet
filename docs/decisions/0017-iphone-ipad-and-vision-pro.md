@@ -50,6 +50,17 @@ UIKit presents the cover, because SwiftUI drops one attached to the launch scree
 This also works where the document browser doesn't. In the iOS 27.3 beta (24C5049d) simulator, the
 browser inside any document app shows the app's own folder as empty.
 
+Files that other apps share open the same way when Tablet is running. SwiftUI opens a file when it
+makes a window for it, as at launch or beside an open database on iPad. It drops one sent to a
+window that exists (iOS 27.0 and 27.3 beta), which on iPhone is every file sent while Tablet runs.
+A scene delegate, `SharedFileOpener`, gets those files, and `DatabaseCover` shows each one over
+the window. Closing it returns to what was there.
+
+On the Mac, Tablet declares that it can open any file, because a SQLite file can have any
+extension. On iPhone, iPad and Apple Vision Pro that would put it in the share sheet of every photo
+and PDF, so there it declares only database types (`TABLET_FALLBACK_TYPE`). A database with an
+unusual extension opens from Tablet's own file browser, which still offers every file.
+
 ### What each platform has
 
 | | Mac | iPhone, iPad, Apple Vision Pro |

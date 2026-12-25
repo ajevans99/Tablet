@@ -5,6 +5,9 @@ PRODUCT_BUNDLE_IDENTIFIER = $(TABLET_BUNDLE_IDENTIFIER)
 
 GENERATE_INFOPLIST_FILE = YES
 INFOPLIST_FILE = Config/Tablet-Info.plist
+// The type of file Tablet offers to open besides SQLite databases; see Config/Tablet-Info.plist.
+TABLET_FALLBACK_TYPE = public.database
+TABLET_FALLBACK_TYPE[sdk=macosx*] = public.data
 INFOPLIST_KEY_CFBundleDisplayName = Tablet
 INFOPLIST_KEY_LSApplicationCategoryType = public.app-category.developer-tools
 // Export compliance: Tablet's only cryptography is hashing and the MCP server's access token.

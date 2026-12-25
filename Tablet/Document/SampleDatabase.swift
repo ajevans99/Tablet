@@ -244,53 +244,17 @@ struct OpenSampleButton: View {
     }
 
     private func open() async {
-        let started = ContinuousClock.now
         do {
-            let url = try await Self.makeSample()
-            switch await DatabaseFileReader.forWindow.read(from: url) {
-            case .opened(let opened):
-                guard let presenter else { return }
-                let session = DatabaseSession(opened: opened, documentCreatedAt: started)
-                session.recordInLibrary()
-                show(session, from: presenter)
-            case .failed(let failure):
-                showFailure(failure.message)
-            }
+            await DatabaseCover.open(try await Self.makeSample(), in: DatabaseCover.activeScene)
         } catch {
-            showFailure(error.localizedDescription)
+            DatabaseCover.showFailure(
+                String(localized: "Couldn’t Open the Sample Database"), message: error.localizedDescription, in: DatabaseCover.activeScene)
         }
     }
 
     @concurrent
     private static func makeSample() async throws -> URL {
         try SampleDatabase.make(in: .documentsDirectory)
-    }
-
-    /// The launch screen presents the document browser, so SwiftUI drops a cover or alert attached
-    /// to this button. They're presented from the window's top controller instead: on iPad, the
-    /// window that was tapped is the one with the active appearance.
-    private var presenter: UIViewController? {
-        let scenes = UIApplication.shared.connectedScenes
-            .compactMap { $0 as? UIWindowScene }
-            .filter { $0.activationState == .foregroundActive }
-        let scene = scenes.first { $0.traitCollection.activeAppearance == .active } ?? scenes.first
-        var top = scene?.keyWindow?.rootViewController
-        while let next = top?.presentedViewController, !next.isBeingDismissed { top = next }
-        return top
-    }
-
-    private func show(_ session: DatabaseSession, from presenter: UIViewController) {
-        let cover = UIHostingController(
-            rootView: SessionView(session: session) { [weak presenter] in presenter?.dismiss(animated: true) })
-        cover.modalPresentationStyle = .fullScreen
-        presenter.present(cover, animated: true)
-    }
-
-    private func showFailure(_ message: String) {
-        let alert = UIAlertController(
-            title: String(localized: "Couldn’t Open the Sample Database"), message: message, preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: String(localized: "OK"), style: .default))
-        presenter?.present(alert, animated: true)
     }
 }
 #endif

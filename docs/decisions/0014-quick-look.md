@@ -17,10 +17,10 @@ cheaply: the header, the schema, row counts without a scan, and one page of rows
 `QLIsDataBasedPreview` in `Config/TabletQuickLook-Info.plist`. It returns an HTML page instead of
 a view, and Quick Look shows the page in its own web view. That keeps the extension small, with
 nothing to lay out or keep alive. It handles `org.sqlite.sqlite3`, which Tablet declares for
-`.sqlite`, `.sqlite3`, `.db`, `.db3`, `.s3db` and `.sl3`. A file with one of those extensions that
-isn't SQLite throws, and Quick Look falls back to its generic preview. SwiftData's `.store` files
-get a dynamic type, which an extension can't name, so they aren't previewed. Tablet doesn't claim
-`public.database`, which would take over other apps' files.
+`.sqlite`, `.sqlite3`, `.db`, `.db3`, `.s3db`, `.sl3` and SwiftData's `.store`. A file with one of those extensions that
+isn't SQLite throws, and Quick Look falls back to its generic preview. Files
+with other extensions get a dynamic type, which an extension can't name, so they aren't previewed.
+Tablet doesn't claim `public.database`, which would take over other apps' files.
 
 ### What it shows
 

@@ -20,7 +20,11 @@
 			</array>
 		</dict>
 		<dict>
-			<!-- SQLite files can have any extension; the reader checks the file header. -->
+			<!--
+			SQLite files can have any extension, and the reader checks the file header. On the Mac
+			that adds Tablet to Open With for every file. On iPhone and iPad it would add Tablet to
+			the share sheet of every photo and PDF, so there TABLET_FALLBACK_TYPE is public.database.
+			-->
 			<key>CFBundleTypeName</key>
 			<string>Database File</string>
 			<key>CFBundleTypeRole</key>
@@ -30,7 +34,7 @@
 			<key>LSItemContentTypes</key>
 			<array>
 				<string>public.database</string>
-				<string>public.data</string>
+				<string>$(TABLET_FALLBACK_TYPE)</string>
 			</array>
 		</dict>
 		<dict>
@@ -96,6 +100,8 @@
 					<string>db3</string>
 					<string>s3db</string>
 					<string>sl3</string>
+					<!-- SwiftData's default.store. -->
+					<string>store</string>
 				</array>
 				<key>public.mime-type</key>
 				<array>
