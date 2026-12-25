@@ -77,11 +77,7 @@ struct SQLEditorView: UIViewRepresentable {
         if let replacement = editor.replacement, replacement.id != coordinator.appliedReplacement {
             coordinator.appliedReplacement = replacement.id
             if textView.text != replacement.text {
-                // Through the text input system, so the change is one undoable edit.
-                if let all = textView.textRange(from: textView.beginningOfDocument, to: textView.endOfDocument) {
-                    textView.replace(all, withText: replacement.text)
-                    if let cursor = replacement.cursor { textView.selectedRange = NSRange(location: cursor, length: 0) }
-                }
+                textView.replaceText(with: replacement.text, cursor: replacement.cursor)
             }
         }
         if editor.focusRequests != editor.metFocusRequests {
@@ -214,6 +210,22 @@ final class SQLTextView: UITextView {
     override func resignFirstResponder() -> Bool {
         defer { updateCompletions() }
         return super.resignFirstResponder()
+    }
+
+    /// Replaces all of the text as one undoable edit, with the cursor at `cursor` or the end.
+    ///
+    /// Not with `replace(_:withText:)`, which curls straight quotes when the view isn't focused,
+    /// whatever `smartQuotesType` is, and SQLite can't read those.
+    func replaceText(with replacement: String, cursor: Int? = nil) {
+        let original = textStorage.string
+        let originalCursor = selectedRange.location
+        undoManager?.registerUndo(withTarget: self) { $0.replaceText(with: original, cursor: originalCursor) }
+        inputDelegate?.textWillChange(self)
+        textStorage.replaceCharacters(in: NSRange(location: 0, length: textStorage.length), with: replacement)
+        let length = textStorage.length
+        selectedRange = NSRange(location: min(cursor ?? length, length), length: 0)
+        inputDelegate?.textDidChange(self)
+        delegate?.textViewDidChange?(self)
     }
 
     /// Replaces the identifier before the cursor with `completion`.
