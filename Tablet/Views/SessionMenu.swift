@@ -6,13 +6,14 @@ import SwiftUI
 /// On iPad the same commands are also in the menu bar, with their keyboard shortcuts.
 struct SessionMenu: View {
     @Bindable var session: DatabaseSession
-    /// Whether the menu offers Data, Structure and Diagram, for a bar too narrow for the picker.
-    var showsModePicker = false
+    /// Whether the bar is too narrow for the Data, Structure and Diagram picker, and for a
+    /// query's history, so that the menu has them.
+    var isCompact = false
 
     var body: some View {
         Menu {
             // Rows of icons keep the menu short enough for iPhone without scrolling.
-            if showsModePicker, session.activeQuery == nil {
+            if isCompact, session.activeQuery == nil {
                 DetailModePicker(selection: $session.detailMode)
                     .pickerStyle(.palette)
             }
@@ -25,6 +26,9 @@ struct SessionMenu: View {
             Section {
                 Button("Jump To…", systemImage: "magnifyingglass") { session.showCommandPalette() }
                 Button("New Query", systemImage: "plus.rectangle.on.rectangle") { session.newQuery() }
+                if isCompact, let query = session.activeQuery {
+                    HistoryMenu(session: session, query: query)
+                }
             }
             Section {
                 Menu("Copy", systemImage: "doc.on.doc") {

@@ -14,19 +14,24 @@ struct QuerySheetLayout: View {
     /// Where to return to when editing ends without running the query.
     @State private var positionBeforeEditing: ResultsPosition?
     @State private var textHeight: CGFloat = 0
+    @State private var assistantHeight: CGFloat = 0
     @State private var editorHeight: CGFloat = 0
     /// The split view keeps this view while its sidebar covers it, where the sheet doesn't belong.
     @State private var isOnScreen = false
 
     var body: some View {
-        SQLEditorView(
-            editor: query,
-            completions: { [weak session] partial, qualifier, statement in
-                session?.completionCatalog.completions(partial: partial, qualifier: qualifier, statement: statement) ?? []
-            },
-            bottomInset: showsResults && !query.isFocused ? heights.belowSQL : 0,
-            onTextHeightChange: { textHeight = $0 }
-        )
+        VStack(spacing: 0) {
+            QueryAssistantPanel(session: session, query: query)
+                .onGeometryChange(for: CGFloat.self, of: \.size.height) { assistantHeight = $0 }
+            SQLEditorView(
+                editor: query,
+                completions: { [weak session] partial, qualifier, statement in
+                    session?.completionCatalog.completions(partial: partial, qualifier: qualifier, statement: statement) ?? []
+                },
+                bottomInset: showsResults && !query.isFocused ? heights.belowSQL : 0,
+                onTextHeightChange: { textHeight = $0 }
+            )
+        }
         // At full height the sheet covers all but the SQL's edges.
         .opacity(position == .full && session.showsResultsSheet ? 0 : 1)
         .animation(.easeInOut(duration: 0.2), value: position)
@@ -44,6 +49,7 @@ struct QuerySheetLayout: View {
         .onChange(of: showsResults && isOnScreen, initial: true) { _, isShown in session.showsResultsSheet = isShown }
         .onChange(of: query.isRunning) { runningChanged() }
         .onChange(of: query.isFocused) { focusChanged() }
+        .onChange(of: query.assistant.panel) { assistantChanged() }
         .sheet(isPresented: .constant(session.showsResultsSheet)) {
             QueryResultsSheet(session: session, query: query)
                 .presentationDetents(heights.detents, selection: $position[in: heights])
@@ -63,13 +69,18 @@ struct QuerySheetLayout: View {
     }
 
     private var heights: ResultsPosition.Heights {
-        ResultsPosition.Heights(available: editorHeight, text: textHeight, isMessage: query.result == nil && !query.isRunning)
+        ResultsPosition.Heights(available: editorHeight, text: textHeight + assistantHeight, isMessage: query.result == nil && !query.isRunning)
     }
 
     private func runningChanged() {
         guard query.isRunning else { return }
         positionBeforeEditing = nil
         if position == .bar { position = .belowSQL }
+    }
+
+    /// Makes room for the panel above the SQL.
+    private func assistantChanged() {
+        if query.assistant.panel != nil, position == .full { position = .belowSQL }
     }
 
     private func focusChanged() {
@@ -168,7 +179,8 @@ private struct ResultsFilter: ViewModifier {
     func body(content: Content) -> some View {
         if isAvailable {
             content
-                .modifier(FilterField(model: session.filterBar, isFocused: isFocused))
+                .modifier(FilterField(model: session.filterBar, isFocused: isFocused, showsSuggestions: false))
+                .overlay(alignment: .bottom) { DescribedFilterButton(model: session.filterBar) }
                 .searchToolbarBehavior(.minimize)
                 .toolbar { DefaultToolbarItem(kind: .search, placement: .topBarLeading) }
         } else {

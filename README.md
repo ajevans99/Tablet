@@ -133,6 +133,12 @@ colors, and an option to show performance details (page load and open times).
   History menu of the statements you've run, in its own storage, never in the database.
   Control-click a query to rename, duplicate, or delete it. For details, see
   [0006](docs/decisions/0006-sql-queries.md).
+- **Apple Intelligence** writes SQL from a description. In a new query, type what you want to see,
+  such as "revenue by author", and press Return. Tablet puts the SQL in the editor for you to check
+  and run; describe a change, such as "only 2024", to adjust it. It can get things wrong, most often
+  with totals and averages. In the filter field, type a phrase such as "over 500 pages, cheapest
+  first" and choose Filter by. The Apple Intelligence menu can also explain a query. All of this
+  runs on your device. For details, see [0020](docs/decisions/0020-apple-intelligence.md).
 - **Changes** that another app makes to an open database appear within about a second. Tablet
   reloads the rows on screen in place, keeping the sort, filter, selection, and scroll position,
   and shows new or dropped tables and columns. "Updated" appears briefly in the status bar. You
@@ -276,7 +282,7 @@ Or open `Tablet.xcodeproj` in Xcode and run the **Tablet** scheme.
 
 | Path | What's there |
 |---|---|
-| `Tablet/` | The app for every platform: `App/`, `Document/` (document API adoption), `Model/`, `Grid/` (the `NSTableView` grid, and the `UICollectionView` grid in `+UIKit` files), `Views/` (SwiftUI), `Intents/` (Shortcuts, Siri, and Spotlight), `Platform/` (AppKit and UIKit differences), and `MCP/` (the windows the MCP server sees, and its settings). This is a synchronized folder, so new files don't touch the project file. |
+| `Tablet/` | The app for every platform: `App/`, `Document/` (document API adoption), `Model/`, `Grid/` (the `NSTableView` grid, and the `UICollectionView` grid in `+UIKit` files), `Views/` (SwiftUI), `Intelligence/` (Apple Intelligence), `Intents/` (Shortcuts, Siri, and Spotlight), `Platform/` (AppKit and UIKit differences), and `MCP/` (the windows the MCP server sees, and its settings). This is a synchronized folder, so new files don't touch the project file. |
 | `Tablet/AppIcon.icon` | The app icon in Icon Composer's format: a white glass tablet with the asterisk of `SELECT *` cut through it, over a violet field that matches the accent color. The tablet is one SVG layer, and Dark has its own field. Open it in Icon Composer (it ships with Xcode) to edit; the system derives the clear and tinted styles. `docs/images/` has rendered copies for this page. |
 | `TabletQuickLook/` | The Quick Look preview extension embedded in the app. It renders SQLiteCore's `DatabasePreview` as HTML. |
 | `SQLiteCore/` | Swift package with the database engine: read-only opening, schema introspection, keyset paging, and cancellation. Depends only on GRDB, so App Intents and extensions can reuse it. Its `TabletMCP` target is the MCP server (tools and a loopback HTTP server), built on the official MCP Swift SDK. |

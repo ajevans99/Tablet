@@ -48,6 +48,9 @@ The first public release: a native SQLite browser for macOS 27 on Apple silicon.
   the statement at the insertion point (⌘Return); results in the same grid, with sorting,
   filters, export, and followable foreign keys; `PRAGMA` and `EXPLAIN` output; and saved queries
   and history for each database.
+- Apple Intelligence, on your device: describe the rows you want and get SQL to check and run,
+  filter a table with a phrase such as "over 500 pages, cheapest first", and have a query explained.
+  New queries are named for what they show.
 - Live updates: Changes other apps make to an open database appear within about a second, in
   place, keeping the sort, filter, selection, and scroll position. New, altered, and dropped
   tables update too.

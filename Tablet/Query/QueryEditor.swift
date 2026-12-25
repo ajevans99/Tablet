@@ -23,6 +23,8 @@ final class QueryEditor: Identifiable {
     struct Replacement: Equatable {
         let id = UUID()
         var text: String
+        /// Where to put the cursor, or the end.
+        var cursor: Int?
     }
 
     let id: UUID
@@ -44,6 +46,8 @@ final class QueryEditor: Identifiable {
     @ObservationIgnored var selectedRange = NSRange(location: 0, length: 0)
     /// Each query has its own undo history, so Undo never reaches into another query's text.
     @ObservationIgnored let undoManager = UndoManager()
+    /// What Apple Intelligence is doing for the query.
+    let assistant = QueryAssistant()
     @ObservationIgnored var onChange: (() -> Void)?
     @ObservationIgnored var task: Task<Void, Never>?
 
@@ -72,6 +76,31 @@ final class QueryEditor: Identifiable {
     func replaceText(with text: String) {
         sql = text
         replacement = Replacement(text: text)
+    }
+
+    var isBlank: Bool { SQLScript.statements(in: sql).isEmpty }
+
+    /// The statement at the cursor, for a described change. `nil` when there's nothing to change:
+    /// no SQL, or only the `SELECT` of a whole table that a new query starts with.
+    var statementToChange: (sql: String, range: Range<String.Index>)? {
+        let statements = SQLScript.statements(in: sql)
+        let location = min(selectedRange.location, (sql as NSString).length)
+        guard let caret = Range(NSRange(location: location, length: 0), in: sql)?.lowerBound,
+            let range = SQLScript.statement(at: caret, in: sql) ?? statements.last
+        else { return nil }
+        let statement = String(sql[range])
+        let isStarter = statements.count == 1 && statement.wholeMatch(of: #/(?i)\s*SELECT \* FROM (?:"[^"]+"|\w+)[\s;]*/#) != nil
+        return isStarter ? nil : (statement, range)
+    }
+
+    /// Replaces the statement at `range`, or all the text, as one change that Undo reverts.
+    func replaceStatement(_ range: Range<String.Index>?, with statement: String) {
+        guard let range else { return replaceText(with: statement + "\n") }
+        var text = sql
+        text.replaceSubrange(range, with: statement)
+        let cursor = NSRange(sql.startIndex..<range.lowerBound, in: sql).length + (statement as NSString).length
+        sql = text
+        replacement = Replacement(text: text, cursor: cursor)
     }
 
     func requestFocus() { focusRequests += 1 }
@@ -104,12 +133,13 @@ final class QueryEditor: Identifiable {
     /// Stops everything, for a query that's being deleted or a window that's closing.
     func close() {
         cancel()
+        assistant.stop()
         result?.grid.stop()
     }
 }
 
 /// Names a query's editor completes: tables and views, their columns, keywords and functions.
-struct SQLCompletionCatalog {
+nonisolated struct SQLCompletionCatalog {
     var tables: [String] = []
     /// Column names by lowercased table name.
     var columns: [String: [String]] = [:]

@@ -81,7 +81,7 @@ struct SQLEditorView: NSViewRepresentable {
                 if textView.shouldChangeText(in: all, replacementString: replacement.text) {
                     textView.replaceCharacters(in: all, with: replacement.text)
                     textView.didChangeText()
-                    textView.setSelectedRange(NSRange(location: (replacement.text as NSString).length, length: 0))
+                    textView.setSelectedRange(NSRange(location: replacement.cursor ?? (replacement.text as NSString).length, length: 0))
                 }
             }
         }

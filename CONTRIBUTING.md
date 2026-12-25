@@ -144,6 +144,7 @@ Paste the summary into your pull request. See [Performance](README.md#performanc
 | `Tablet/Query/` | The SQL editor, query results, and saved queries |
 | `Tablet/Palette/` | Jump To (⌘K) |
 | `Tablet/Compare/` | Comparing two databases |
+| `Tablet/Intelligence/` | Apple Intelligence: writing, naming, and explaining queries, and filters from a description |
 | `Tablet/Intents/` | Shortcuts, Siri, and Spotlight: actions, entities, and the library of opened databases |
 | `Tablet/Platform/` | The differences between AppKit and UIKit that the rest of the app uses |
 | `Tablet/MCP/` | The MCP server's settings and the windows it can see |

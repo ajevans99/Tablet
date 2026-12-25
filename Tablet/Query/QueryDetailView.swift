@@ -11,22 +11,28 @@ struct QueryDetailView: View {
 
     var body: some View {
         #if os(macOS)
-        VSplitView {
-            editor
-                .frame(minHeight: 64, idealHeight: 170, maxHeight: .infinity)
-            resultsPane
-                .frame(minHeight: 160, maxHeight: .infinity)
-                .layoutPriority(1)
+        VStack(spacing: 0) {
+            QueryAssistantPanel(session: session, query: query)
+            VSplitView {
+                editor
+                    .frame(minHeight: 64, idealHeight: 170, maxHeight: .infinity)
+                resultsPane
+                    .frame(minHeight: 160, maxHeight: .infinity)
+                    .layoutPriority(1)
+            }
         }
         .modifier(NoticeOverlay(session: session))
         #else
         if showsResultsInSheet {
             QuerySheetLayout(session: session, query: query)
         } else {
-            EditorSplit {
-                editor
-            } results: {
-                QueryResults(session: session, query: query)
+            VStack(spacing: 0) {
+                QueryAssistantPanel(session: session, query: query)
+                EditorSplit {
+                    editor
+                } results: {
+                    QueryResults(session: session, query: query)
+                }
             }
             .modifier(NoticeOverlay(session: session))
         }
@@ -164,6 +170,10 @@ private struct QueryBar: View {
                 .buttonStyle(.borderedProminent)
                 .tint(query.isRunning ? Color.secondary : nil)
             Spacer()
+            IntelligenceMenu(session: session, query: query)
+                .menuIndicator(.hidden)
+                .labelStyle(.iconOnly)
+                .fixedSize()
             HistoryMenu(session: session, query: query)
                 .menuIndicator(.hidden)
                 .fixedSize()

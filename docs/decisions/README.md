@@ -25,3 +25,4 @@ know about later, and update an existing one when its decision changes.
 | [0017](0017-iphone-ipad-and-vision-pro.md) | iPhone, iPad and Apple Vision Pro |
 | [0018](0018-app-intents.md) | Shortcuts, Siri and Spotlight |
 | [0019](0019-usage-data.md) | Usage data |
+| [0020](0020-apple-intelligence.md) | Apple Intelligence in the query editor and filters |

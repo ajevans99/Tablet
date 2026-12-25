@@ -69,15 +69,11 @@ changes, and at launch, because Shortcuts forgets them when Tablet updates.
 
 ### Ask About Database
 
-`AskDatabaseIntent` asks the on-device `SystemLanguageModel` for one SQL statement that answers
-a question, runs it read-only and shows the SQL with the rows. The prompt includes the schema,
-trimmed to fit the model's context. Core Data tables are described by entity and attribute, with
-the date format. If SQLite rejects the statement, the model gets its error and one more try.
-Nothing leaves the device. When Apple Intelligence isn't available, the action says why.
-Because the statement can only read, Tablet shows it instead of asking for confirmation first.
-
-The model handles single tables and aggregates well. It can fail on joins through Core Data
-relationships, and then the action says so.
+`AskDatabaseIntent` has the on-device `SystemLanguageModel` write one SQL statement that answers a
+question, runs it read-only and shows the SQL with the rows. It writes the statement the same way
+as the query editor, which [0020](0020-apple-intelligence.md) describes, with how often it's right.
+Nothing leaves the device. When Apple Intelligence isn't available, the action says why. Because
+the statement can only read, Tablet shows it instead of asking for confirmation first.
 
 ### Siri AI, behind a flag
 

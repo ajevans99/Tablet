@@ -6,7 +6,9 @@ import SwiftUI
 /// A filter shown as a token in the toolbar's search field.
 struct FilterToken: Identifiable, Hashable {
     var id = UUID()
-    var filter: Filter
+    var filter: Filter?
+    /// Words that Apple Intelligence is turning into filters, which then replace this token.
+    var phrase: String?
 }
 
 /// The filter field of a window: finished filters as tokens, plus the text being typed.
@@ -20,7 +22,11 @@ final class FilterBarModel {
         didSet { if text != oldValue, !isAttaching { schedule(delay: .milliseconds(250)) } }
     }
     var tokens: [FilterToken] = [] {
-        didSet { if tokens != oldValue, !isAttaching { schedule(delay: .zero) } }
+        didSet {
+            guard tokens != oldValue, !isAttaching else { return }
+            describeTokens()
+            schedule(delay: .zero)
+        }
     }
     private(set) var columns: [String] = []
     /// What the grid calls columns whose title isn't their name (a Core Data property's name),
@@ -31,10 +37,17 @@ final class FilterBarModel {
     @ObservationIgnored private var isAttaching = false
     /// Called when typing or tokens change the grid's filters.
     @ObservationIgnored var onApply: (() -> Void)?
+    /// Turns words into filters and a sort, with Apple Intelligence.
+    @ObservationIgnored var describe: ((String) async throws -> FilterWriter.Result)?
+    /// Called with why words couldn't be turned into filters.
+    @ObservationIgnored var onFailure: ((String) -> Void)?
+    @ObservationIgnored private var describing: (id: FilterToken.ID, task: Task<Void, Never>)?
 
     /// Shows `grid`'s filters, or an empty field when there's no grid.
     func attach(_ grid: GridModel?) {
         pending?.cancel()
+        describing?.task.cancel()
+        describing = nil
         isAttaching = true
         defer { isAttaching = false }
         self.grid = grid
@@ -46,7 +59,7 @@ final class FilterBarModel {
 
     /// The filters in effect: the tokens, then whatever is typed.
     var filters: [Filter] {
-        var filters = tokens.map(\.filter)
+        var filters = tokens.compactMap(\.filter)
         if let typed = filter(for: text) { filters.append(typed) }
         return filters
     }
@@ -89,9 +102,53 @@ final class FilterBarModel {
         apply()
     }
 
+    /// Starts on a token that's words, and stops when it's removed.
+    private func describeTokens() {
+        let token = tokens.first { $0.phrase != nil }
+        guard token?.id != describing?.id else { return }
+        describing?.task.cancel()
+        describing = nil
+        guard let token, let phrase = token.phrase, let describe else { return }
+        let task = Task { [weak self] in
+            do {
+                let result = try await describe(phrase)
+                guard !Task.isCancelled else { return }
+                self?.replace(token, with: result)
+            } catch {
+                guard !Task.isCancelled else { return }
+                self?.replace(token, with: .init())
+                self?.onFailure?(IntelligenceError(error).localizedDescription)
+            }
+        }
+        describing = (token.id, task)
+    }
+
+    private func replace(_ token: FilterToken, with result: FilterWriter.Result) {
+        guard let index = tokens.firstIndex(of: token) else { return }
+        describing = nil
+        if let sort = result.sort { grid?.setSort(sort) }
+        tokens.replaceSubrange(index...index, with: result.filters.map { FilterToken(filter: $0) })
+    }
+
     func clear() {
         text = ""
         tokens = []
+    }
+
+    /// The typed text, if it could be a description for Apple Intelligence to turn into filters: two
+    /// words or more that aren't a filter already.
+    var phrase: String? {
+        let trimmed = text.trimmingCharacters(in: .whitespaces)
+        guard trimmed.contains(" "), parse(trimmed) == nil, Intelligence.isAvailable else { return nil }
+        return trimmed
+    }
+
+    /// Has Apple Intelligence turn the typed text into filters.
+    func describeText() {
+        guard let phrase else { return }
+        pending?.cancel()
+        tokens.append(FilterToken(phrase: phrase))
+        text = ""
     }
 
     /// Completions for the typed text: column names while one is being typed, then filters.
@@ -105,6 +162,9 @@ final class FilterBarModel {
         let labels = columns.map { titles[$0] ?? $0 }
         var result: [Suggestion] = labels.filter { $0.lowercased().hasPrefix(lowered) }.prefix(4).map { .column($0) }
         result.append(.filter(.anyColumn(contains: trimmed)))
+        if let phrase { result.insert(.phrase(phrase), at: 0) }
+        // More than two words are unlikely to be in one column.
+        guard trimmed.split(separator: " ").count < 3 else { return result }
         result += columns.prefix(6).map { .filter(Filter(column: $0, .contains, trimmed)) }
         return result
     }
@@ -112,6 +172,7 @@ final class FilterBarModel {
     enum Suggestion: Hashable, Identifiable {
         case column(String)
         case filter(Filter)
+        case phrase(String)
         var id: Self { self }
     }
 
@@ -173,19 +234,28 @@ extension Filter {
 struct FilterField: ViewModifier {
     @Bindable var model: FilterBarModel
     var isFocused: FocusState<Bool>.Binding
+    /// Off on iPhone, where the list would cover the rows as they filter.
+    var showsSuggestions = true
 
     func body(content: Content) -> some View {
         content
             .searchable(text: $model.text, tokens: $model.tokens, placement: .toolbar, prompt: Text("Filter rows")) { token in
-                Text(token.filter.displayText(titles: model.titles))
+                if let filter = token.filter {
+                    Text(filter.displayText(titles: model.titles))
+                } else {
+                    Label(token.phrase ?? "", systemImage: "apple.intelligence")
+                }
             }
             .searchFocused(isFocused)
             .searchSuggestions {
-                ForEach(model.suggestions) { suggestion in
+                ForEach(showsSuggestions ? model.suggestions : []) { suggestion in
                     switch suggestion {
                     case .column(let name):
                         Label("\(name) …", systemImage: "tablecells")
                             .searchCompletion(name + " ")
+                    case .phrase(let phrase):
+                        Label("Filter by “\(phrase)”", systemImage: "apple.intelligence")
+                            .searchCompletion(FilterToken(phrase: phrase))
                     case .filter(let filter):
                         Label(
                             filter.displayText(titles: model.titles),
@@ -196,5 +266,33 @@ struct FilterField: ViewModifier {
                 }
             }
             .onSubmit(of: .search) { model.commitText() }
+    }
+}
+
+/// Offers, over the rows on iPhone, to turn the typed words into filters. Elsewhere it's the first
+/// of the field's suggestions.
+struct DescribedFilterButton: View {
+    var model: FilterBarModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack {
+            if let phrase = model.phrase {
+                Button {
+                    model.describeText()
+                } label: {
+                    Label("Filter by “\(phrase)”", systemImage: "apple.intelligence")
+                        .lineLimit(1)
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: 44)
+                        .panelGlass(in: .capsule)
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 36)
+                .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 12)))
+            }
+        }
+        .animation(.snappy(duration: 0.25), value: model.phrase == nil)
     }
 }

@@ -43,6 +43,9 @@ nonisolated enum LaunchOptions {
     /// `-TabletQuery "SQL"` runs a query and shows its rows, for screenshots.
     static var initialQuery: String? { defaults.string(forKey: "TabletQuery") }
 
+    /// `-TabletDescribe "words"` has Apple Intelligence write a query, for screenshots.
+    static var initialDescription: String? { defaults.string(forKey: "TabletDescribe") }
+
     /// `-TabletSort "column [desc]"` sorts the first table shown (performance harness).
     static var initialSort: SortSpec? {
         guard let text = defaults.string(forKey: "TabletSort"), !text.isEmpty else { return nil }

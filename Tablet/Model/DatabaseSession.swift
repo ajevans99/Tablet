@@ -217,6 +217,8 @@ final class DatabaseSession {
         let initial = opened.schema.all.first { $0.name == preferred } ?? opened.schema.firstShown(coreData: opened.coreData)
         self.selection = initial?.id
         filterBar.onApply = { [weak self] in self?.detailMode = .data }
+        filterBar.describe = { [weak self] phrase in try await self?.describedFilters(phrase) ?? .init() }
+        filterBar.onFailure = { [weak self] message in self?.showNotice(message) }
         loadSelection()
         loadBadges()
         loadQueries()
@@ -310,6 +312,11 @@ final class DatabaseSession {
         case "diagram": detailMode = .diagram
         case "inspector": showsInspector = true
         default: break
+        }
+        if let description = LaunchOptions.initialDescription {
+            let query = newQuery()
+            query.assistant.request = description
+            writeQuery(query)
         }
         if let sql = LaunchOptions.initialQuery {
             newQuery(sql: sql)

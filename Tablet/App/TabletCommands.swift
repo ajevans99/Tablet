@@ -107,6 +107,16 @@ struct TabletCommands: Commands {
             Button("Stop") { session?.stop() }
                 .keyboardShortcut(".")
                 .disabled(!(session?.canStop ?? false))
+            if Intelligence.isAvailable {
+                Divider()
+                Button("Describe with Apple Intelligence…") { session?.activeQuery?.assistant.showRequest() }
+                    .keyboardShortcut("d", modifiers: [.command, .option])
+                    .disabled(session?.activeQuery == nil)
+                Button("Explain Query") {
+                    if let session, let query = session.activeQuery { session.explainQuery(query) }
+                }
+                .disabled(session?.activeQuery?.isBlank ?? true)
+            }
         }
         CommandGroup(after: .textEditing) {
             Section {

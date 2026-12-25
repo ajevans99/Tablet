@@ -109,7 +109,7 @@ enum SQLHighlighter {
     }
 
     /// SQLite's keywords (https://sqlite.org/lang_keywords.html).
-    static let keywords: Set<String> = [
+    nonisolated static let keywords: Set<String> = [
         "ABORT", "ACTION", "ADD", "AFTER", "ALL", "ALTER", "ALWAYS", "ANALYZE", "AND", "AS", "ASC", "ATTACH",
         "AUTOINCREMENT", "BEFORE", "BEGIN", "BETWEEN", "BY", "CASCADE", "CASE", "CAST", "CHECK", "COLLATE",
         "COLUMN", "COMMIT", "CONFLICT", "CONSTRAINT", "CREATE", "CROSS", "CURRENT", "CURRENT_DATE",

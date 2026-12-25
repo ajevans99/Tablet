@@ -80,6 +80,7 @@ struct SQLEditorView: UIViewRepresentable {
                 // Through the text input system, so the change is one undoable edit.
                 if let all = textView.textRange(from: textView.beginningOfDocument, to: textView.endOfDocument) {
                     textView.replace(all, withText: replacement.text)
+                    if let cursor = replacement.cursor { textView.selectedRange = NSRange(location: cursor, length: 0) }
                 }
             }
         }

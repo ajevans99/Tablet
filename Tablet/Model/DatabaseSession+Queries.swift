@@ -75,6 +75,8 @@ extension DatabaseSession {
         let text = sql ?? selectedTableName.map { "SELECT * FROM \(SQLCompletionCatalog.identifier($0))\n" } ?? ""
         let query = QueryEditor(SavedQuery(id: UUID(), name: nextQueryName(), sql: text))
         query.selectedRange = NSRange(location: (text as NSString).length, length: 0)
+        // One made for a table or by another app already has its SQL.
+        if sql == nil { query.assistant.panel = .request }
         observe(query)
         queries.append(query)
         detailMode = .data
@@ -149,6 +151,7 @@ extension DatabaseSession {
                     let grid = GridModel(prepared: table, database: database, session: self)
                     query.finish(.init(grid: grid, prepared: prepared, elapsed: ContinuousClock.now - started))
                     if announcesEnd { Platform.play(.success) }
+                    self.nameQuery(query, statement: statement)
                     guard self.activeQueryID == query.id else { return }
                     if var kept, kept != QuerySpec(table: kept.table) {
                         kept.table = table.description.ref

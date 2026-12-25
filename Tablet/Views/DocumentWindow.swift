@@ -209,7 +209,13 @@ struct SessionView: View {
         #if !os(macOS)
         if let query = session.activeQuery {
             ToolbarItem(placement: .primaryAction) {
-                HistoryMenu(session: session, query: query)
+                IntelligenceMenu(session: session, query: query)
+            }
+            // On iPhone it's in the More menu, which leaves room for the title.
+            if !isCompact {
+                ToolbarItem(placement: .primaryAction) {
+                    HistoryMenu(session: session, query: query)
+                }
             }
         }
         #endif
@@ -229,7 +235,7 @@ struct SessionView: View {
         }
         #if !os(macOS)
         ToolbarItem(placement: .primaryAction) {
-            SessionMenu(session: session, showsModePicker: isCompact)
+            SessionMenu(session: session, isCompact: isCompact)
         }
         if let query = session.activeQuery {
             #if !os(visionOS)
@@ -383,11 +389,15 @@ private struct WindowFilter: ViewModifier {
 
     func body(content: Content) -> some View {
         if isCompact {
-            content.background {
-                if isShown {
-                    Color.clear.modifier(FilterField(model: session.filterBar, isFocused: isFocused))
+            content
+                .background {
+                    if isShown {
+                        Color.clear.modifier(FilterField(model: session.filterBar, isFocused: isFocused, showsSuggestions: false))
+                    }
                 }
-            }
+                .overlay(alignment: .bottom) {
+                    if isShown { DescribedFilterButton(model: session.filterBar) }
+                }
         } else {
             content.modifier(FilterField(model: session.filterBar, isFocused: isFocused))
         }

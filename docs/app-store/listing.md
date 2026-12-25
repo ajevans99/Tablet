@@ -45,7 +45,8 @@ FOLLOW THE CONNECTIONS
 • Lay out every table and its keys in a diagram.
 
 ASK QUESTIONS
-• Write SQL with syntax coloring and name completion.
+• Describe the rows you want, and Apple Intelligence writes the SQL on your device.
+• Write your own SQL with syntax coloring and name completion.
 • Sort, filter, and export the results like any table.
 • See a column’s range, average, most common values, and a histogram.
 
