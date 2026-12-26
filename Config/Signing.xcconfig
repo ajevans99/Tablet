@@ -2,11 +2,18 @@
 // and the App Sandbox is still enforced, so contributors exercise the shipping sandbox.
 //
 // Developer ID releases override these on the command line (Scripts/release/archive.sh, see
-// docs/release.md). For App Store builds, copy Local.xcconfig.example to Local.xcconfig
-// (gitignored) and set your team there.
-CODE_SIGN_STYLE = Manual
-CODE_SIGN_IDENTITY = -
-DEVELOPMENT_TEAM =
+// docs/release.md). To run Tablet on your own devices, copy Local.xcconfig.example to
+// Local.xcconfig (gitignored) and set your team there.
+CODE_SIGN_STYLE = $(TABLET_CODE_SIGN_STYLE)
+CODE_SIGN_IDENTITY = $(TABLET_CODE_SIGN_IDENTITY)
+DEVELOPMENT_TEAM = $(TABLET_DEVELOPMENT_TEAM)
 PROVISIONING_PROFILE_SPECIFIER =
+
+// Scripts/release/appstore.sh sets these rather than the ones above, which on the command line would
+// also sign the packages' resource bundles. Exporting doesn't sign those again, and App Store Connect
+// rejects a Mac app that has them signed for development (ITMS-90284).
+TABLET_CODE_SIGN_STYLE = Manual
+TABLET_CODE_SIGN_IDENTITY = -
+TABLET_DEVELOPMENT_TEAM =
 
 #include? "Local.xcconfig"
