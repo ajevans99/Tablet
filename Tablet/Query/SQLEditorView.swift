@@ -7,8 +7,8 @@ import SwiftUI
 /// `.`), and an undo history of its own.
 struct SQLEditorView: NSViewRepresentable {
     var editor: QueryEditor
-    /// Completions for the identifier being typed, the name before its `.`, and the statement.
-    var completions: (_ partial: String, _ qualifier: String?, _ statement: String) -> [String]
+    /// The names to complete with.
+    var catalog: () -> SQLCompletionCatalog?
 
     static let font = NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)
 
@@ -60,7 +60,7 @@ struct SQLEditorView: NSViewRepresentable {
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
         let coordinator = context.coordinator
         guard let textView = coordinator.textView else { return }
-        textView.completionProvider = completions
+        textView.catalog = catalog
         coordinator.editor = editor
         if coordinator.shownEditor !== editor {
             coordinator.shownEditor = editor
@@ -126,23 +126,22 @@ struct SQLEditorView: NSViewRepresentable {
 
 /// The text view behind ``SQLEditorView``, with SQL-aware completion.
 final class SQLTextView: NSTextView {
-    var completionProvider: ((String, String?, String) -> [String])?
+    var catalog: () -> SQLCompletionCatalog? = { nil }
     private var typedDot = false
 
-    /// The identifier before the cursor, with its opening `"` if it has one.
+    /// What's typed of the word before the cursor, with its opening `"` if it has one.
     override var rangeForUserCompletion: NSRange {
-        SQLCompletionContext.partialRange(endingAt: NSMaxRange(selectedRange()), in: string as NSString)
+        NSRange(SQLCompletionCatalog.partialWord(in: string, at: NSMaxRange(selectedRange())))
     }
 
     override func completions(forPartialWordRange charRange: NSRange, indexOfSelectedItem index: UnsafeMutablePointer<Int>) -> [String]? {
-        let results = completionCandidates(for: charRange)
+        let results = completions(at: NSMaxRange(charRange)).map(\.text)
         index.pointee = 0
         return results.isEmpty ? nil : results
     }
 
-    private func completionCandidates(for range: NSRange) -> [String] {
-        guard let completionProvider else { return [] }
-        return SQLCompletionContext(range: range, in: string).candidates(from: completionProvider)
+    private func completions(at cursor: Int) -> [SQLCompletion] {
+        catalog()?.completions(in: string, at: cursor, style: .menu, limit: 200) ?? []
     }
 
     /// Esc offers completions. NSTextView would otherwise pass it up the responder chain.
@@ -160,10 +159,7 @@ final class SQLTextView: NSTextView {
         guard typedDot else { return }
         typedDot = false
         // After `orders.` offer the table's columns, if there are any to offer.
-        let range = rangeForUserCompletion
-        guard SQLCompletionContext.qualifier(before: range.location, in: string as NSString) != nil,
-            !completionCandidates(for: range).isEmpty
-        else { return }
+        guard !completions(at: NSMaxRange(selectedRange())).isEmpty else { return }
         DispatchQueue.main.async { [weak self] in self?.complete(nil) }
     }
 }

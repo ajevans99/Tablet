@@ -3,12 +3,12 @@ import SQLiteCore
 import SwiftUI
 import UIKit
 
-/// A query's text on iPhone, iPad and Apple Vision Pro: SQL colored as it's typed, names offered
-/// in a bar below it, and an undo history of its own.
+/// A query's text on iPhone, iPad and Apple Vision Pro: SQL colored as it's typed, what can come
+/// next in a bar over its bottom edge, and an undo history of its own.
 struct SQLEditorView: UIViewRepresentable {
     var editor: QueryEditor
-    /// Completions for the identifier being typed, the name before its `.`, and the statement.
-    var completions: (_ partial: String, _ qualifier: String?, _ statement: String) -> [String]
+    /// The names to complete with.
+    var catalog: () -> SQLCompletionCatalog?
     /// How much of the editor's bottom something covers, such as a sheet.
     var bottomInset: CGFloat = 0
     /// Called with the height of the text when it changes.
@@ -58,7 +58,7 @@ struct SQLEditorView: UIViewRepresentable {
         let coordinator = context.coordinator
         textView.coveredHeight = bottomInset
         textView.onTextHeightChange = onTextHeightChange
-        textView.completionProvider = completions
+        textView.catalog = catalog
         textView.editorUndoManager = editor.undoManager
         coordinator.editor = editor
         if coordinator.shownEditor !== editor {
@@ -120,9 +120,9 @@ struct SQLEditorView: UIViewRepresentable {
     }
 }
 
-/// Holds the editor's text view, and over its bottom edge, the names that complete what's being
-/// typed. They're here rather than above the keyboard so they don't cover the window's bottom bar
-/// when a hardware keyboard is in use.
+/// Holds the editor's text view, and floating over its bottom edge, what can come next. It's here
+/// rather than in the keyboard's accessory so it doesn't cover the window's bottom bar when a
+/// hardware keyboard is in use.
 final class SQLEditorHost: UIView {
     // The designated initializer; the `usingTextLayoutManager:` factory skips this class's stored
     // properties. A nil text container means TextKit 2.
@@ -135,10 +135,14 @@ final class SQLEditorHost: UIView {
         bar.translatesAutoresizingMaskIntoConstraints = false
         addSubview(textView)
         addSubview(bar)
+        let fullWidth = bar.leadingAnchor.constraint(equalTo: leadingAnchor, constant: CompletionBar.margin)
+        fullWidth.priority = .defaultHigh
         NSLayoutConstraint.activate([
-            bar.leadingAnchor.constraint(equalTo: leadingAnchor),
-            bar.trailingAnchor.constraint(equalTo: trailingAnchor),
-            bar.bottomAnchor.constraint(equalTo: bottomAnchor),
+            bar.centerXAnchor.constraint(equalTo: centerXAnchor),
+            bar.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor, constant: CompletionBar.margin),
+            fullWidth,
+            bar.widthAnchor.constraint(lessThanOrEqualToConstant: 640),
+            bar.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -CompletionBar.margin),
             textView.bottomAnchor.constraint(equalTo: bottomAnchor),
             textView.leadingAnchor.constraint(equalTo: leadingAnchor),
             textView.trailingAnchor.constraint(equalTo: trailingAnchor),
@@ -152,10 +156,9 @@ final class SQLEditorHost: UIView {
     }
 }
 
-/// The text view behind ``SQLEditorView``. Offers table and column names for the identifier
-/// before the cursor in ``completionBar``.
+/// The text view behind ``SQLEditorView``. Offers what fits at the cursor in ``completionBar``.
 final class SQLTextView: UITextView {
-    var completionProvider: ((String, String?, String) -> [String])?
+    var catalog: () -> SQLCompletionCatalog? = { nil }
     /// The query's own undo history, so switching queries doesn't mix their edits.
     weak var editorUndoManager: UndoManager?
     let completionBar = CompletionBar()
@@ -176,30 +179,24 @@ final class SQLTextView: UITextView {
 
     override var undoManager: UndoManager? { editorUndoManager ?? super.undoManager }
 
-    /// Offers names for the identifier before the cursor, or nothing while text is selected.
+    /// Offers what fits at the cursor, or nothing while text is selected.
     func updateCompletions() {
         completionBar.completions = currentCompletions()
         updateBottomInset()
     }
 
     private func updateBottomInset() {
-        let inset = max(completionBar.isHidden ? 0 : CompletionBar.height, coveredHeight)
+        let inset = max(completionBar.isHidden ? 0 : CompletionBar.height + 2 * CompletionBar.margin, coveredHeight)
         guard contentInset.bottom != inset else { return }
         contentInset.bottom = inset
         verticalScrollIndicatorInsets.bottom = inset
         if inset > 0 { scrollRangeToVisible(selectedRange) }
     }
 
-    private func currentCompletions() -> [String] {
-        guard isFirstResponder, let completionProvider, selectedRange.length == 0, let text else { return [] }
-        let range = SQLCompletionContext.partialRange(endingAt: selectedRange.location, in: text as NSString)
-        let context = SQLCompletionContext(range: range, in: text)
-        // Only once something is typed, or right after `orders.`.
-        guard !context.partial.isEmpty || context.qualifier != nil else { return [] }
-        let candidates = context.candidates(from: completionProvider)
-        // Nothing to offer once the word is complete.
-        if candidates.count == 1, candidates[0].caseInsensitiveCompare(context.partial) == .orderedSame { return [] }
-        return Array(candidates.prefix(30))
+    private func currentCompletions() -> [SQLCompletion] {
+        // As in the highlighter, a huge paste shouldn't slow every keystroke.
+        guard isFirstResponder, selectedRange.length == 0, textStorage.length < 200_000 else { return [] }
+        return catalog()?.completions(in: text, at: selectedRange.location, style: .taps, limit: 24) ?? []
     }
 
     override func becomeFirstResponder() -> Bool {
@@ -228,53 +225,66 @@ final class SQLTextView: UITextView {
         delegate?.textViewDidChange?(self)
     }
 
-    /// Replaces the identifier before the cursor with `completion`.
-    func insertCompletion(_ completion: String) {
-        guard let text else { return }
-        let range = SQLCompletionContext.partialRange(endingAt: selectedRange.location, in: text as NSString)
-        guard let start = position(from: beginningOfDocument, offset: range.location),
-            let end = position(from: start, offset: range.length),
+    func insertCompletion(_ completion: SQLCompletion) {
+        guard let start = position(from: beginningOfDocument, offset: completion.replacing.lowerBound),
+            let end = position(from: start, offset: completion.replacing.count),
             let textRange = textRange(from: start, to: end)
         else { return }
-        replace(textRange, withText: completion)
+        replace(textRange, withText: completion.text)
+        Platform.play(.selection)
     }
 }
 
-/// Completions for what's being typed: a row of names to tap, hidden when there are none.
+/// What can come next in the SQL: a row of glass to tap, hidden when there's nothing to offer.
 final class CompletionBar: UIView {
-    static let height: CGFloat = 44
+    static let height: CGFloat = 48
+    static let margin: CGFloat = 8
 
-    var onChoose: ((String) -> Void)?
-    var completions: [String] = [] {
+    var onChoose: ((SQLCompletion) -> Void)?
+    var completions: [SQLCompletion] = [] {
         didSet {
             guard completions != oldValue else { return }
-            rebuild()
+            update()
         }
     }
 
+    private let glass: UIVisualEffectView
     private let scrollView = UIScrollView()
     private let stack = UIStackView()
+    /// Reused, since the completions change with every key.
+    private var buttons: [UIButton] = []
 
     init() {
+        #if os(visionOS)
+        glass = UIVisualEffectView(effect: UIBlurEffect(style: .systemThickMaterial))
+        #else
+        glass = UIVisualEffectView(effect: UIGlassEffect(style: .regular))
+        #endif
         super.init(frame: CGRect(x: 0, y: 0, width: 320, height: Self.height))
         isHidden = true
-        backgroundColor = .systemBackground
+        glass.cornerConfiguration = .capsule()
+        glass.clipsToBounds = true
         scrollView.showsHorizontalScrollIndicator = false
-        scrollView.translatesAutoresizingMaskIntoConstraints = false
         stack.axis = .horizontal
-        stack.spacing = 6
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(scrollView)
-        scrollView.addSubview(stack)
+        for (view, parent) in [(glass, self), (scrollView, glass.contentView), (stack, scrollView)] as [(UIView, UIView)] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            parent.addSubview(view)
+        }
         NSLayoutConstraint.activate([
             heightAnchor.constraint(equalToConstant: Self.height),
-            scrollView.leadingAnchor.constraint(equalTo: leadingAnchor),
-            scrollView.trailingAnchor.constraint(equalTo: trailingAnchor),
-            scrollView.topAnchor.constraint(equalTo: topAnchor),
-            scrollView.bottomAnchor.constraint(equalTo: bottomAnchor),
+            glass.leadingAnchor.constraint(equalTo: leadingAnchor),
+            glass.trailingAnchor.constraint(equalTo: trailingAnchor),
+            glass.topAnchor.constraint(equalTo: topAnchor),
+            glass.bottomAnchor.constraint(equalTo: bottomAnchor),
+            scrollView.leadingAnchor.constraint(equalTo: glass.contentView.leadingAnchor),
+            scrollView.trailingAnchor.constraint(equalTo: glass.contentView.trailingAnchor),
+            scrollView.topAnchor.constraint(equalTo: glass.contentView.topAnchor),
+            scrollView.bottomAnchor.constraint(equalTo: glass.contentView.bottomAnchor),
             stack.leadingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.leadingAnchor, constant: 8),
             stack.trailingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.trailingAnchor, constant: -8),
-            stack.centerYAnchor.constraint(equalTo: scrollView.frameLayoutGuide.centerYAnchor),
+            stack.topAnchor.constraint(equalTo: scrollView.contentLayoutGuide.topAnchor),
+            stack.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor),
+            stack.heightAnchor.constraint(equalTo: scrollView.frameLayoutGuide.heightAnchor),
         ])
         accessibilityLabel = String(localized: "Completions")
     }
@@ -284,27 +294,46 @@ final class CompletionBar: UIView {
         fatalError("init(coder:) has not been implemented")
     }
 
-    private func rebuild() {
-        for view in stack.arrangedSubviews { view.removeFromSuperview() }
-        for completion in completions {
-            var configuration = UIButton.Configuration.gray()
-            configuration.title = completion
-            configuration.titleLineBreakMode = .byTruncatingTail
-            configuration.cornerStyle = .capsule
-            configuration.contentInsets = NSDirectionalEdgeInsets(top: 5, leading: 12, bottom: 5, trailing: 12)
-            configuration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
-                var attributes = attributes
-                attributes.font = UIFont.monospacedSystemFont(ofSize: 15, weight: .regular)
-                return attributes
-            }
+    private func update() {
+        while buttons.count < completions.count {
+            let index = buttons.count
             let button = UIButton(
-                configuration: configuration,
-                primaryAction: UIAction { [weak self] _ in self?.onChoose?(completion) })
-            button.setContentHuggingPriority(.required, for: .horizontal)
+                primaryAction: UIAction { [weak self] _ in
+                    guard let self, completions.indices.contains(index) else { return }
+                    onChoose?(completions[index])
+                })
+            button.widthAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+            button.isPointerInteractionEnabled = true
+            buttons.append(button)
             stack.addArrangedSubview(button)
+        }
+        for (index, button) in buttons.enumerated() {
+            button.isHidden = index >= completions.count
+            if index < completions.count { button.configuration = Self.configuration(for: completions[index]) }
         }
         isHidden = completions.isEmpty
         scrollView.contentOffset = .zero
+    }
+
+    private static func configuration(for completion: SQLCompletion) -> UIButton.Configuration {
+        var configuration = UIButton.Configuration.plain()
+        let font = UIFontMetrics(forTextStyle: .body).scaledFont(
+            for: .monospacedSystemFont(ofSize: completion.kind == .symbol ? 19 : 15, weight: .regular), maximumPointSize: 24)
+        let title = NSTextStorage(string: completion.label)
+        switch completion.kind {
+        case .keyword, .join: SQLHighlighter.color(title, font: font)
+        default: title.setAttributes([.font: font, .foregroundColor: UIColor.label], range: NSRange(location: 0, length: title.length))
+        }
+        configuration.attributedTitle = AttributedString(title)
+        configuration.titleLineBreakMode = .byTruncatingTail
+        if completion.kind == .table {
+            configuration.image = UIImage(systemName: "tablecells")
+            configuration.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(font: font, scale: .small)
+            configuration.imagePadding = 5
+            configuration.baseForegroundColor = .secondaryLabel
+        }
+        configuration.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 10, bottom: 0, trailing: 10)
+        return configuration
     }
 }
 #endif

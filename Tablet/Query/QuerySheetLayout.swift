@@ -25,9 +25,7 @@ struct QuerySheetLayout: View {
                 .onGeometryChange(for: CGFloat.self, of: \.size.height) { assistantHeight = $0 }
             SQLEditorView(
                 editor: query,
-                completions: { [weak session] partial, qualifier, statement in
-                    session?.completionCatalog.completions(partial: partial, qualifier: qualifier, statement: statement) ?? []
-                },
+                catalog: { [weak session] in session?.completionCatalog },
                 bottomInset: showsResults && !query.isFocused ? heights.belowSQL : 0,
                 onTextHeightChange: { textHeight = $0 }
             )

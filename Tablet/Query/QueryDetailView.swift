@@ -40,9 +40,7 @@ struct QueryDetailView: View {
     }
 
     private var editor: some View {
-        SQLEditorView(editor: query) { [weak session] partial, qualifier, statement in
-            session?.completionCatalog.completions(partial: partial, qualifier: qualifier, statement: statement) ?? []
-        }
+        SQLEditorView(editor: query) { [weak session] in session?.completionCatalog }
     }
 
     #if os(macOS)

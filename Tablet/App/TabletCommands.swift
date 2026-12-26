@@ -107,6 +107,10 @@ struct TabletCommands: Commands {
             Button("Stop") { session?.stop() }
                 .keyboardShortcut(".")
                 .disabled(!(session?.canStop ?? false))
+            Divider()
+            Button("Format") { session?.activeQuery?.format() }
+                .keyboardShortcut("l", modifiers: [.command, .option])
+                .disabled(session?.activeQuery?.isBlank ?? true)
             if Intelligence.isAvailable {
                 Divider()
                 Button("Describe with Apple Intelligence…") { session?.activeQuery?.assistant.showRequest() }

@@ -75,7 +75,7 @@ shows the current version.
 | Compare | A window | A sheet |
 | Export | Asks where to save; progress and Show in Finder are in the status bar | Writes a temporary file; progress and Share are in a card over the rows (`ExportCard`) |
 | Inspector | A column | A column on iPad, a panel on Apple Vision Pro, and a sheet with its own bar on iPhone |
-| Query editor | A split view, with a completion menu | A split view on iPad and Apple Vision Pro. On iPhone, results in a sheet over the SQL, or beside it in landscape. Run and History are in the toolbar, and completions in a row below the SQL |
+| Query editor | A split view, with a completion menu | A split view on iPad and Apple Vision Pro. On iPhone, results in a sheet over the SQL, or beside it in landscape. Run and History are in the toolbar, and completions in a bar of glass over the SQL's bottom edge |
 | Quick Look extension | Finder | Files, except on Apple Vision Pro, where the App Store doesn't accept one |
 | iOS Simulator databases, MCP server | Yes | No |
 

@@ -22,8 +22,27 @@ nonisolated struct JoinCheck {
     let tables: [TableDescription]
 
     func problem(in statement: String) -> Problem? {
-        let aliases = SQLCompletionCatalog.aliases(in: statement)
+        let aliases = Self.aliases(in: statement)
         return wrongLink(in: statement, aliases: aliases) ?? unusedTable(in: statement, aliases: aliases)
+    }
+
+    /// The tables a statement reads, by lowercased name and by alias: `FROM orders o` maps
+    /// both `orders` and `o` to `orders`.
+    private static func aliases(in statement: String) -> [String: String] {
+        let pattern =
+            #/(?i)\b(?:FROM|JOIN)\s+("(?:[^"]|"")+"|\[[^\]]+\]|`[^`]+`|[A-Za-z_][A-Za-z0-9_$]*)(?:\s+(?:AS\s+)?([A-Za-z_][A-Za-z0-9_$]*))?/#
+        var result: [String: String] = [:]
+        for match in statement.matches(of: pattern) {
+            var table = String(match.output.1)
+            if let first = table.first, "\"[`".contains(first) {
+                table = String(table.dropFirst().dropLast()).replacing("\"\"", with: "\"")
+            }
+            result[table.lowercased()] = table
+            if let alias = match.output.2.map(String.init), !SQLToken.keywords.contains(alias.uppercased()) {
+                result[alias.lowercased()] = table
+            }
+        }
+        return result
     }
 
     private func table(_ name: String, _ aliases: [String: String]) -> TableDescription? {

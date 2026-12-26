@@ -44,8 +44,10 @@ The first public release: a native SQLite browser for macOS 27 on Apple silicon.
   table, column, index, view, and trigger, and each table's removed, added, and changed rows,
   matched by primary key, with changed values side by side.
 - Copying as tab-separated text or JSON, and exporting to CSV, TSV, or JSON.
-- SQL queries (⌥⌘N): an editor with syntax highlighting and name completion that runs
-  the statement at the insertion point (⌘Return); results in the same grid, with sorting,
+- SQL queries (⌥⌘N): an editor with syntax highlighting that runs the statement at the insertion
+  point (⌘Return); completion of columns, clauses, and whole joins from foreign keys, in a bar above
+  the keyboard on iPhone and iPad; Format (⌥⌘L), which also lays out what Apple Intelligence writes;
+  results in the same grid, with sorting,
   filters, export, and followable foreign keys; `PRAGMA` and `EXPLAIN` output; and saved queries
   and history for each database.
 - Apple Intelligence, on your device: describe the rows you want and get SQL to check and run,

@@ -124,8 +124,12 @@ colors, and an option to show performance details (page load and open times).
 - **Queries**: To open a SQL editor with syntax highlighting, choose Query > New Query (⌥⌘N),
   click New Query in the sidebar, or choose New Query from a table's context menu. ⌘Return runs
   the selected text or the statement at the insertion point, so one query can hold several
-  statements. Esc completes table, column, and function names, and typing `orders.` or an alias
-  such as `o.` suggests that table's columns. Results appear in the same grid as tables, so
+  statements. Esc completes what fits at the insertion point: columns of the tables the statement
+  reads, the next clause, or a whole join from a foreign key, such as
+  `JOIN customers ON customers.id = orders.customer_id`. Typing `orders.` or an alias such as `o.`
+  suggests that table's columns. On iPhone and iPad, the same suggestions, with commas and
+  operators, are in a bar above the keyboard. Query > Format (⌥⌘L) puts each clause on its own line
+  and keywords in capitals. Results appear in the same grid as tables, so
   sorting, filters, copying, export, the inspector, and foreign keys all work on them. You can
   even follow a column that comes straight from a foreign key (`o.customer_id AS buyer`). Only
   statements that read can run: `SELECT`, `WITH`, `VALUES`, `EXPLAIN`, and pragmas that return
@@ -201,7 +205,8 @@ details, see [0017](docs/decisions/0017-iphone-ipad-and-vision-pro.md).
 | ⌘F | Filter rows (Return keeps a filter as a token) |
 | ⌥⌘N | New query |
 | ⌘Return | Run the selected text or the statement at the insertion point |
-| Esc (in a query) | Complete a table, column, or function name |
+| Esc (in a query) | Complete a name, clause, or join |
+| ⌥⌘L | Format the query |
 | ⌘. | Stop a running query, sort, or filter, and return to the previous rows |
 | ⌘[ | Go back, for example after following a foreign key |
 | ⌘] | Go forward |

@@ -55,6 +55,27 @@ Queries and the history of statements run are kept per database path in Tablet's
 Support folder (`Queries/<SHA-256 of the path>.json`), never in the database, which stays
 untouched. History keeps the newest 200 distinct statements.
 
+### Completion and formatting read tokens, not a parse tree
+
+`SQLToken` splits SQL into words, literals, symbols and comments. The editor's colors,
+`SQLFormatter` and `SQLCompletionCatalog` all use it. Many of SQLite's keywords can be names too, so
+`resolveKeywords()` decides from the words around each one: `ORDER BY desc DESC` sorts by a column
+named `desc`.
+
+- **Completion** works out the clause at the cursor, the tables that query reads (with aliases,
+  subqueries and `WITH`), and what can come next. It has two styles. `menu` is for the Mac's Esc
+  menu. `taps` is for the bar on iPhone and iPad: it adds the space the next tap needs, and offers
+  commas, operators and quotation marks, so a query can be written almost without the keyboard. A test
+  writes one that way and runs it.
+- **Formatting** changes only space and the case of keywords. A clause stays on one line if it fits
+  in 60 characters, and otherwise splits at its commas, or its `AND`s and `OR`s. The result doesn't
+  depend on how the SQL was laid out before, and formatting it again changes nothing. Statements
+  that aren't queries, or whose parentheses or quotes don't match, are left alone.
+
+[syntaqlite](https://github.com/LalitMaganti/syntaqlite), which uses SQLite's own grammar, was tried
+first (0.14.0). Its formatter is good, but its completion offered nothing after `alias.` and crashed
+after text that isn't ASCII, and it would add a Rust build to a project that needs only Xcode.
+
 ## Consequences
 
 - Copy, export, the inspector, filters, sorting and Back/Forward work on query results without
@@ -67,6 +88,7 @@ untouched. History keeps the newest 200 distinct statements.
 
 ## Revisit when
 
+- The editor should mark errors as you type, which takes a real parser.
 - Editing arrives: the read-only check moves from a guard to a mode.
 - People run queries slow enough that re-running them for sorting hurts: snapshot the result into
   a temporary table on a separate connection.

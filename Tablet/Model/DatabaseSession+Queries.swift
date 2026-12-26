@@ -232,7 +232,7 @@ extension DatabaseSession {
 
     // MARK: Completion
 
-    /// Fills the editor's completions: table names at once, their columns in the background.
+    /// Fills the editor's completions: table names at once, their columns and keys in the background.
     func loadCompletionCatalog() {
         guard tasks[.completions] == nil else { return }
         let relations = schema.tables + schema.views
@@ -241,11 +241,7 @@ extension DatabaseSession {
         tasks[.completions] = Task { [weak self] in
             // Tables whose module is missing can't be described; their names still complete.
             guard let descriptions = try? await database.describeEach(relations) else { return }
-            var columns: [String: [String]] = [:]
-            for description in descriptions {
-                columns[description.ref.name.lowercased()] = description.browsableColumns.map(\.name)
-            }
-            self?.completionCatalog.columns = columns
+            self?.completionCatalog = SQLCompletionCatalog(names: relations.map(\.name), describing: descriptions)
         }
     }
 }

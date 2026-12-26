@@ -26,8 +26,10 @@ struct SessionMenu: View {
             Section {
                 Button("Jump To…", systemImage: "magnifyingglass") { session.showCommandPalette() }
                 Button("New Query", systemImage: "plus.rectangle.on.rectangle") { session.newQuery() }
-                if isCompact, let query = session.activeQuery {
-                    HistoryMenu(session: session, query: query)
+                if let query = session.activeQuery {
+                    if isCompact { HistoryMenu(session: session, query: query) }
+                    Button("Format SQL", systemImage: "text.alignleft") { query.format() }
+                        .disabled(query.isBlank)
                 }
             }
             Section {

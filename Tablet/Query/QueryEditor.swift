@@ -103,6 +103,15 @@ final class QueryEditor: Identifiable {
         replacement = Replacement(text: text, cursor: cursor)
     }
 
+    /// Lays out the SQL as one change that Undo reverts, keeping the cursor by the same text.
+    func format() {
+        let text = SQLFormatter.format(sql)
+        guard text != sql else { return }
+        let cursor = SQLFormatter.cursor(selectedRange.location, in: sql, formattedAs: text)
+        sql = text
+        replacement = Replacement(text: text, cursor: cursor)
+    }
+
     func requestFocus() { focusRequests += 1 }
 
     func begin(_ task: Task<Void, Never>) {
@@ -136,85 +145,4 @@ final class QueryEditor: Identifiable {
         assistant.stop()
         result?.grid.stop()
     }
-}
-
-/// Names a query's editor completes: tables and views, their columns, keywords and functions.
-nonisolated struct SQLCompletionCatalog {
-    var tables: [String] = []
-    /// Column names by lowercased table name.
-    var columns: [String: [String]] = [:]
-
-    /// Completions for `partial`, the identifier being typed (it may start with `"`).
-    /// `qualifier` is the name before a `.`, a table or an alias declared in `statement`.
-    func completions(partial: String, qualifier: String?, statement: String) -> [String] {
-        let quoted = partial.hasPrefix("\"")
-        let typed = (quoted ? String(partial.dropFirst()) : partial).lowercased()
-        func matches(_ name: String) -> Bool { typed.isEmpty || name.lowercased().hasPrefix(typed) }
-        func name(_ identifier: String) -> String { quoted ? identifier.sqlIdentifier : Self.identifier(identifier) }
-        let aliases = Self.aliases(in: statement)
-        if let qualifier {
-            let table = aliases[qualifier.lowercased()] ?? qualifier
-            return (columns[table.lowercased()] ?? []).filter(matches).map(name)
-        }
-        guard !typed.isEmpty else { return [] }
-        var result: [String] = []
-        var seen = Set<String>()
-        func add(_ completion: String) {
-            if seen.insert(completion.lowercased()).inserted { result.append(completion) }
-        }
-        // Columns of the tables the statement reads come first: they're what's usually wanted.
-        let referenced = Set(aliases.values.map { $0.lowercased() })
-        for table in referenced.sorted() {
-            for column in columns[table] ?? [] where matches(column) { add(name(column)) }
-        }
-        for table in tables where matches(table) { add(name(table)) }
-        if !quoted {
-            let uppercase = partial != partial.lowercased()
-            for keyword in Self.keywords where matches(keyword) { add(uppercase ? keyword : keyword.lowercased()) }
-            for function in Self.functions where matches(function) { add(function) }
-        }
-        for (table, names) in columns.sorted(by: { $0.key < $1.key }) where !referenced.contains(table) {
-            for column in names where matches(column) { add(name(column)) }
-        }
-        return Array(result.prefix(200))
-    }
-
-    /// `name` as typed in SQL: bare when it can be, otherwise in double quotes.
-    static func identifier(_ name: String) -> String {
-        let isBare =
-            name.first.map { $0.isASCII && ($0.isLetter || $0 == "_") } == true
-            && name.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_") }
-        return isBare && !SQLHighlighter.keywords.contains(name.uppercased()) ? name : name.sqlIdentifier
-    }
-
-    /// The tables a statement reads, by lowercased name and by alias: `FROM orders o` maps
-    /// both `orders` and `o` to `orders`.
-    static func aliases(in statement: String) -> [String: String] {
-        let pattern =
-            #/(?i)\b(?:FROM|JOIN)\s+("(?:[^"]|"")+"|\[[^\]]+\]|`[^`]+`|[A-Za-z_][A-Za-z0-9_$]*)(?:\s+(?:AS\s+)?([A-Za-z_][A-Za-z0-9_$]*))?/#
-        var result: [String: String] = [:]
-        for match in statement.matches(of: pattern) {
-            var table = String(match.output.1)
-            if let first = table.first, "\"[`".contains(first) {
-                table = String(table.dropFirst().dropLast()).replacing("\"\"", with: "\"")
-            }
-            result[table.lowercased()] = table
-            if let alias = match.output.2.map(String.init), !SQLHighlighter.keywords.contains(alias.uppercased()) {
-                result[alias.lowercased()] = table
-            }
-        }
-        return result
-    }
-
-    static let keywords = SQLHighlighter.keywords.sorted()
-
-    /// SQLite's common core, aggregate, date and JSON functions.
-    static let functions = [
-        "abs", "avg", "char", "coalesce", "count", "date", "datetime", "format", "glob", "group_concat", "hex", "iif",
-        "ifnull", "instr", "json", "json_array", "json_array_length", "json_each", "json_extract", "json_group_array",
-        "json_group_object", "json_object", "json_tree", "json_type", "julianday", "length", "like", "lower", "ltrim",
-        "max", "min", "nullif", "printf", "quote", "random", "replace", "round", "rtrim", "sign", "strftime",
-        "string_agg", "substr", "substring", "sum", "time", "total", "trim", "typeof", "unhex", "unicode", "unixepoch",
-        "upper", "zeroblob",
-    ]
 }
