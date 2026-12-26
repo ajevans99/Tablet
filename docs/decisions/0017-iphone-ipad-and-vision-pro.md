@@ -61,6 +61,10 @@ extension. On iPhone, iPad and Apple Vision Pro that would put it in the share s
 and PDF, so there it declares only database types (`TABLET_FALLBACK_TYPE`). A database with an
 unusual extension opens from Tablet's own file browser, which still offers every file.
 
+iOS never finishes opening a document from iCloud Drive when it finds an unresolved conflict first:
+the launch screen stays over the window. `ConflictedDocuments` asks such a document to open, which
+shows the current version.
+
 ### What each platform has
 
 | | Mac | iPhone, iPad, Apple Vision Pro |

@@ -79,6 +79,13 @@ private final class FileAccess {
 /// makes a window for it, as when Tablet launches, but drops one sent to a window that exists.
 final class SceneConnector: NSObject, UIApplicationDelegate {
     func application(
+        _ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil
+    ) -> Bool {
+        ConflictedDocuments.shared.startOpening()
+        return true
+    }
+
+    func application(
         _ application: UIApplication, configurationForConnecting session: UISceneSession, options: UIScene.ConnectionOptions
     ) -> UISceneConfiguration {
         let configuration = UISceneConfiguration(name: nil, sessionRole: session.role)
