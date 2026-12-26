@@ -31,7 +31,7 @@
       "name": "Products",
       "children": [
         { "path": "<PRODUCTS>/Tablet.app", "id": "7AB1E0000000000000000001", "type": "wrapper.application", "index": false },
-        { "path": "<PRODUCTS>/TabletQuickLook.appex", "id": "7AB1E0000000000000000002", "type": "wrapper.app-extension", "index": false, "target-membership": [ { "build-phase": "Tablet/copy/Embed Foundation Extensions", "code-sign-on-copy": true } ] },
+        { "path": "<PRODUCTS>/TabletQuickLook.appex", "id": "7AB1E0000000000000000002", "type": "wrapper.app-extension", "index": false, "target-membership": [ { "build-phase": "Tablet/copy/Embed Foundation Extensions", "platforms": [ "ios", "macos" ], "code-sign-on-copy": true } ] },
       ],
     },
   ],

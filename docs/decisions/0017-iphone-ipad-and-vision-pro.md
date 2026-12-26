@@ -75,7 +75,7 @@ shows the current version.
 | Compare | A window | A sheet |
 | Inspector | A column | A column on iPad, a panel on Apple Vision Pro, and a sheet with its own bar on iPhone |
 | Query editor | A split view, with a completion menu | A split view on iPad and Apple Vision Pro. On iPhone, results in a sheet over the SQL, or beside it in landscape. Run and History are in the toolbar, and completions in a row below the SQL |
-| Quick Look extension | Finder | Files |
+| Quick Look extension | Finder | Files, except on Apple Vision Pro, where the App Store doesn't accept one |
 | iOS Simulator databases, MCP server | Yes | No |
 
 ### Query results on iPhone
