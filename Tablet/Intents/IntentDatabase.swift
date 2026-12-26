@@ -100,7 +100,7 @@ nonisolated struct IntentDatabase {
     /// Writes the rows of `query` to a file, and reads the first few to show.
     func result(of query: BrowseQuery, description: TableDescription, name: String, format: RowFormat) async throws -> RowsResult {
         let database = self.database
-        let url = try IntentFiles.makeURL(name: name, fileExtension: format.fileExtension)
+        let url = try TemporaryFiles.makeURL(in: "Intents", name: name, fileExtension: format.fileExtension)
         let count = try await withTimeout { try await database.export(query, as: format, to: url) }
         let shown = min(count, Self.previewRows)
         let values = shown == 0 ? [] : try await withTimeout { try await database.fetchValues(query, at: (0..<shown).map(RowLocator.position)) }
@@ -164,11 +164,11 @@ nonisolated extension RowFormat {
     }
 }
 
-/// Files that actions return. Each action writes to a new folder, and folders older than a day
-/// are removed the next time an action runs.
-nonisolated enum IntentFiles {
-    static func makeURL(name: String, fileExtension: String) throws -> URL {
-        let root = URL.temporaryDirectory.appending(path: "Intents", directoryHint: .isDirectory)
+/// Files that actions return, and exports to share. Each goes in a new folder, so it keeps its
+/// name, and folders older than a day are removed the next time one is made.
+nonisolated enum TemporaryFiles {
+    static func makeURL(in directory: String, name: String, fileExtension: String) throws -> URL {
+        let root = URL.temporaryDirectory.appending(path: directory, directoryHint: .isDirectory)
         removeOld(in: root)
         let folder = root.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

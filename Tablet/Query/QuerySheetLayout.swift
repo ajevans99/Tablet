@@ -50,6 +50,7 @@ struct QuerySheetLayout: View {
         .onChange(of: query.isRunning) { runningChanged() }
         .onChange(of: query.isFocused) { focusChanged() }
         .onChange(of: query.assistant.panel) { assistantChanged() }
+        .onChange(of: session.export.map(ObjectIdentifier.init)) { exportChanged() }
         .sheet(isPresented: .constant(session.showsResultsSheet)) {
             QueryResultsSheet(session: session, query: query)
                 .presentationDetents(heights.detents, selection: $position[in: heights])
@@ -83,6 +84,14 @@ struct QuerySheetLayout: View {
         if query.assistant.panel != nil, position == .full { position = .belowSQL }
     }
 
+    /// Makes room for the exported file, which shows over the rows.
+    private func exportChanged() {
+        guard session.export != nil else { return }
+        positionBeforeEditing = nil
+        if query.isFocused { Platform.dismissKeyboard() }
+        if position == .bar { position = .belowSQL }
+    }
+
     private func focusChanged() {
         if query.isFocused {
             positionBeforeEditing = position
@@ -100,7 +109,8 @@ enum ResultsPosition: CaseIterable {
 
     /// The heights of the positions, for an editor and its text.
     struct Heights: Hashable {
-        var bar: CGFloat = 68
+        /// Room for the sheet's own bar, with the same space below its buttons as above them.
+        var bar: CGFloat = 76
         var belowSQL: CGFloat
         var full: CGFloat
 
@@ -135,12 +145,17 @@ private struct QueryResultsSheet: View {
     var session: DatabaseSession
     var query: QueryEditor
     @FocusState private var filterFocused: Bool
+    /// Whether there's only room for the bar, which the rows and what floats over them would overlap.
+    @State private var isCollapsed = false
 
     var body: some View {
         NavigationStack {
             QueryResults(session: session, query: query, isInSheet: true)
                 .modifier(NoticeOverlay(session: session))
-                .modifier(ResultsFilter(session: session, isAvailable: query.result != nil, isFocused: $filterFocused))
+                .modifier(HiddenWhenCollapsed(isCollapsed: isCollapsed))
+                .modifier(
+                    ResultsFilter(session: session, isAvailable: query.result != nil, isCollapsed: isCollapsed, isFocused: $filterFocused)
+                )
                 .navigationTitle(title)
                 .windowSubtitle(subtitle)
                 .toolbarTitleDisplayMode(.inline)
@@ -155,6 +170,7 @@ private struct QueryResultsSheet: View {
                     }
                 }
         }
+        .onGeometryChange(for: Bool.self, of: { $0.size.height < 130 }) { isCollapsed = $0 }
         .modifier(SessionModals(session: session, isActive: true, isCompact: true))
     }
 
@@ -170,17 +186,34 @@ private struct QueryResultsSheet: View {
     }
 }
 
+/// Fades out what's below the sheet's bar as the sheet is lowered to it.
+private struct HiddenWhenCollapsed: ViewModifier {
+    var isCollapsed: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(isCollapsed ? 0 : 1)
+            .animation(.easeInOut(duration: 0.15), value: isCollapsed)
+            .allowsHitTesting(!isCollapsed)
+            .accessibilityHidden(isCollapsed)
+    }
+}
+
 /// The filter field, as a button in the sheet's bar, once there are rows to filter.
 private struct ResultsFilter: ViewModifier {
     var session: DatabaseSession
     var isAvailable: Bool
+    var isCollapsed: Bool
     var isFocused: FocusState<Bool>.Binding
 
     func body(content: Content) -> some View {
         if isAvailable {
             content
                 .modifier(FilterField(model: session.filterBar, isFocused: isFocused, showsSuggestions: false))
-                .overlay(alignment: .bottom) { DescribedFilterButton(model: session.filterBar) }
+                .overlay(alignment: .bottom) {
+                    DescribedFilterButton(model: session.filterBar)
+                        .modifier(HiddenWhenCollapsed(isCollapsed: isCollapsed))
+                }
                 .searchToolbarBehavior(.minimize)
                 .toolbar { DefaultToolbarItem(kind: .search, placement: .topBarLeading) }
         } else {

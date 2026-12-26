@@ -73,6 +73,7 @@ shows the current version.
 | Commands | Menu bar | More menu, plus the menu bar on iPad |
 | Settings | Settings window | A sheet that also has About and Help |
 | Compare | A window | A sheet |
+| Export | Asks where to save; progress and Show in Finder are in the status bar | Writes a temporary file; progress and Share are in a card over the rows (`ExportCard`) |
 | Inspector | A column | A column on iPad, a panel on Apple Vision Pro, and a sheet with its own bar on iPhone |
 | Query editor | A split view, with a completion menu | A split view on iPad and Apple Vision Pro. On iPhone, results in a sheet over the SQL, or beside it in landscape. Run and History are in the toolbar, and completions in a row below the SQL |
 | Quick Look extension | Finder | Files, except on Apple Vision Pro, where the App Store doesn't accept one |
@@ -83,7 +84,8 @@ shows the current version.
 The results are a system sheet, so its glass, corners and gestures are iOS's own. It appears once a
 query runs and can't be dismissed, only lowered. It rests at three heights: a bar with the row count
 and timing, just below the last line of SQL, or just below the toolbar, which keeps Run in reach.
-Editing the SQL lowers it, and running raises it. An error with no earlier rows gets a short sheet.
+Editing the SQL lowers it, and running raises it. Exporting raises it too, to show the file.
+An error with no earlier rows gets a short sheet.
 
 A view can't present a sheet while it's presenting another, so while the results are up, the results
 sheet presents the inspector, Settings, comparisons and alerts (`SessionModals`). The filter field

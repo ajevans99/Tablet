@@ -88,7 +88,7 @@ extension DatabaseSession {
     }
 }
 
-/// The session's notice, over the bottom of the rows.
+/// The session's notice, over the bottom of the rows. Except on the Mac, its export is there too.
 struct NoticeOverlay: ViewModifier {
     var session: DatabaseSession
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -96,21 +96,34 @@ struct NoticeOverlay: ViewModifier {
     func body(content: Content) -> some View {
         content
             .overlay(alignment: .bottom) {
-                if let notice = session.notice {
-                    NoticeView(notice: notice) { session.dismissNotice(notice.id) }
-                        // Each notice is a view of its own, so a newer one replaces it with a
-                        // transition and gets its full time on screen.
-                        .id(notice.id)
-                        // Above the status bar.
-                        .padding(.bottom, 38)
-                        .padding(.horizontal, 16)
-                        .transition(
-                            reduceMotion
-                                ? .opacity
-                                : .move(edge: .bottom).combined(with: .opacity).combined(with: .scale(scale: 0.96, anchor: .bottom)))
+                VStack(spacing: 8) {
+                    if let notice = session.notice {
+                        NoticeView(notice: notice) { session.dismissNotice(notice.id) }
+                            // Each notice is a view of its own, so a newer one replaces it with a
+                            // transition and gets its full time on screen.
+                            .id(notice.id)
+                            .padding(.horizontal, 16)
+                            .transition(
+                                reduceMotion
+                                    ? .opacity
+                                    : .move(edge: .bottom).combined(with: .opacity).combined(with: .scale(scale: 0.96, anchor: .bottom)))
+                    }
+                    #if !os(macOS)
+                    if let job = session.export {
+                        ExportCard(job: job) { session.export = nil }
+                            .id(ObjectIdentifier(job))
+                            .padding(.horizontal, 12)
+                            .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                    }
+                    #endif
                 }
+                // Above the status bar.
+                .padding(.bottom, StatusBar.height + 12)
             }
             .animation(reduceMotion ? .easeInOut(duration: 0.2) : .snappy(duration: 0.25), value: session.notice)
+            #if !os(macOS)
+        .animation(reduceMotion ? .easeInOut(duration: 0.2) : .snappy(duration: 0.3), value: session.export.map(ObjectIdentifier.init))
+            #endif
     }
 }
 
@@ -328,6 +341,26 @@ struct StatusBar: View {
     var isFloating = false
     @AppStorage(Preferences.showsPerformanceDetailsKey) private var showsPerformanceDetails = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    #if !os(macOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    #endif
+
+    #if os(macOS)
+    static let height: CGFloat = 26
+    #else
+    /// Taller than on the Mac, for a button that's tapped rather than clicked.
+    static let height: CGFloat = 36
+    #endif
+
+    /// Whether what's going on needs the room of the details that are always there, as on iPhone.
+    private var omitsDetails: Bool {
+        #if os(macOS)
+        false
+        #else
+        sizeClass == .compact
+            && (session.arrival(for: grid) != nil || grid.sort != nil || grid.loadError != nil || isShowingProgress)
+        #endif
+    }
 
     /// Whether there's more to say than the counts, for a place that shows those elsewhere.
     static func hasActivity(session: DatabaseSession, grid: GridModel) -> Bool {
@@ -335,7 +368,7 @@ struct StatusBar: View {
         case .running, .failed: return true
         case .idle, .done: break
         }
-        return session.export != nil || grid.sort != nil || grid.loadError != nil || session.arrival(for: grid) != nil
+        return grid.sort != nil || grid.loadError != nil || session.arrival(for: grid) != nil
             || UserDefaults.standard.bool(forKey: Preferences.showsPerformanceDetailsKey)
     }
 
@@ -348,16 +381,28 @@ struct StatusBar: View {
                 Text(Self.rowCountText(for: grid))
                     .monospacedDigit()
                     .contentTransition(.numericText())
-                Text(Self.columnCountText(for: grid))
+                    .layoutPriority(1)
+                if !omitsDetails {
+                    Text(Self.columnCountText(for: grid))
+                }
             }
             if let arrival = session.arrival(for: grid) {
                 Button {
                     session.goBack()
                 } label: {
                     Label("From \(arrival.origin)", systemImage: "arrow.uturn.backward")
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 1)
-                        .background(.quaternary, in: .capsule)
+                        #if os(macOS)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 1)
+                    .background(.quaternary, in: .capsule)
+                        #else
+                    .labelIconToTitleSpacing(5)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(.quaternary, in: .capsule)
+                    .frame(height: Self.height)
+                    .contentShape(.rect)
+                        #endif
                 }
                 .buttonStyle(.plain)
                 .help(
@@ -394,18 +439,24 @@ struct StatusBar: View {
                 Spacer(minLength: 8)
             }
             RefreshStatus(date: session.lastRefresh)
+            #if os(macOS)
             if let job = session.export {
                 ExportStatus(job: job)
                     .transition(appearing)
             }
+            #endif
             progress
-            if showsPerformanceDetails, let fetch = grid.lastFetch {
+            if showsPerformanceDetails, !omitsDetails, let fetch = grid.lastFetch {
                 Text("Page \(fetch.page + 1) in \(fetch.milliseconds, format: .number.precision(.fractionLength(1))) ms")
                     .monospacedDigit()
                     .help("Last page query, positioned by \(fetch.strategy)")
             }
         }
+        #if os(macOS)
         .font(.caption)
+        #else
+        .font(.footnote)
+        #endif
         .foregroundStyle(.secondary)
         .lineLimit(1)
         .modifier(StatusBarBackground(isFloating: isFloating))
@@ -510,14 +561,15 @@ private struct StatusBarBackground: ViewModifier {
         } else {
             content
                 .padding(.horizontal, 12)
-                .frame(height: 26)
+                .frame(height: StatusBar.height)
                 .background(.bar)
                 .overlay(alignment: .top) { Divider() }
         }
     }
 }
 
-/// An export's progress, then its result, in the status bar.
+#if os(macOS)
+/// An export's progress, then its result, in the status bar. Elsewhere it's in an `ExportCard`.
 private struct ExportStatus: View {
     var job: ExportJob
 
@@ -548,30 +600,10 @@ private struct ExportStatus: View {
                 )
                 .symbolEffectOnAppear(.bounce)
                 .help(job.url.path(percentEncoded: false))
-                #if os(macOS)
                 Button("Show in Finder") { job.showInFinder() }
                     .buttonStyle(.link)
-                #else
-                if let saved = job.savedURL {
-                    Text("Saved to “\(saved.deletingLastPathComponent().lastPathComponent)”")
-                } else {
-                    ShareLink(item: job.url) {
-                        Label("Share", systemImage: "square.and.arrow.up")
-                    }
-                    Button("Save to Files", systemImage: "folder") { isSaving = true }
-                        .fileMover(isPresented: $isSaving, file: job.url) { result in
-                            if case .success(let url) = result { job.savedURL = url }
-                        }
-                }
-                #endif
             }
         }
-        #if !os(macOS)
-        .labelStyle(.titleAndIcon)
-        #endif
     }
-
-    #if !os(macOS)
-    @State private var isSaving = false
-    #endif
 }
+#endif

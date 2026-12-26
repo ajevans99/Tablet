@@ -6,7 +6,8 @@ import UniformTypeIdentifiers
 import AppKit
 #endif
 
-/// One export of a table's rows to a file, shown in the status bar while it runs.
+/// One export of a table's rows to a file, shown while it runs in the Mac's status bar, or in an
+/// `ExportCard`.
 @Observable
 final class ExportJob {
     enum State: Equatable {
@@ -37,15 +38,8 @@ final class ExportJob {
         NSWorkspace.shared.activateFileViewerSelecting([url])
     }
     #else
-    /// Where the file went after Save to Files, which moves it out of the temporary folder.
-    var savedURL: URL?
-
-    /// A folder of its own in the temporary directory, so the file keeps the table's name.
-    static func temporaryURL(for name: String, format: RowFormat) throws -> URL {
-        let folder = URL.temporaryDirectory.appending(path: "Exports/\(UUID().uuidString)", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        return folder.appending(path: "\(name).\(format.fileExtension)", directoryHint: .notDirectory)
-    }
+    /// The finished file's size, such as 2 KB.
+    private(set) var fileSize: String?
     #endif
 
     /// Writes `query` on a connection of its own, so browsing carries on meanwhile.
@@ -60,6 +54,9 @@ final class ExportJob {
             do {
                 let count = try await written
                 rowsWritten = count
+                #if !os(macOS)
+                fileSize = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize?.formatted(.byteCount(style: .file))
+                #endif
                 state = .finished(rows: count)
                 onEnd(self, nil)
             } catch {
@@ -85,7 +82,7 @@ extension DatabaseSession {
 
     /// Asks where to save, then exports every row the grid's query selects (its filter, sort
     /// and limit) in full. On iPhone, iPad and Apple Vision Pro, exports to a temporary file
-    /// first; the status bar then offers to share it or save it to Files.
+    /// first, which a card over the rows then offers to share.
     func exportRows(as format: RowFormat) {
         guard let grid, !isExporting else { return Platform.beep() }
         let query = grid.query
@@ -110,7 +107,7 @@ extension DatabaseSession {
         }
         #else
         do {
-            let url = try ExportJob.temporaryURL(for: query.table.name, format: format)
+            let url = try TemporaryFiles.makeURL(in: "Exports", name: query.table.name, fileExtension: format.fileExtension)
             startExport(query, as: format, to: url, expectedRows: expected)
         } catch {
             presentAlert(String(localized: "Couldn’t Export “\(query.table.name)”"), message: error.localizedDescription)
@@ -127,12 +124,13 @@ extension DatabaseSession {
             case nil:
                 Analytics.send(.rowsExported(format))
                 Platform.play(.success)
-                // Leave "Exported" showing for a while, unless another export replaced it. Without
-                // Finder, the status bar is where the file is shared from, so it stays longer.
+                // Leave the result showing for a while, unless another export replaced it. Without
+                // Finder, it's where the file is shared from, so it stays longer.
                 #if os(macOS)
                 let shownFor = Duration.seconds(12)
                 #else
                 let shownFor = Duration.seconds(120)
+                Platform.announce(String(localized: "Exported “\(url.lastPathComponent)”"))
                 #endif
                 tasks[.exportStatus] = Task { [weak self] in
                     try? await Task.sleep(for: shownFor)
