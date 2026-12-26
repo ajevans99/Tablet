@@ -5,8 +5,9 @@ import SwiftUI
 
 struct OpenDatabaseIntent: OpenIntent {
     static let title: LocalizedStringResource = "Open Database"
+    // App Store Connect rejects descriptions that name Apple or its devices (ITMS-90626).
     static let description = IntentDescription(
-        "Opens a database in Tablet. On iPhone, iPad and Apple Vision Pro, the database must already be open.")
+        "Opens a database in Tablet. On some devices, you need to open it in Tablet yourself first.")
     #if os(macOS)
     static let supportedModes: IntentModes = .foreground(.immediate)
     #else
@@ -26,7 +27,7 @@ struct OpenDatabaseIntent: OpenIntent {
 struct OpenTableIntent: OpenIntent {
     static let title: LocalizedStringResource = "Show Table"
     static let description = IntentDescription(
-        "Shows a table or view in Tablet. On iPhone, iPad and Apple Vision Pro, its database must already be open.")
+        "Shows a table or view in Tablet. On some devices, you need to open its database in Tablet yourself first.")
     #if os(macOS)
     static let supportedModes: IntentModes = .foreground(.immediate)
     #else

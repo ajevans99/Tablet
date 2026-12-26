@@ -6,7 +6,7 @@ import SwiftUI
 struct AskDatabaseIntent: AppIntent {
     static let title: LocalizedStringResource = "Ask About Database"
     static let description = IntentDescription(
-        "Answers a question about a database. Apple Intelligence writes a read-only SQL query on your device, and Tablet runs it.",
+        "Answers a question about a database. Tablet writes a read-only SQL query on your device, then runs it.",
         resultValueName: "Rows")
     static let supportedModes: IntentModes = .background
 
