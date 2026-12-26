@@ -51,6 +51,7 @@ extension DatabaseSession {
         query.result?.grid.resume()
         filterBar.attach(query.result?.grid)
         loadCompletionCatalog()
+        diagnoseSoon(query)
     }
 
     /// Shows the selected table again, if a query was showing.
@@ -111,7 +112,10 @@ extension DatabaseSession {
     }
 
     private func observe(_ query: QueryEditor) {
-        query.onChange = { [weak self] in self?.saveQueriesSoon() }
+        query.onChange = { [weak self, weak query] in
+            self?.saveQueriesSoon()
+            if let query { self?.diagnoseSoon(query) }
+        }
     }
 
     // MARK: Running
@@ -136,6 +140,7 @@ extension DatabaseSession {
     private func run(_ statement: String, in query: QueryEditor, keeping kept: QuerySpec? = nil, announcesEnd: Bool = false) {
         let database = self.database
         let name = query.name
+        let sql = query.sql
         let started = ContinuousClock.now
         query.begin(
             Task { [weak self, weak query] in
@@ -163,7 +168,9 @@ extension DatabaseSession {
                     self.attachFilterBar(grid)
                 } catch is CancellationError {
                 } catch {
-                    query?.fail(error.localizedDescription)
+                    let diagnostics = await self?.diagnostics(for: sql)
+                    guard !Task.isCancelled else { return }
+                    query?.fail(error.localizedDescription, diagnostics: query?.sql == sql ? diagnostics : nil)
                     if announcesEnd { Platform.play(.error) }
                 }
             })
@@ -231,6 +238,23 @@ extension DatabaseSession {
         DatabaseMemory.update(recordID) { $0.holdsWork = !queries.isEmpty }
     }
 
+    // MARK: Diagnostics
+
+    /// Checks the query's SQL once typing pauses.
+    private func diagnoseSoon(_ query: QueryEditor) {
+        guard query.id == activeQueryID else { return }
+        tasks[.diagnostics] = Task { [weak self, weak query] in
+            guard (try? await Task.sleep(for: .milliseconds(400))) != nil, let sql = query?.sql,
+                let diagnostics = await self?.diagnostics(for: sql), !Task.isCancelled, let query, query.sql == sql
+            else { return }
+            query.show(diagnostics)
+        }
+    }
+
+    private func diagnostics(for sql: String) async -> [SQLDiagnostic]? {
+        try? await (backgroundDatabase ?? database).diagnose(sql, catalog: completionCatalog)
+    }
+
     // MARK: Completion
 
     /// Fills the editor's completions: table names at once, their columns and keys in the background.
@@ -242,7 +266,10 @@ extension DatabaseSession {
         tasks[.completions] = Task { [weak self] in
             // Tables whose module is missing can't be described; their names still complete.
             guard let descriptions = try? await database.describeEach(relations) else { return }
-            self?.completionCatalog = SQLCompletionCatalog(names: relations.map(\.name), describing: descriptions)
+            guard let self else { return }
+            completionCatalog = SQLCompletionCatalog(names: relations.map(\.name), describing: descriptions)
+            // The names to suggest are known now.
+            if let activeQuery { diagnoseSoon(activeQuery) }
         }
     }
 }

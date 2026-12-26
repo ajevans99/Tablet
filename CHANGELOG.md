@@ -47,7 +47,7 @@ The first public release: a native SQLite browser for macOS 27 on Apple silicon.
 - SQL queries (⌥⌘N): an editor with syntax highlighting that runs the statement at the insertion
   point (⌘Return); completion of columns, clauses, and whole joins from foreign keys, in a bar above
   the keyboard on iPhone and iPad; Format (⌥⌘L), which also lays out what Apple Intelligence writes;
-  results in the same grid, with sorting,
+  underlined mistakes, with plain explanations and fixes you can apply with a click; results in the same grid, with sorting,
   filters, export, and followable foreign keys; `PRAGMA` and `EXPLAIN` output; and saved queries
   and history for each database.
 - Apple Intelligence, on your device: describe the rows you want and get SQL to check and run,

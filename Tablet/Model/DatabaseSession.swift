@@ -84,7 +84,7 @@ final class DatabaseSession {
 
     enum Work: Hashable {
         case selection, structure, badges, paletteColumns, completions, copy, querySave
-        case watch, file, refresh, exportStatus, memory
+        case watch, file, refresh, exportStatus, memory, diagnostics
         /// Following a foreign key, or showing the rows that refer to one. A newer jump
         /// replaces one still reading its row.
         case navigation

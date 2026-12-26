@@ -29,6 +29,8 @@ struct QuerySheetLayout: View {
                 bottomInset: showsResults && !query.isFocused ? heights.belowSQL : 0,
                 onTextHeightChange: { textHeight = $0 }
             )
+            // The results sheet covers it, and has the message for what failed to run.
+            .modifier(DiagnosticOverlay(query: query, isHidden: showsResults && !query.isFocused, includesFailure: true))
         }
         // At full height the sheet covers all but the SQL's edges.
         .opacity(position == .full && session.showsResultsSheet ? 0 : 1)

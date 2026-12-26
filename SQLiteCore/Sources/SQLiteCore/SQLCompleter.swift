@@ -61,6 +61,18 @@ struct SQLOutline {
 
     // MARK: Sources
 
+    /// What the queries around `index` read, the innermost first.
+    func visibleSources(at index: Int) -> [[Source]] {
+        var tables: [Table] = []
+        var result: [[Source]] = []
+        for range in [0..<words.count] + parentheses(around: index).map(contents) {
+            guard range.lowerBound == 0 || isQuery(range) else { continue }
+            tables = withTables(of: range, outer: tables)
+            result.append(sources(of: select(around: index, in: range), with: tables))
+        }
+        return result.reversed()
+    }
+
     /// What the `SELECT` in `range` reads.
     func sources(of select: Range<Int>, with tables: [Table], depth: Int = 0) -> [Source] {
         let pieces = pieces(select)
@@ -288,7 +300,7 @@ struct SQLCompleter {
         {
             text = " " + text
         }
-        if style == .taps, candidate.addsSpace, !position.precedesSpace { text += " " }
+        if candidate.addsSpace, position.takesSpace { text += " " }
         return SQLCompletion(kind: candidate.kind, label: candidate.label, text: text, replacing: replacing)
     }
 
@@ -460,17 +472,7 @@ struct SQLCompleter {
 
     // MARK: Names
 
-    /// What the queries around the cursor read, the innermost first.
-    private var visibleSources: [[SQLOutline.Source]] {
-        var tables: [SQLOutline.Table] = []
-        var result: [[SQLOutline.Source]] = []
-        for range in [0..<words.count] + outline.parentheses(around: index).map(outline.contents) {
-            guard range.lowerBound == 0 || outline.isQuery(range) else { continue }
-            tables = outline.withTables(of: range, outer: tables)
-            result.append(outline.sources(of: outline.select(around: index, in: range), with: tables))
-        }
-        return result.reversed()
-    }
+    private var visibleSources: [[SQLOutline.Source]] { outline.visibleSources(at: index) }
 
     private func expression(isValue: Bool = false) -> [Candidate] {
         let sources = visibleSources

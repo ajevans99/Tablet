@@ -29,13 +29,29 @@ final class QueryEditor: Identifiable {
 
     let id: UUID
     var name: String { didSet { if name != oldValue { onChange?() } } }
-    var sql: String { didSet { if sql != oldValue { onChange?() } } }
+    var sql: String {
+        didSet {
+            guard sql != oldValue else { return }
+            moveDiagnostics(from: oldValue)
+            onChange?()
+        }
+    }
     private(set) var status = Status.idle
+    /// What was wrong with the SQL that failed to run, until it changes.
+    private(set) var failure: SQLDiagnostic?
     private(set) var result: Result?
+    /// What SQLite won't accept in the SQL, to underline. While it's being typed, what's still being
+    /// typed isn't among them.
+    private(set) var diagnostics: [SQLDiagnostic] = []
+    /// The one the cursor is at, or else the first in its statement.
+    private(set) var currentDiagnostic: SQLDiagnostic?
+    @ObservationIgnored private var allDiagnostics: [SQLDiagnostic] = []
     private(set) var replacement: Replacement?
     #if !os(macOS)
     /// Whether its SQL is being edited.
-    var isFocused = false
+    var isFocused = false { didSet { if isFocused != oldValue { updateVisibleDiagnostics() } } }
+    /// Whether completions cover the bottom of the editor.
+    var showsCompletions = false
     /// The requests for focus already met, so an editor made again, as after a rotation, doesn't
     /// repeat the last one.
     @ObservationIgnored var metFocusRequests = 0
@@ -43,7 +59,9 @@ final class QueryEditor: Identifiable {
     /// Bumped to move keyboard focus to the editor.
     private(set) var focusRequests = 0
     /// The editor's selection, in UTF-16 units, kept while something else is showing.
-    @ObservationIgnored var selectedRange = NSRange(location: 0, length: 0)
+    @ObservationIgnored var selectedRange = NSRange(location: 0, length: 0) {
+        didSet { if selectedRange != oldValue, !allDiagnostics.isEmpty { updateVisibleDiagnostics() } }
+    }
     /// Each query has its own undo history, so Undo never reaches into another query's text.
     @ObservationIgnored let undoManager = UndoManager()
     /// What Apple Intelligence is doing for the query.
@@ -61,16 +79,85 @@ final class QueryEditor: Identifiable {
     var isRunning: Bool { status == .running }
 
     /// What Run runs: the selected text, or else the statement around the cursor.
-    func statementToRun() -> String {
+    func statementToRun() -> String { (sql as NSString).substring(with: rangeToRun) }
+
+    private var rangeToRun: NSRange {
         let text = sql as NSString
         let selection = NSIntersectionRange(selectedRange, NSRange(location: 0, length: text.length))
-        if selection.length > 0, !text.substring(with: selection).allSatisfy(\.isWhitespace) {
-            return text.substring(with: selection)
+        if selection.length > 0, !text.substring(with: selection).allSatisfy(\.isWhitespace) { return selection }
+        return rangeOfStatement ?? NSRange(location: 0, length: text.length)
+    }
+
+    /// The statement around the cursor.
+    private var rangeOfStatement: NSRange? {
+        let location = min(selectedRange.location, (sql as NSString).length)
+        guard let caret = Range(NSRange(location: location, length: 0), in: sql)?.lowerBound else { return nil }
+        return SQLScript.statement(at: caret, in: sql).map { NSRange($0, in: sql) }
+    }
+
+    // MARK: Diagnostics
+
+    func show(_ diagnostics: [SQLDiagnostic]) {
+        allDiagnostics = diagnostics
+        updateVisibleDiagnostics()
+    }
+
+    /// Replaces the part of the SQL that `fix` corrects, as one change that Undo reverts.
+    func apply(_ fix: SQLDiagnostic.Fix) {
+        let length = (sql as NSString).length
+        guard fix.range.upperBound <= length else { return }
+        let text = (sql as NSString).replacingCharacters(in: NSRange(fix.range), with: fix.text)
+        var cursor = min(selectedRange.location, length)
+        if cursor >= fix.range.upperBound {
+            cursor += fix.text.utf16.count - fix.range.count
+        } else if cursor > fix.range.lowerBound {
+            cursor = fix.range.lowerBound + fix.text.utf16.count
         }
-        guard let caret = Range(NSRange(location: min(selectedRange.location, text.length), length: 0), in: sql)?.lowerBound,
-            let statement = SQLScript.statement(at: caret, in: sql)
-        else { return sql }
-        return String(sql[statement])
+        sql = text
+        replacement = Replacement(text: text, cursor: cursor)
+        if case .failed = status { status = .idle }
+    }
+
+    private func updateVisibleDiagnostics() {
+        #if os(macOS)
+        let isEditing = true
+        #else
+        let isEditing = isFocused
+        #endif
+        let statement = rangeOfStatement.map { $0.location...NSMaxRange($0) }
+        let cursor = selectedRange.location
+        let visible = allDiagnostics.filter { diagnostic in
+            // What failed to run stays marked until it's changed.
+            guard isEditing, diagnostic != failure else { return true }
+            let isInStatement = statement?.contains(diagnostic.range.lowerBound) == true
+            return !(diagnostic.isUnfinished && isInStatement) && diagnostic.range.upperBound != cursor
+        }
+        if diagnostics != visible { diagnostics = visible }
+        let current =
+            visible.first { $0.range.lowerBound <= cursor && cursor <= $0.range.upperBound }
+            ?? visible.first { statement?.contains($0.range.lowerBound) == true }
+        if currentDiagnostic != current { currentDiagnostic = current }
+    }
+
+    /// Keeps the diagnostics by their words until the SQL is checked again, except where it changed.
+    private func moveDiagnostics(from old: String) {
+        failure = nil
+        guard !allDiagnostics.isEmpty else { return }
+        let (before, after) = (Array(old.utf16), Array(sql.utf16))
+        let start = zip(before, after).prefix { $0 == $1 }.count
+        let end = zip(before.reversed(), after.reversed()).prefix { $0 == $1 }.count
+        let changed = start...max(before.count - end, start)
+        let shift = after.count - before.count
+        allDiagnostics = allDiagnostics.compactMap { diagnostic in
+            var diagnostic = diagnostic
+            if diagnostic.range.upperBound < changed.lowerBound { return diagnostic }
+            guard diagnostic.range.lowerBound > changed.upperBound else { return nil }
+            diagnostic.range = diagnostic.range.lowerBound + shift..<diagnostic.range.upperBound + shift
+            // Its fix may be on the other side of the change. The next check brings it back.
+            diagnostic.fix = nil
+            return diagnostic
+        }
+        updateVisibleDiagnostics()
     }
 
     func replaceText(with text: String) {
@@ -127,9 +214,13 @@ final class QueryEditor: Identifiable {
         task = nil
     }
 
-    func fail(_ message: String) {
-        status = .failed(message)
+    /// - Parameter diagnostics: What's wrong with the SQL, if it hasn't changed since it ran.
+    func fail(_ message: String, diagnostics: [SQLDiagnostic]? = nil) {
+        let range = rangeToRun
+        failure = diagnostics?.first { range.location <= $0.range.lowerBound && $0.range.lowerBound <= NSMaxRange(range) }
+        status = .failed(failure?.message ?? message)
         task = nil
+        if let diagnostics { show(diagnostics) }
     }
 
     /// Stops a statement that's still running; the rows from before stay.

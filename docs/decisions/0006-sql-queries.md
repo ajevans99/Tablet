@@ -72,6 +72,12 @@ named `desc`.
   depend on how the SQL was laid out before, and formatting it again changes nothing. Statements
   that aren't queries, or whose parentheses or quotes don't match, are left alone.
 
+- **Diagnostics** come from SQLite itself. `diagnose(_:catalog:)` compiles each statement, without
+  running it, once typing pauses, and reads the message and `sqlite3_error_offset`. `SQLDiagnoser`
+  then says what's wrong in plain words. Where it can, it offers a fix: a missing semicolon, an extra
+  comma, a misspelled name. A corrected keyword is offered only if SQLite gets further with it. The
+  statement being typed isn't marked for what more typing could solve, such as having no `FROM` yet.
+
 [syntaqlite](https://github.com/LalitMaganti/syntaqlite), which uses SQLite's own grammar, was tried
 first (0.14.0). Its formatter is good, but its completion offered nothing after `alias.` and crashed
 after text that isn't ASCII, and it would add a Rust build to a project that needs only Xcode.
@@ -88,7 +94,7 @@ after text that isn't ASCII, and it would add a Rust build to a project that nee
 
 ## Revisit when
 
-- The editor should mark errors as you type, which takes a real parser.
+- SQLite stops at a statement's first error. Marking the others too would take a parser.
 - Editing arrives: the read-only check moves from a guard to a mode.
 - People run queries slow enough that re-running them for sorting hurts: snapshot the result into
   a temporary table on a separate connection.

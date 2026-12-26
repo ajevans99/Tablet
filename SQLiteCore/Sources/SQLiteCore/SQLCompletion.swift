@@ -7,7 +7,8 @@ public struct SQLCompletion: Sendable, Hashable {
     public var kind: Kind
     /// What to show, such as `title` or `JOIN authors ON authors.id = books.author_id`.
     public var label: String
-    /// What to put in place of ``replacing``.
+    /// What to put in place of ``replacing``. It ends with a space if something else can follow, and
+    /// what's there already doesn't make that wrong, as a comma or another space would.
     public var text: String
     /// The part of the SQL to replace, in UTF-16 units: what's typed of the word at the cursor.
     public var replacing: Range<Int>
@@ -57,8 +58,8 @@ public struct SQLCompletionCatalog: Sendable {
     public enum Style: Sendable {
         /// From a menu, for the word being typed.
         case menu
-        /// One tap after another. Each ends with the space the next one needs, and there are also
-        /// commas, operators and what can follow a word that's complete.
+        /// One tap after another. There are also commas, operators and what can follow a word that's
+        /// complete.
         case taps
     }
 
@@ -120,9 +121,10 @@ struct SQLCursor {
     var replacing: Range<Int>
     /// Where the space before the cursor starts.
     var spaceStart: Int
-    /// Whether there's space, or nothing, on each side of the cursor.
+    /// Whether there's space, or nothing, before the cursor.
     var followsSpace: Bool
-    var precedesSpace: Bool
+    /// Whether a space can go after the cursor.
+    var takesSpace: Bool
 
     /// `nil` in a comment, in a number, or in the middle of a word.
     init?(_ sql: String, at cursor: Int) {
@@ -134,7 +136,7 @@ struct SQLCursor {
         replacing = cursor..<cursor
         spaceStart = cursor
         followsSpace = true
-        precedesSpace = next.map { $0.properties.isWhitespace } ?? false
+        takesSpace = next.map { !" \t,;.()".unicodeScalars.contains($0) } ?? true
         var rest = sql[caret...]
         if let last = before.last {
             followsSpace = last.kind == .whitespace

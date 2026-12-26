@@ -86,7 +86,13 @@ import Testing
 
     @Test func quotesNamesAndReplacesWhatWasTyped() throws {
         let bare = try #require(try completions("SELECT in p|").first { $0.label == "in print" } ?? completions("SELECT pri| FROM books").last)
-        #expect(bare.text == "\"in print\"")
+        #expect(bare.text == "\"in print\" ")
+        // A space follows at the end of the SQL or of a line, but not where there's something already.
+        #expect(try completions("SELECT * FROM au|").first?.text == "authors ")
+        #expect(try completions("SELECT * FROM au|\nWHERE 1").first?.text == "authors ")
+        #expect(try completions("SELECT ti|, id FROM books").first?.text == "title")
+        #expect(try completions("SELECT max(ti|) FROM books").first?.text == "title")
+        #expect(try completions("SELECT cou| FROM books").first?.text == "count(")
         let quoted = try #require(try completions("SELECT \"in| FROM books").first)
         #expect(quoted.text == "\"in print\"")
         #expect(quoted.replacing == 7..<10)

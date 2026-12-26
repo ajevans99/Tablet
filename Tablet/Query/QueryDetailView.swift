@@ -41,6 +41,7 @@ struct QueryDetailView: View {
 
     private var editor: some View {
         SQLEditorView(editor: query) { [weak session] in session?.completionCatalog }
+            .modifier(DiagnosticOverlay(query: query))
     }
 
     #if os(macOS)
@@ -65,7 +66,7 @@ struct QueryResults: View {
         if let result = query.result {
             VStack(spacing: 0) {
                 if case .failed(let message) = query.status {
-                    QueryMessage(message: message, isError: true)
+                    QueryMessage(message: message, isError: true, query: query)
                 }
                 if result.prepared.isTruncated {
                     QueryMessage(
@@ -90,12 +91,16 @@ struct QueryResults: View {
         } else if case .failed(let message) = query.status, isInSheet {
             // The sheet's title says it couldn't run.
             ScrollView {
-                Text(message)
-                    .textSelection(.enabled)
-                    .multilineTextAlignment(.center)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity)
-                    .padding()
+                VStack(spacing: 14) {
+                    Text(message)
+                        .textSelection(.enabled)
+                        .multilineTextAlignment(.center)
+                        .foregroundStyle(.secondary)
+                    FixButton(query: query, diagnostic: query.failure)
+                        .buttonStyle(.bordered)
+                }
+                .frame(maxWidth: .infinity)
+                .padding()
             }
             .scrollBounceBehavior(.basedOnSize)
         } else if case .failed(let message) = query.status {
@@ -105,6 +110,8 @@ struct QueryResults: View {
             } description: {
                 Text(message)
                     .textSelection(.enabled)
+            } actions: {
+                FixButton(query: query, diagnostic: query.failure)
             }
         } else {
             ContentUnavailableView {
@@ -274,6 +281,8 @@ private struct RunningView: View {
 private struct QueryMessage: View {
     var message: String
     var isError: Bool
+    /// The query it's about, to offer a fix.
+    var query: QueryEditor?
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -284,6 +293,11 @@ private struct QueryMessage: View {
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
+            if let query {
+                FixButton(query: query, diagnostic: query.failure)
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+            }
         }
         .font(.callout)
         .padding(.horizontal, 12)

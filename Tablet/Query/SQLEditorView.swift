@@ -85,6 +85,7 @@ struct SQLEditorView: NSViewRepresentable {
                 }
             }
         }
+        textView.squiggles.ranges = editor.diagnostics.map { NSRange($0.range) }
         if editor.focusRequests != coordinator.focusRequests {
             coordinator.focusRequests = editor.focusRequests
             DispatchQueue.main.async { textView.window?.makeFirstResponder(textView) }
@@ -128,6 +129,14 @@ struct SQLEditorView: NSViewRepresentable {
 final class SQLTextView: NSTextView {
     var catalog: () -> SQLCompletionCatalog? = { nil }
     private var typedDot = false
+    /// Where the space is that came with the last completion, until something else is typed.
+    private var addedSpace: Int?
+    lazy var squiggles = Squiggles(textView: self)
+
+    override func layout() {
+        super.layout()
+        squiggles.draw()
+    }
 
     /// What's typed of the word before the cursor, with its opening `"` if it has one.
     override var rangeForUserCompletion: NSRange {
@@ -135,7 +144,8 @@ final class SQLTextView: NSTextView {
     }
 
     override func completions(forPartialWordRange charRange: NSRange, indexOfSelectedItem index: UnsafeMutablePointer<Int>) -> [String]? {
-        let results = completions(at: NSMaxRange(charRange)).map(\.text)
+        // The space after a name is added once it's chosen. In the list, typing on would follow it.
+        let results = completions(at: NSMaxRange(charRange)).map { $0.text.hasSuffix(" ") ? String($0.text.dropLast()) : $0.text }
         index.pointee = 0
         return results.isEmpty ? nil : results
     }
@@ -149,8 +159,31 @@ final class SQLTextView: NSTextView {
         complete(sender)
     }
 
+    override func insertCompletion(_ word: String, forPartialWordRange charRange: NSRange, movement: Int, isFinal: Bool) {
+        let isChosen = isFinal && [NSTextMovement.return.rawValue, NSTextMovement.tab.rawValue].contains(movement)
+        // Before the first item was tried in the text, this is what would have gone there.
+        let text = isChosen ? chosenText(for: word, at: charRange) : word
+        super.insertCompletion(text, forPartialWordRange: charRange, movement: movement, isFinal: isFinal)
+        if text != word { addedSpace = NSMaxRange(selectedRange()) - 1 }
+    }
+
+    /// `word` with a space, unless what follows it makes that wrong.
+    private func chosenText(for word: String, at range: NSRange) -> String {
+        let end = NSMaxRange(selectedRange())
+        let next = end < (string as NSString).length ? (string as NSString).substring(with: NSRange(location: end, length: 1)) : "\n"
+        return word.hasSuffix("(") || word.hasSuffix(".") || " \t,;.()".contains(next) ? word : word + " "
+    }
+
     override func insertText(_ string: Any, replacementRange: NSRange) {
         typedDot = (string as? String) == "."
+        // A comma goes right after the name, in place of the space that came with it.
+        if let space = addedSpace, let typed = string as? String, SQLTextView.replacesSpace(typed),
+            selectedRange() == NSRange(location: space + 1, length: 0), replacementRange.location == NSNotFound
+        {
+            addedSpace = nil
+            return super.insertText(string, replacementRange: NSRange(location: space, length: 1))
+        }
+        addedSpace = nil
         super.insertText(string, replacementRange: replacementRange)
     }
 

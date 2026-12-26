@@ -107,10 +107,23 @@ struct SidebarView: View {
                     Button {
                         session.newQuery()
                     } label: {
+                        #if os(macOS)
                         Label("New Query", systemImage: "plus")
                             .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(.rect)
+                        #else
+                        Label {
+                            Text("New Query").foregroundStyle(Color.primary)
+                        } icon: {
+                            Image(systemName: "plus").foregroundStyle(Color.secondary)
+                        }
+                        #endif
                     }
+                    #if os(macOS)
+                    // Elsewhere, the list's own style makes the whole row the button.
                     .buttonStyle(.plain)
+                    #endif
                     .help("Write SQL to run against this database (⌥⌘N)")
                 }
             }

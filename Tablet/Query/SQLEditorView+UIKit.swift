@@ -60,6 +60,7 @@ struct SQLEditorView: UIViewRepresentable {
         textView.onTextHeightChange = onTextHeightChange
         textView.catalog = catalog
         textView.editorUndoManager = editor.undoManager
+        textView.onShowsCompletionsChange = { [weak editor] in editor?.showsCompletions = $0 }
         coordinator.editor = editor
         if coordinator.shownEditor !== editor {
             coordinator.shownEditor = editor
@@ -80,6 +81,7 @@ struct SQLEditorView: UIViewRepresentable {
                 textView.replaceText(with: replacement.text, cursor: replacement.cursor)
             }
         }
+        textView.squiggles.ranges = editor.diagnostics.map { NSRange($0.range) }
         if editor.focusRequests != editor.metFocusRequests {
             editor.metFocusRequests = editor.focusRequests
             Task { textView.becomeFirstResponder() }
@@ -98,6 +100,15 @@ struct SQLEditorView: UIViewRepresentable {
             guard !isLoading else { return }
             editor?.sql = textView.text
             self.textView?.updateCompletions()
+        }
+
+        /// A comma goes right after the name, in place of the space that came with it.
+        func textView(_ textView: UITextView, shouldChangeTextIn range: NSRange, replacementText text: String) -> Bool {
+            guard let view = self.textView, let space = view.addedSpace else { return true }
+            view.addedSpace = nil
+            guard SQLTextView.replacesSpace(text), range == NSRange(location: space + 1, length: 0) else { return true }
+            view.replace(NSRange(location: space, length: 1), with: text)
+            return false
         }
 
         func textViewDidBeginEditing(_ textView: UITextView) { editor?.isFocused = true }
@@ -162,6 +173,10 @@ final class SQLTextView: UITextView {
     /// The query's own undo history, so switching queries doesn't mix their edits.
     weak var editorUndoManager: UndoManager?
     let completionBar = CompletionBar()
+    var onShowsCompletionsChange: ((Bool) -> Void)?
+    /// Where the space is that came with the last completion, until something else is typed.
+    var addedSpace: Int?
+    lazy var squiggles = Squiggles(textView: self)
     var coveredHeight: CGFloat = 0 {
         didSet { if coveredHeight != oldValue { updateBottomInset() } }
     }
@@ -170,6 +185,7 @@ final class SQLTextView: UITextView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        squiggles.draw()
         let height = contentSize.height
         guard height != reportedTextHeight, bounds.width > 0 else { return }
         reportedTextHeight = height
@@ -181,8 +197,12 @@ final class SQLTextView: UITextView {
 
     /// Offers what fits at the cursor, or nothing while text is selected.
     func updateCompletions() {
+        let wasHidden = completionBar.isHidden
         completionBar.completions = currentCompletions()
         updateBottomInset()
+        guard completionBar.isHidden != wasHidden else { return }
+        // Not while SwiftUI may be updating this view.
+        Task { onShowsCompletionsChange?(!completionBar.isHidden) }
     }
 
     private func updateBottomInset() {
@@ -226,12 +246,16 @@ final class SQLTextView: UITextView {
     }
 
     func insertCompletion(_ completion: SQLCompletion) {
-        guard let start = position(from: beginningOfDocument, offset: completion.replacing.lowerBound),
-            let end = position(from: start, offset: completion.replacing.count),
+        replace(NSRange(completion.replacing), with: completion.text)
+        addedSpace = completion.text.hasSuffix(" ") ? completion.replacing.lowerBound + completion.text.utf16.count - 1 : nil
+        Platform.play(.selection)
+    }
+
+    func replace(_ range: NSRange, with text: String) {
+        guard let start = position(from: beginningOfDocument, offset: range.location), let end = position(from: start, offset: range.length),
             let textRange = textRange(from: start, to: end)
         else { return }
-        replace(textRange, withText: completion.text)
-        Platform.play(.selection)
+        replace(textRange, withText: text)
     }
 }
 

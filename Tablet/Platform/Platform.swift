@@ -7,12 +7,14 @@ import AppKit
 typealias PlatformFont = NSFont
 typealias PlatformColor = NSColor
 typealias PlatformImage = NSImage
+typealias PlatformView = NSView
 #else
 import UIKit
 
 typealias PlatformFont = UIFont
 typealias PlatformColor = UIColor
 typealias PlatformImage = UIImage
+typealias PlatformView = UIView
 #endif
 
 extension URL {
