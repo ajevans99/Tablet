@@ -41,7 +41,12 @@ final class DatabaseSession {
             if detailMode != oldValue, detailMode != .data { Analytics.send(.viewShown(detailMode)) }
         }
     }
-    var showsInspector = false
+    var showsInspector = false {
+        // Someone's own choice replaces the one that's waiting for a wider window.
+        didSet { if showsInspector != oldValue { savedInspector = nil } }
+    }
+    /// Whether the inspector was showing the last time, until ``restoreInspector(fits:)`` shows it.
+    @ObservationIgnored var savedInspector: Bool?
     var showsSidebar = true
     /// Whether the sidebar, on iPhone, went back to having nothing selected.
     var isSidebarSelectionCleared = false
@@ -79,7 +84,7 @@ final class DatabaseSession {
 
     enum Work: Hashable {
         case selection, structure, badges, paletteColumns, completions, copy, querySave
-        case watch, refresh, exportStatus
+        case watch, file, refresh, exportStatus, memory
         /// Following a foreign key, or showing the rows that refer to one. A newer jump
         /// replaces one still reading its row.
         case navigation
@@ -166,9 +171,21 @@ final class DatabaseSession {
     var queryHistory: [QueryHistoryEntry] = []
     var completionCatalog = SQLCompletionCatalog()
     @ObservationIgnored let queryStore: QueryStore
+    /// The database's record in ``DatabaseMemory``.
+    @ObservationIgnored let recordID: DatabaseRecord.ID
+    /// Where the database was before, if it was renamed or moved since it was last open.
+    @ObservationIgnored private var movedFrom: String?
+
+    enum MissingFile { case gone, inTrash }
+    /// Whether the database's file went away while it was open.
+    private(set) var missingFile: MissingFile?
+    /// Access to the place the file moved to while it was open.
+    @ObservationIgnored private var movedAccess: URL?
     /// A sort and filter for a table that's still loading, applied when its grid is installed.
     /// `flashes` lights the selected row, for a jump the user made.
     @ObservationIgnored private var pendingSpec: (id: TableSummary.ID, make: (TableDescription) -> Destination?, flashes: Bool)?
+    /// Whether a table is loading that will get a sort, a filter or a focused cell.
+    var hasPendingDestination: Bool { pendingSpec != nil }
     /// The export in progress, or the last one for a few seconds after it finishes.
     var export: ExportJob?
     /// Reads every table's columns for the palette and completions, so they never wait behind
@@ -213,7 +230,10 @@ final class DatabaseSession {
         self.coreData = opened.coreData
         self.documentCreatedAt = documentCreatedAt
         self.backgroundDatabase = try? opened.database.makeBackgroundConnection()
-        self.queryStore = QueryStore(database: opened.database.url)
+        let (record, movedFrom) = DatabaseMemory.open(opened.database.url)
+        self.recordID = record.id
+        self.movedFrom = movedFrom
+        self.queryStore = DatabaseMemory.queryStore(for: record.id)
         let preferred = IntentNavigator.shared.claimTable(for: opened.database.url) ?? LaunchOptions.initialTable
         let initial = opened.schema.all.first { $0.name == preferred } ?? opened.schema.firstShown(coreData: opened.coreData)
         self.selection = initial?.id
@@ -224,7 +244,11 @@ final class DatabaseSession {
         loadBadges()
         loadQueries()
         startWatching()
+        startWatchingFile()
         IntentNavigator.shared.register(self)
+        if preferred == nil, let window = record.window, let state = try? JSONDecoder().decode(WindowState.self, from: window) {
+            restore(state)
+        }
     }
 
     /// Remembers the database, so Shortcuts and Siri can use it.
@@ -232,8 +256,9 @@ final class DatabaseSession {
         let url = database.url
         let schema = schema
         let coreData = coreData
+        let movedFrom = movedFrom
         Task.detached(priority: .utility) { [weak self] in
-            let id = DatabaseLibrary.shared.record(url, schema: schema, coreData: coreData)
+            let id = DatabaseLibrary.shared.record(url, movedFrom: movedFrom, schema: schema, coreData: coreData)
             await MainActor.run { self?.libraryID = id }
         }
     }
@@ -904,6 +929,59 @@ final class DatabaseSession {
         }
     }
 
+    /// Notices when the database's file is moved or deleted while it's open, after which SQLite can't
+    /// read it; see `SQLiteDatabase.closeAll()`.
+    ///
+    /// Asking for the file each second is cheap, and also notices a tool like `rm`, which doesn't
+    /// tell file presenters.
+    private func startWatchingFile() {
+        tasks[.file] = Task { [weak self] in
+            var wasMissing = false
+            while !Task.isCancelled {
+                try? await Task.sleep(for: Self.watchInterval)
+                guard let self, !Task.isCancelled else { return }
+                let isMissing = !database.url.exists
+                if isMissing, wasMissing, missingFile != .gone {
+                    // Twice in a row, so not between the steps of an app replacing it.
+                    await findMovedFile()
+                } else if !isMissing, missingFile != nil {
+                    await readAgain(from: database.url)
+                }
+                wasMissing = isMissing
+            }
+        }
+    }
+
+    private func findMovedFile() async {
+        let found = DatabaseMemory.locate(recordID)
+        if let found, !found.isInTrash {
+            let isAccessing = found.startAccessingSecurityScopedResource()
+            if await readAgain(from: found) {
+                movedAccess?.stopAccessingSecurityScopedResource()
+                movedAccess = isAccessing ? found : nil
+                Telemetry.report("FILE_MOVED", ["file": found.lastPathComponent, "isSnapshot": opened.fallbackReason != nil])
+                return
+            }
+            if isAccessing { found.stopAccessingSecurityScopedResource() }
+        }
+        missingFile = found?.isInTrash == true ? .inTrash : .gone
+        Telemetry.report("FILE_MISSING", ["file": database.url.lastPathComponent, "inTrash": missingFile == .inTrash])
+    }
+
+    /// Opens the database at `url` and shows it here, in place of connections that stopped working
+    /// when the file went away.
+    @discardableResult
+    private func readAgain(from url: URL) async -> Bool {
+        tasks[.watch] = nil
+        await database.closeAll()
+        let reader = DatabaseFileReader(
+            mode: opened.requestedMode, requestsSidecarAccess: LaunchOptions.requestsSidecarAccess,
+            fallsBackToImmutable: LaunchOptions.fallsBackToImmutable)
+        guard case .opened(let opened) = await reader.read(from: url), !Task.isCancelled else { return false }
+        reopen(opened)
+        return true
+    }
+
     /// Adopts the connection the document opened when it read the file again (another process
     /// wrote to it, or replaced it), keeping the queries, the table, its sort and filter, and the
     /// scroll position, rather than starting the window over. With changes turned off, the rows
@@ -941,7 +1019,14 @@ final class DatabaseSession {
             schemaChanged = schemaChanged || refreshingSchema || queuedRefresh == true
             queuedRefresh = nil
         }
+        let earlierURL = database.url
         self.opened = opened
+        missingFile = nil
+        if earlierURL.stableFilePath != database.url.stableFilePath {
+            movedFrom = earlierURL.stableFilePath
+            recordInLibrary()
+        }
+        DatabaseMemory.renew(recordID, at: database.url)
         coreData = opened.coreData
         backgroundDatabase = try? opened.database.makeBackgroundConnection()
         referrersDatabase = nil
@@ -1058,10 +1143,13 @@ final class DatabaseSession {
     func close() {
         IntentNavigator.shared.unregister(self)
         let savesQueries = tasks[.querySave] != nil
+        if tasks[.memory] != nil { rememberWindow() }
         tasks.cancelAll()
         export?.cancel()
         tableGrid?.stop()
         for query in queries { query.close() }
         if savesQueries { saveQueries() }
+        movedAccess?.stopAccessingSecurityScopedResource()
+        movedAccess = nil
     }
 }

@@ -7,21 +7,8 @@ struct TableDetailView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        // A VStack rather than safeAreaInset: the grid ignores the top safe area so rows scroll
-        // under the toolbar glass, which would also slide them under an inset banner.
-        VStack(spacing: 0) {
-            if let reason = session.opened.fallbackReason {
-                SnapshotBanner(session: session, reason: reason, mayBeStale: session.opened.hadWALContent)
-                    .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
-            }
-            content
-        }
-        .animation(reduceMotion ? .easeInOut(duration: 0.2) : .snappy(duration: 0.3), value: session.opened.fallbackReason)
-    }
-
-    /// The grid stays in the hierarchy while Structure or Diagram is showing, so switching back
-    /// keeps the scroll position and loaded pages.
-    @ViewBuilder private var content: some View {
+        // The grid stays in the hierarchy while Structure or Diagram is showing, so switching back
+        // keeps the scroll position and loaded pages.
         ZStack {
             data
                 .opacity(session.detailMode == .data ? 1 : 0)
@@ -219,88 +206,6 @@ private struct MissingReferenceView: View {
         .panelGlass(in: .rect(cornerRadius: 18))
         .padding(24)
     }
-}
-
-/// Shown when a WAL database had to be opened `immutable`, which ignores the write-ahead log
-/// and changes made by other apps while it is open.
-private struct SnapshotBanner: View {
-    var session: DatabaseSession
-    var reason: String
-    var mayBeStale: Bool
-    #if !os(macOS)
-    @State private var isChoosingFolder = false
-    #endif
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: mayBeStale ? "exclamationmark.triangle.fill" : "camera.metering.center.weighted")
-                .foregroundStyle(mayBeStale ? AnyShapeStyle(.yellow) : AnyShapeStyle(.secondary))
-            VStack(alignment: .leading, spacing: 2) {
-                Text(mayBeStale ? "Showing a snapshot that may be out of date" : "Showing a read-only snapshot")
-                    .font(.callout.weight(.semibold))
-                Text(detail)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                #if !os(macOS)
-                if offersFolderAccess {
-                    Button("Allow Folder Access…") { isChoosingFolder = true }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
-                        .padding(.top, 4)
-                }
-                #endif
-            }
-            Spacer()
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(.bar)
-        .overlay(alignment: .bottom) { Divider() }
-        .help(reason)
-        #if !os(macOS)
-        .fileImporter(isPresented: $isChoosingFolder, allowedContentTypes: [.folder]) { result in
-            guard case .success(let folder) = result else { return }
-            grant(folder)
-        }
-        .fileDialogDefaultDirectory(session.database.url.deletingLastPathComponent())
-        .fileDialogMessage("Choose the folder that contains “\(session.database.url.lastPathComponent)”.")
-        .fileDialogConfirmationLabel("Allow")
-        #endif
-    }
-
-    private var detail: String {
-        #if os(macOS)
-        mayBeStale
-            ? String(localized: "Tablet couldn’t open this database’s write-ahead log, so recent changes may be missing.")
-            : String(localized: "Changes other apps make won’t appear until you reopen the database.")
-        #else
-        offersFolderAccess
-            ? String(localized: "To see recent changes, allow Tablet to read the folder that contains this database.")
-            : String(localized: "Tablet couldn’t open this database’s write-ahead log, so recent changes may be missing.")
-        #endif
-    }
-
-    #if !os(macOS)
-    private var offersFolderAccess: Bool { !FolderAccess.shared.covers(session.database.url) }
-
-    private func grant(_ folder: URL) {
-        let database = session.database.url
-        guard FolderAccess.folder(folder, contains: database) else {
-            session.presentAlert(
-                String(localized: "Choose the Database’s Folder"),
-                message: String(localized: "“\(folder.lastPathComponent)” doesn’t contain “\(database.lastPathComponent)”.")
-            )
-            return
-        }
-        do {
-            try FolderAccess.shared.grant(folder)
-        } catch {
-            session.presentAlert(String(localized: "Couldn’t Allow Access to the Folder"), message: error.localizedDescription)
-            return
-        }
-        Task { await session.reopenFromFile() }
-    }
-    #endif
 }
 
 /// "Updated" for a few seconds after the database changed under the window and its rows were

@@ -137,21 +137,25 @@ nonisolated struct SavedQueryEntity: AppEntity {
 
 nonisolated struct SavedQueryQuery: EntityStringQuery {
     func entities(for identifiers: [String]) async throws -> [SavedQueryEntity] {
-        let all = self.all
+        let all = await self.all
         return identifiers.compactMap { id in all.first { $0.id == id } }
     }
 
     func entities(matching string: String) async throws -> [SavedQueryEntity] {
-        all.filter { $0.name.localizedStandardContains(string) }
+        await all.filter { $0.name.localizedStandardContains(string) }
     }
 
     func suggestedEntities() async throws -> [SavedQueryEntity] {
-        all
+        await all
     }
 
     private var all: [SavedQueryEntity] {
-        DatabaseLibrary.shared.entries.flatMap { entry in
-            QueryStore(database: entry.url).load().queries.map { SavedQueryEntity($0, in: entry) }
+        get async {
+            var result: [SavedQueryEntity] = []
+            for entry in DatabaseLibrary.shared.entries {
+                result += await DatabaseMemory.savedQueries(at: entry.path).map { SavedQueryEntity($0, in: entry) }
+            }
+            return result
         }
     }
 }

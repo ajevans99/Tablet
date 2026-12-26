@@ -16,7 +16,7 @@ The public API is the read-only browsing surface below. Everything else is inter
 
 | Area | Public API |
 |---|---|
-| Opening | `SQLiteDatabase` (`init(url:mode:)`, `url`, `mode`, `header`, `makeBackgroundConnection()`, `interrupt()`), `OpenMode`, `DatabaseFileHeader`, `RelatedItemAccess`, `SidecarKind`, `SidecarStatus` |
+| Opening | `SQLiteDatabase` (`init(url:mode:)`, `url`, `mode`, `header`, `makeBackgroundConnection()`, `interrupt()`, `closeAll()`), `OpenMode`, `DatabaseFileHeader`, `RelatedItemAccess`, `SidecarKind`, `SidecarStatus` |
 | Metadata | `info()` → `DatabaseInfo`; `schema()` → `DatabaseSchema`, `TableSummary`, `TableRef`; `describe(_:)`, `describeEach(_:)` → `TableDescription`, `ColumnInfo`, `ForeignKeyInfo`, `IndexInfo`, `RowKey`, `Affinity`, `ColumnPresentation`; `structure(of:)` → `TableStructure`, `TriggerInfo` |
 | Rows | `QuerySpec`, `Filter`, `BrowseQuery` (`init(_:spec:)`), `SortSpec`, `RowCursor`, `PageStart`, `fetchPage(_:start:limit:)` → `Page` (with `rowKeys`), `RowLocator`, `fetchRow(_:at:)`, `fetchCell(_:column:at:limit:)`, `TableBrowser` (`scan()` → `AnchorBatch`, `apply(_:)` → `ScanProgress`, `LoadedPage`); see [0004](0004-queryspec-and-snapshot-paging.md) |
 | Counting | `estimatedRowCount(_:)`, `estimate(_:)`, `exactRowCount(_:)`, `rowidRange(_:)`, `RowCount` |

@@ -28,6 +28,16 @@ extension URL {
         return path.hasPrefix(home + "/") ? "~" + path.dropFirst(home.count) : path
         #endif
     }
+
+    /// The file that a ``stableFilePath`` identifies.
+    nonisolated init(stableFilePath path: String) {
+        self = URL(filePath: path.hasPrefix("~/") ? NSHomeDirectory() + path.dropFirst() : path, directoryHint: .notDirectory)
+    }
+
+    nonisolated var exists: Bool { FileManager.default.fileExists(atPath: path(percentEncoded: false)) }
+
+    /// Whether it was thrown away and not yet deleted.
+    nonisolated var isInTrash: Bool { pathComponents.contains { $0 == ".Trash" || $0 == ".Trashes" } }
 }
 
 /// A haptic that confirms or explains something the user did. Only iPhone plays them; elsewhere

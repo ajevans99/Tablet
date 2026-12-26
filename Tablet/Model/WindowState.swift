@@ -1,8 +1,7 @@
 import Foundation
 import SQLiteCore
 
-/// What a window shows, saved with the window so it comes back the same when macOS restores it:
-/// the table, its sort and filter, the focused cell, the query showing, and which panes are open.
+/// What a window shows, kept in the database's record so it opens the way it was left: the table, its sort and filter, the focused cell, the query showing, and which panes are open.
 struct WindowState: Codable, Equatable {
     var table: String?
     /// The query showing in place of the table, if any. Its rows aren't saved: it runs again
@@ -21,7 +20,8 @@ struct WindowState: Codable, Equatable {
 extension DatabaseSession {
     var windowState: WindowState {
         var state = WindowState(
-            table: selectedTableName, query: activeQueryID, detailMode: detailMode, showsInspector: showsInspector, showsSidebar: showsSidebar)
+            table: selectedTableName, query: activeQueryID, detailMode: detailMode, showsInspector: savedInspector ?? showsInspector,
+            showsSidebar: showsSidebar)
         if let grid = tableGrid {
             if grid.spec != QuerySpec(table: grid.description.ref) { state.spec = grid.spec }
             if let focus = grid.focus {
@@ -32,14 +32,14 @@ extension DatabaseSession {
         return state
     }
 
-    /// Shows what a restored window showed before. A saved sort or filter that no longer fits
+    /// Shows what the window showed the last time. A saved sort or filter that no longer fits
     /// the table (a column was dropped or renamed) is ignored rather than shown as an error.
     func restore(_ state: WindowState) {
         showsSidebar = state.showsSidebar ?? true
         // An explicit table on the command line (the performance harness) wins.
         guard LaunchOptions.initialTable == nil else { return }
         detailMode = state.detailMode
-        showsInspector = state.showsInspector
+        savedInspector = state.showsInspector
         defer {
             if let id = state.query, queries.contains(where: { $0.id == id }) { showQuery(id) }
         }
@@ -52,5 +52,28 @@ extension DatabaseSession {
             }
             return (spec, focus)
         }
+    }
+
+    /// Shows the inspector again beside the rows. Where it would cover them, it stays away, and is
+    /// remembered for a wider window.
+    func restoreInspector(fits: Bool) {
+        guard let saved = savedInspector, fits else { return }
+        savedInspector = nil
+        if saved { showsInspector = true }
+    }
+
+    /// Records what the window shows once it stops changing, for the next time it's opened.
+    func rememberWindowSoon() {
+        tasks[.memory] = Task { [weak self] in
+            guard (try? await Task.sleep(for: .seconds(1))) != nil else { return }
+            self?.rememberWindow()
+        }
+    }
+
+    func rememberWindow() {
+        tasks[.memory] = nil
+        // What's on screen isn't what was asked for yet. It changes again once it is.
+        guard !hasPendingDestination, let window = try? JSONEncoder().encode(windowState) else { return }
+        DatabaseMemory.update(recordID) { $0.window = window }
     }
 }

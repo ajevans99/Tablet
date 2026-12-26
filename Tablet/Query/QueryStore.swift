@@ -1,4 +1,3 @@
-import CryptoKit
 import Foundation
 
 /// A query someone wrote, kept with the database's other queries between launches.
@@ -15,9 +14,8 @@ nonisolated struct QueryHistoryEntry: Codable, Hashable, Identifiable {
     var date: Date
 }
 
-/// The queries and history of one database file, in a JSON file in the app's container, never
-/// in the database. Files are named by a digest of the database's path, which keeps paths out
-/// of the file names, so a database's queries stay with it while the file stays put.
+/// The queries and history of one database, in a JSON file in the app's container, never in the
+/// database. ``DatabaseMemory`` says which file.
 nonisolated struct QueryStore {
     struct Contents: Codable, Equatable {
         var queries: [SavedQuery] = []
@@ -27,14 +25,6 @@ nonisolated struct QueryStore {
     static let historyLimit = 200
 
     let url: URL
-
-    init(database: URL, directory: URL? = nil) {
-        let directory =
-            directory
-            ?? URL.applicationSupportDirectory.appending(path: "Tablet/Queries", directoryHint: .isDirectory)
-        let digest = SHA256.hash(data: Data(database.stableFilePath.utf8)).map { String(format: "%02x", $0) }.joined()
-        url = directory.appending(path: "\(digest).json")
-    }
 
     func load() -> Contents {
         guard let data = try? Data(contentsOf: url) else { return Contents() }

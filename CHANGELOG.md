@@ -63,7 +63,10 @@ The first public release: a native SQLite browser for macOS 27 on Apple silicon.
   Query, Get Database Schema, Open Database, and Show Table. Ask About Database answers questions
   with SQL written by Apple Intelligence's on-device model. App Shortcuts work with Siri, and
   Spotlight finds your databases and tables.
-- Tabs, and windows that reopen as you left them after a relaunch.
+- Tabs, and databases that open as you left them, with their queries, even after you rename or move
+  them.
+- A clear message when an open database is moved to the Trash or deleted, or when its newest changes
+  can't be read.
 - A welcome window with recent databases, a Settings window, and Help menu links.
 - Small animations that show what happened: a confirmation after copying, a flash on the row a
   foreign key or Back lands on, a sliding highlight in Jump To, and Run turning into Stop. When a

@@ -1,5 +1,6 @@
 public import Foundation
 public import GRDB
+import Synchronization
 import os
 
 /// How a database file is opened. Both modes are read-only; neither ever writes to the file.
@@ -69,6 +70,22 @@ public final class SQLiteDatabase: Sendable {
     let queue: DatabaseQueue
     /// Shared with ``makeBackgroundConnection()``'s connections.
     let schemaCache: SchemaCache
+    /// Every connection to the file, shared like ``schemaCache``.
+    private let connections: Connections
+
+    private final class Connections: Sendable {
+        private struct Connection { weak var queue: DatabaseQueue? }
+        private let queues = Mutex<[Connection]>([])
+
+        func add(_ queue: DatabaseQueue) {
+            queues.withLock { queues in
+                queues.removeAll { $0.queue == nil }
+                queues.append(Connection(queue: queue))
+            }
+        }
+
+        var open: [DatabaseQueue] { queues.withLock { $0.compactMap(\.queue) } }
+    }
 
     static let signposter = OSSignposter(subsystem: "us.atlasapps.apps.tablet", category: "SQLiteCore")
 
@@ -91,19 +108,25 @@ public final class SQLiteDatabase: Sendable {
         configuration.busyMode = .timeout(1)
         configuration.foreignKeysEnabled = false
         self.schemaCache = SchemaCache()
+        self.connections = Connections()
         do {
             self.queue = try DatabaseQueue(path: Self.sqlitePath(for: url, mode: mode), configuration: configuration)
         } catch {
             throw SQLiteCoreError.normalize(error)
         }
+        connections.add(queue)
     }
 
-    private init(url: URL, mode: OpenMode, header: DatabaseFileHeader, queue: DatabaseQueue, schemaCache: SchemaCache) {
+    private init(
+        url: URL, mode: OpenMode, header: DatabaseFileHeader, queue: DatabaseQueue, schemaCache: SchemaCache, connections: Connections
+    ) {
         self.url = url
         self.mode = mode
         self.header = header
         self.queue = queue
         self.schemaCache = schemaCache
+        self.connections = connections
+        connections.add(queue)
     }
 
     /// The filename handed to SQLite. Immutable mode needs a URI; the system SQLite is
@@ -127,7 +150,7 @@ public final class SQLiteDatabase: Sendable {
         configuration.label = (configuration.label ?? "SQLiteCore") + ".background"
         do {
             let queue = try DatabaseQueue(path: Self.sqlitePath(for: url, mode: mode), configuration: configuration)
-            return SQLiteDatabase(url: url, mode: mode, header: header, queue: queue, schemaCache: schemaCache)
+            return SQLiteDatabase(url: url, mode: mode, header: header, queue: queue, schemaCache: schemaCache, connections: connections)
         } catch {
             throw SQLiteCoreError.normalize(error)
         }
@@ -138,6 +161,20 @@ public final class SQLiteDatabase: Sendable {
     /// had been cancelled. Prefer cancelling the task; use this to stop work you don't own.
     public func interrupt() {
         queue.interrupt()
+    }
+
+    /// Closes this connection and every other one to the file that came from it. Reading from them
+    /// throws.
+    ///
+    /// Needed when the file was renamed, moved or deleted. Apple's SQLite notices, and from then on
+    /// every connection fails with a disk I/O error. So does each new one, wherever the file is now,
+    /// until all of those from before are closed.
+    @concurrent
+    public func closeAll() async {
+        for queue in connections.open {
+            queue.interrupt()
+            try? queue.close()
+        }
     }
 
     /// Runs `body` on the connection, translating GRDB errors into ``SQLiteCoreError``.

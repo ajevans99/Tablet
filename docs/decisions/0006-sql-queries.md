@@ -51,9 +51,9 @@ can be followed to `customers`. Ambiguous results show no key rather than a wron
 
 ### Saved queries and history live outside the database
 
-Queries and the history of statements run are kept per database path in Tablet's Application
-Support folder (`Queries/<SHA-256 of the path>.json`), never in the database, which stays
-untouched. History keeps the newest 200 distinct statements.
+Queries and the history of statements run are kept in Tablet's Application Support folder, never in
+the database, which stays untouched. Each database's are in a file named by its record; see
+[0021](0021-remembering-databases.md). History keeps the newest 200 distinct statements.
 
 ### Completion and formatting read tokens, not a parse tree
 

@@ -144,4 +144,28 @@ import Testing
         #expect(plan.filter { $0.hasPrefix("SEARCH") }.count == 2, "\(plan)")
         #expect(!plan.contains { $0.hasPrefix("SCAN") && $0 != "SCAN CONSTANT ROW" }, "\(plan)")
     }
+
+    /// A connection from before the move stays broken, and breaks new ones too, until it's closed.
+    @Test func aMovedDatabaseOpensOnceEarlierConnectionsAreClosed() async throws {
+        let fixture = try Fixture { db in
+            try db.execute(sql: "CREATE TABLE t(n); INSERT INTO t VALUES (1)")
+        }
+        defer { fixture.remove() }
+        let writer = try DatabaseQueue(path: fixture.url.path)
+        try await writer.writeWithoutTransaction { db in try db.execute(sql: "PRAGMA journal_mode = WAL; INSERT INTO t VALUES (2)") }
+        let database = try fixture.open()
+        let background = try database.makeBackgroundConnection()
+        _ = try await background.schema()
+        try writer.close()
+
+        let moved = fixture.directory.appending(path: "moved.sqlite")
+        for suffix in ["", "-wal", "-shm"] where FileManager.default.fileExists(atPath: fixture.url.path + suffix) {
+            try FileManager.default.moveItem(atPath: fixture.url.path + suffix, toPath: moved.path + suffix)
+        }
+        await database.closeAll()
+        await #expect(throws: SQLiteCoreError.self) { try await background.schema() }
+        let reopened = try SQLiteDatabase(url: moved)
+        let table = try await reopened.table("t")
+        #expect(try await reopened.exactRowCount(table.ref) == 2)
+    }
 }

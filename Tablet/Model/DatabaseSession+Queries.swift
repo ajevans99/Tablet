@@ -228,6 +228,7 @@ extension DatabaseSession {
     func saveQueries() {
         tasks[.querySave] = nil
         queryStore.save(QueryStore.Contents(queries: queries.map(\.saved), history: queryHistory))
+        DatabaseMemory.update(recordID) { $0.holdsWork = !queries.isEmpty }
     }
 
     // MARK: Completion

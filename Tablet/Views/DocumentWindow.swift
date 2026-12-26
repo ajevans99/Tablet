@@ -92,13 +92,18 @@ struct SessionView: View {
         } detail: {
             // The table's grid stays in the hierarchy while a query shows, so coming back to it
             // keeps its scroll position.
-            ZStack {
-                TableDetailView(session: session)
-                    .opacity(session.activeQuery == nil ? 1 : 0)
-                    .allowsHitTesting(session.activeQuery == nil)
-                    .accessibilityHidden(session.activeQuery != nil)
-                if let query = session.activeQuery {
-                    QueryDetailView(session: session, query: query, showsResultsInSheet: showsResultsInSheet)
+            // A VStack rather than safeAreaInset: the grid ignores the top safe area so rows scroll
+            // under the toolbar glass, which would also slide them under an inset banner.
+            VStack(spacing: 0) {
+                FileBanner(session: session)
+                ZStack {
+                    TableDetailView(session: session)
+                        .opacity(session.activeQuery == nil ? 1 : 0)
+                        .allowsHitTesting(session.activeQuery == nil)
+                        .accessibilityHidden(session.activeQuery != nil)
+                    if let query = session.activeQuery {
+                        QueryDetailView(session: session, query: query, showsResultsInSheet: showsResultsInSheet)
+                    }
                 }
             }
             .modifier(
@@ -140,9 +145,9 @@ struct SessionView: View {
         .animation(reduceMotion ? nil : .snappy(duration: 0.18), value: session.showsCommandPalette)
         // Bounces, wiggles and turns of symbols are motion too.
         .symbolEffectsRemoved(reduceMotion)
-        .background {
-            if isInScene { WindowStateKeeper(session: session) }
-        }
+        .onChange(of: session.windowState, initial: true) { session.rememberWindowSoon() }
+        // On an iPad held upright the inspector would cover the rows.
+        .onGeometryChange(for: Bool.self, of: Self.fitsInspector) { session.restoreInspector(fits: $0) }
         #if os(macOS)
         .background { WindowReader { MCPRegistry.shared.register(session, window: $0) } }
         #endif
@@ -157,13 +162,11 @@ struct SessionView: View {
         }
     }
 
-    /// Whether the window belongs to a SwiftUI scene, which can save its state. The sample's view
-    /// controller doesn't, and scene storage there only gives default values.
-    private var isInScene: Bool {
-        #if os(macOS)
-        true
+    nonisolated private static func fitsInspector(_ geometry: GeometryProxy) -> Bool {
+        #if os(iOS)
+        geometry.size.width >= 1_000
         #else
-        close == nil
+        true
         #endif
     }
 
@@ -425,24 +428,6 @@ extension Bool {
     fileprivate var columnVisibility: NavigationSplitViewVisibility {
         get { self ? .all : .detailOnly }
         set { self = newValue != .detailOnly }
-    }
-}
-
-/// Saves what the window shows with its scene, and shows it again when macOS restores the window.
-private struct WindowStateKeeper: View {
-    var session: DatabaseSession
-    @SceneStorage("WindowState") private var saved: Data?
-
-    var body: some View {
-        Color.clear
-            .onAppear {
-                if let saved, let state = try? JSONDecoder().decode(WindowState.self, from: saved) {
-                    session.restore(state)
-                }
-            }
-            .onChange(of: session.windowState) { _, state in
-                saved = try? JSONEncoder().encode(state)
-            }
     }
 }
 

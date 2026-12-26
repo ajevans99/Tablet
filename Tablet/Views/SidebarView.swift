@@ -29,6 +29,10 @@ struct SidebarView: View {
             }
         }
         .listStyle(.sidebar)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            // There the rows, and the banner over them, are another screen.
+            if isCompact { FileBanner(session: session) }
+        }
         .searchable(text: $filter, placement: .sidebar, prompt: "Filter")
         .overlay {
             if session.schema.all.isEmpty, session.queries.isEmpty {

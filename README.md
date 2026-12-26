@@ -76,9 +76,9 @@ colors, and an option to show performance details (page load and open times).
   about 24,000. Every cell, the structure tables, and the inspector have VoiceOver labels; see
   [Accessibility](docs/spike-results.md#accessibility) for what has and hasn't been checked.
 - **Tabs**: Choose File > Open in New Tab… (⌘T), or click + in the tab bar, to open a database as
-  a tab in the current window. Window > Merge All Windows combines windows. After a relaunch,
-  windows reopen as you left them, with the same table, sort, filter, focused cell, sidebar, and
-  inspector. The File menu omits document commands that don't apply to a read-only viewer (New,
+  a tab in the current window. Window > Merge All Windows combines windows. A database opens as
+  you left it, with the same table or query, sort, filter, focused cell, sidebar, and inspector.
+  Its queries stay with it if you rename or move it. The File menu omits document commands that don't apply to a read-only viewer (New,
   Save, Duplicate, Rename, Move To, and Revert To); Share is still available.
 - **Diagram** (⌘3) draws every table and the foreign keys between them, placing each table to the
   right of the tables it refers to, starting at the selected table. Click a table to select it,

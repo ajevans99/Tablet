@@ -21,18 +21,13 @@ nonisolated final class DatabaseLibrary: Sendable {
 
         var id: UUID
         var name: String
-        /// The file's ``Foundation/URL/stableFilePath``, which also finds its saved queries.
+        /// The file's ``Foundation/URL/stableFilePath``.
         var path: String
         var bookmark: Data
         var lastOpened: Date
         var tables: [Table]
 
-        var url: URL {
-            if path.hasPrefix("~/") {
-                return URL(filePath: NSHomeDirectory()).appending(path: String(path.dropFirst(2)), directoryHint: .notDirectory)
-            }
-            return URL(filePath: path)
-        }
+        var url: URL { URL(stableFilePath: path) }
         /// The folder the file is in, for telling apart databases with the same name.
         var folderName: String {
             FileManager.default.displayName(atPath: url.deletingLastPathComponent().path(percentEncoded: false))
@@ -63,9 +58,9 @@ nonisolated final class DatabaseLibrary: Sendable {
 
     /// Remembers a database that was just opened, with its tables, and returns its entry's
     /// identifier. A file opened before keeps its identifier, so shortcuts that use it keep
-    /// working.
+    /// working. `earlierPath` is where it was, if it has moved.
     @discardableResult
-    func record(_ url: URL, schema: DatabaseSchema, coreData: CoreDataStore?) -> UUID? {
+    func record(_ url: URL, movedFrom earlierPath: String? = nil, schema: DatabaseSchema, coreData: CoreDataStore?) -> UUID? {
         guard let bookmark = try? Self.bookmark(for: url) else {
             Telemetry.report("LIBRARY_BOOKMARK_FAILED", ["file": url.lastPathComponent])
             return nil
@@ -79,8 +74,10 @@ nonisolated final class DatabaseLibrary: Sendable {
         let key = Self.key(for: url)
         var id = UUID()
         update { entries in
-            if let existing = entries.first(where: { Self.key(for: $0.url) == key }) { id = existing.id }
-            entries.removeAll { Self.key(for: $0.url) == key }
+            if let existing = entries.first(where: { Self.key(for: $0.url) == key }) ?? entries.first(where: { $0.path == earlierPath }) {
+                id = existing.id
+            }
+            entries.removeAll { $0.id == id || Self.key(for: $0.url) == key }
             entries.insert(
                 Entry(id: id, name: url.lastPathComponent, path: path, bookmark: bookmark, lastOpened: .now, tables: tables),
                 at: 0)
