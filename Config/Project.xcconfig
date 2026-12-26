@@ -3,7 +3,7 @@
 
 // The version of Tablet and the extensions it embeds, which must match. Release tags are checked
 // against MARKETING_VERSION (Scripts/release/version.sh); releases set CURRENT_PROJECT_VERSION.
-MARKETING_VERSION = 0.1.0
+MARKETING_VERSION = 1.0.0
 CURRENT_PROJECT_VERSION = 1
 // Tablet's bundle ID, which its extensions' IDs start with. Override it in Local.xcconfig.
 TABLET_BUNDLE_IDENTIFIER = us.atlasapps.apps.tablet

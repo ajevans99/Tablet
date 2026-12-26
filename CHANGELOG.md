@@ -5,7 +5,7 @@ This file lists all notable changes to Tablet. The format follows
 [Semantic Versioning](https://semver.org/). The release workflow uses the section for a tag's
 version as that GitHub release's notes; see [docs/release.md](docs/release.md).
 
-## [0.1.0] - Unreleased
+## [1.0.0] - Unreleased
 
 The first public release: a native SQLite browser for macOS 27 on Apple silicon.
 
@@ -71,4 +71,4 @@ The first public release: a native SQLite browser for macOS 27 on Apple silicon.
   their names, or your queries. To turn it off, use Share usage data in Settings.
 - Signed with Developer ID and notarized by Apple; also available through Homebrew.
 
-[0.1.0]: https://github.com/ajevans99/Tablet/releases/tag/v0.1.0
+[1.0.0]: https://github.com/ajevans99/Tablet/releases/tag/v1.0.0
