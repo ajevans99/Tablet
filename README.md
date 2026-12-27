@@ -187,7 +187,8 @@ Tablet opens databases from Files, iCloud Drive, and other apps, and reads each 
 rather than a copy. To try it without a file of your own, tap Open Sample Database. Everything in
 [Browsing](#browsing) works the same way except iOS Simulator databases and the MCP server, which
 are Mac only. Commands are in the More menu, and on iPad also in the menu bar with their keyboard
-shortcuts. Settings are in the More menu too.
+shortcuts. Settings are in the More menu too. On iPhone the inspector covers the rows, so it has
+buttons for the previous and next row.
 
 When you open a single file, iOS grants access to that file only. A database in WAL mode also
 needs the `-wal` and `-shm` files next to it, so without them Tablet shows a snapshot that may be

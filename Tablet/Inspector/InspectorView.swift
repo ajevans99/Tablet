@@ -36,6 +36,15 @@ struct InspectorView: View {
                         ToolbarItem(placement: .cancellationAction) {
                             Button("Close", systemImage: "xmark") { session.showsInspector = false }
                         }
+                        // The sheet covers the rows, so it has buttons for the previous and next one.
+                        if pane == .selection, let (grid, focus) = focus {
+                            ToolbarItemGroup(placement: .primaryAction) {
+                                Button("Previous Row", systemImage: "chevron.up") { rowButtonTapped(focus.row - 1, in: grid) }
+                                    .disabled(!grid.hasRow(focus.row - 1))
+                                Button("Next Row", systemImage: "chevron.down") { rowButtonTapped(focus.row + 1, in: grid) }
+                                    .disabled(!grid.hasRow(focus.row + 1))
+                            }
+                        }
                     }
             }
             .presentationBackground(Color(.systemGroupedBackground))
@@ -62,6 +71,13 @@ struct InspectorView: View {
     private var subtitle: String {
         guard pane == .selection, let focus else { return "" }
         return focus.grid.keyDescription(of: focus.focus) ?? ""
+    }
+
+    private func rowButtonTapped(_ row: Int, in grid: GridModel) {
+        Platform.play(.selection)
+        grid.focusRow(row)
+        // VoiceOver stays on the button, away from the title that says which row it is now.
+        Platform.announce(title)
     }
     #endif
 

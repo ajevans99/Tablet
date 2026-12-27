@@ -447,6 +447,8 @@ private struct ReferenceLabel: View {
     var fallback = ""
     @State private var reference: DatabaseSession.Reference?
     @State private var isLoading = true
+    /// What ``reference`` was last loaded for.
+    @State private var lastLoad: Load?
 
     private struct Load: Hashable {
         var grid: ObjectIdentifier
@@ -488,15 +490,31 @@ private struct ReferenceLabel: View {
             }
         }
         .labelStyle(ReferenceLabelStyle())
-        .task(id: load) {
-            reference = nil
-            isLoading = true
-            guard let cells else { return }
-            let loaded = await session.reference(grid: grid, cells: cells, column: column)
-            guard !Task.isCancelled else { return }
-            reference = loaded
-            isLoading = false
+        .task(id: load) { await loadReference() }
+    }
+
+    /// Loads the label. The last row's stays until then, so stepping through rows doesn't make it
+    /// blink, unless that takes long enough to mislead. Another column's goes at once.
+    private func loadReference() async {
+        let load = load
+        let isSameColumn = lastLoad?.grid == load.grid && lastLoad?.column == load.column
+        lastLoad = load
+        if !isSameColumn || cells == nil { clear() }
+        guard let cells else { return }
+        let clearing = Task {
+            guard (try? await Task.sleep(for: .milliseconds(150))) != nil, !Task.isCancelled, lastLoad == load else { return }
+            clear()
         }
+        defer { clearing.cancel() }
+        let loaded = await session.reference(grid: grid, cells: cells, column: column)
+        guard !Task.isCancelled else { return }
+        reference = loaded
+        isLoading = false
+    }
+
+    private func clear() {
+        reference = nil
+        isLoading = true
     }
 }
 

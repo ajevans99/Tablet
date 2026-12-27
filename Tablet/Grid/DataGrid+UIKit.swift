@@ -683,6 +683,7 @@ final class GridView: UIView, UICollectionViewDataSource, UICollectionViewDelega
 
     func gridModelDidChangeFocus(_ model: GridModel) {
         guard model === self.model else { return }
+        if model.selectedRows.count == 1 { selectionAnchor = model.selectedRows.first }
         refreshVisibleCells()
         if let focus = model.focus { scrollToRow(focus.row, column: focus.column, alignTop: false) }
     }
