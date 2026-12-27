@@ -647,7 +647,8 @@ final class DatabaseSession {
         guard let row = page.rows.first else { return .missing(table: name) }
         let titles = query.columns.map { coreDataTable?.columns[$0]?.name ?? $0 }
         let key = filters.compactMap(\.column).map { coreDataTable?.columns[$0]?.name ?? $0 }
-        return .row(table: name, label: Self.label(for: row, columns: titles, excluding: key))
+        let label = RowLabel.text(for: row, columns: titles, excluding: key)
+        return .row(table: name, label: label.map { CellFormatter.singleLine($0, truncated: false) })
     }
 
     // MARK: Referenced By
@@ -810,28 +811,6 @@ final class DatabaseSession {
             let column = table.columns[key.key.originColumns[0]]
         else { return key.name }
         return "\(column.entity ?? table.title).\(column.name)"
-    }
-
-    private static let labelColumns: Set<String> = [
-        "name", "title", "label", "display_name", "displayname", "full_name", "fullname", "username", "email",
-    ]
-
-    /// A few words for a row: its `name`, `title` or similar, or else its first other text as
-    /// `column: value`. Columns in `key` are left out; they're what the user already sees.
-    static func label(for row: [Cell], columns: [String], excluding key: [String]) -> String? {
-        func text(at index: Int) -> String? {
-            guard index < row.count, row[index].storageClass == .text else { return nil }
-            let string = row[index].value.plainText
-            guard !string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
-            return CellFormatter.singleLine(string, truncated: row[index].isTruncated)
-        }
-        let lowered = columns.map { $0.lowercased() }
-        if let index = lowered.firstIndex(where: labelColumns.contains), let label = text(at: index) { return label }
-        let keyColumns = Set(key.map { $0.lowercased() })
-        for index in columns.indices where !keyColumns.contains(lowered[index]) {
-            if let label = text(at: index) { return "\(columns[index]): \(label)" }
-        }
-        return nil
     }
 
     /// What to show after a jump: a sort and filter, and the row to select once it loads.

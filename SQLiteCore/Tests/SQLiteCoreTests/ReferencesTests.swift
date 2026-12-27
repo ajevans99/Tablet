@@ -112,3 +112,28 @@ struct ReferencesTests {
         #expect(source.canLookUp("TAG"))
     }
 }
+
+struct RowLabelTests {
+    private func label(_ row: KeyValuePairs<String, String?>, key: String = "id") -> String? {
+        RowLabel.text(for: row.map { Cell(value: $0.value.databaseValue) }, columns: row.map(\.key), excluding: [key])
+    }
+
+    @Test func namesARowByItsName() {
+        #expect(label(["title": "Countess", "name": "Ada", "last_name": "Lovelace"]) == "Ada")
+        #expect(label(["title": "Emma", "publisher_name": "John Murray"]) == "Emma")
+        #expect(label(["id": "7", "ContactTitle": "Buyer", "CompanyName": "Exotic Liquids", "ContactName": "Charlotte"]) == "Exotic Liquids")
+        #expect(label(["TerritoryID": "32859", "TerritoryDescription": "Orlando"], key: "TerritoryID") == "Orlando")
+    }
+
+    @Test func joinsAPersonsNames() {
+        #expect(label(["LastName": "Leverling", "FirstName": "Janet", "Title": "Sales Representative"]) == "Janet Leverling")
+        #expect(label(["last_name": "Leverling", "first_name": nil, "title": "Sales Representative"]) == "Leverling")
+    }
+
+    @Test func givesOtherTextWithItsColumn() {
+        #expect(label(["id": "7", "name": nil, "email": " ", "country": "England", "city": "London"]) == "country: England")
+        // The key would only repeat the value that refers to the row.
+        #expect(label(["setting_name": "theme", "value": "dark"], key: "Setting_Name") == "value: dark")
+        #expect(label(["id": "7", "name": nil]) == nil)
+    }
+}
