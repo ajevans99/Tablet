@@ -98,26 +98,28 @@ struct CoreDataTests {
         let coordinator = NSPersistentStoreCoordinator(managedObjectModel: model)
         let store = try coordinator.addPersistentStore(
             type: .sqlite, at: url, options: [NSSQLitePragmasOption: ["journal_mode": "DELETE"]])
-        let context = NSManagedObjectContext(.mainQueue)
+        // Tests run on any thread, so the context can't be the main queue's.
+        let context = NSManagedObjectContext(.privateQueue)
         context.persistentStoreCoordinator = coordinator
-
-        let ursula = NSManagedObject(entity: author, insertInto: context)
-        ursula.setValue("Ursula", forKey: "firstName")
-        ursula.setValue(Date(timeIntervalSinceReferenceDate: -1_000_000_000), forKey: "born")
-        let scifi = NSManagedObject(entity: tag, insertInto: context)
-        scifi.setValue("scifi", forKey: "name")
-        let front = NSManagedObject(entity: shelf, insertInto: context)
-        front.setValue("Front", forKey: "label")
-        let dispossessed = NSManagedObject(entity: book, insertInto: context)
-        dispossessed.setValue("The Dispossessed", forKey: "title")
-        dispossessed.setValue(ursula, forKey: "writer")
-        dispossessed.setValue(Set([scifi]), forKey: "tags")
-        let wired = NSManagedObject(entity: magazine, insertInto: context)
-        wired.setValue("Wired", forKey: "title")
-        wired.setValue(Int64(7), forKey: "edition")
-        front.setValue(NSOrderedSet(array: [wired, dispossessed]), forKey: "items")
-        ursula.setValue(wired, forKey: "favoriteItem")
-        try context.save()
+        try context.performAndWait {
+            let ursula = NSEntityDescription.insertNewObject(forEntityName: "Author", into: context)
+            ursula.setValue("Ursula", forKey: "firstName")
+            ursula.setValue(Date(timeIntervalSinceReferenceDate: -1_000_000_000), forKey: "born")
+            let scifi = NSEntityDescription.insertNewObject(forEntityName: "Tag", into: context)
+            scifi.setValue("scifi", forKey: "name")
+            let front = NSEntityDescription.insertNewObject(forEntityName: "Shelf", into: context)
+            front.setValue("Front", forKey: "label")
+            let dispossessed = NSEntityDescription.insertNewObject(forEntityName: "Book", into: context)
+            dispossessed.setValue("The Dispossessed", forKey: "title")
+            dispossessed.setValue(ursula, forKey: "writer")
+            dispossessed.setValue(Set([scifi]), forKey: "tags")
+            let wired = NSEntityDescription.insertNewObject(forEntityName: "Magazine", into: context)
+            wired.setValue("Wired", forKey: "title")
+            wired.setValue(Int64(7), forKey: "edition")
+            front.setValue(NSOrderedSet(array: [wired, dispossessed]), forKey: "items")
+            ursula.setValue(wired, forKey: "favoriteItem")
+            try context.save()
+        }
         try coordinator.remove(store)
     }
 

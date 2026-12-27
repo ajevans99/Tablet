@@ -45,10 +45,9 @@ import Testing
         let writer = try DatabaseQueue(path: fixture.url.path)
 
         let start = try await database.version()
-        try await writer.write { db in
-            try db.execute(sql: "INSERT INTO t VALUES (1)")
-            try db.execute(sql: "CREATE TABLE u(v)")
-        }
+        // Not a new table: SQLite may read the schema again, and calls a table past the file's
+        // original end corruption.
+        try await writer.write { db in try db.execute(sql: "INSERT INTO t VALUES (1)") }
         #expect(try await database.version() == start)
     }
 }
