@@ -13,33 +13,38 @@ struct ValueViewer: View {
     /// The way to show the value picked with the picker. The inspector keeps it while the focus
     /// stays in one column.
     @Binding var chosenMode: ValueMode?
+    /// Whether a ``ValueCard`` frames the value, so it needs no frame of its own.
+    var isInCard = false
     var showWholeValue: () -> Void
 
-    private var mode: ValueMode? {
-        if let chosenMode, value.modes.contains(chosenMode) { return chosenMode }
-        return value.modes.first
-    }
+    private var mode: ValueMode? { chosenMode[in: value.modes] }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if !value.interpretations.isEmpty, mode != .number {
-                InterpretationList(interpretations: value.interpretations)
-            }
-            if value.modes.count > 1 {
-                Picker("Show as", selection: Binding(get: { mode ?? .hex }, set: { chosenMode = $0 })) {
-                    ForEach(value.modes) { mode in
-                        Text(mode.title).tag(mode)
-                    }
+        VStack(alignment: .leading, spacing: isInCard ? 0 : 8) {
+            if !isInCard {
+                if hasReadings { InterpretationList(interpretations: value.interpretations) }
+                if value.modes.count > 1 {
+                    ValueModePicker(modes: value.modes, chosenMode: $chosenMode)
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .controlSize(.small)
             }
             content
                 .frame(maxWidth: .infinity, maxHeight: fitsContent ? nil : .infinity, alignment: .topLeading)
-            footer
+            if isInCard, hasReadings, link == nil {
+                InterpretationList(interpretations: value.interpretations)
+                    .modifier(CardPadding(edges: [.horizontal, .bottom]))
+            }
+            footer.modifier(CardPadding(isOn: isInCard))
+            if isInCard, let link {
+                Link(destination: link) {
+                    CardRow(systemImage: "arrow.up.right") { Text("Open Link") }
+                }
+            }
         }
     }
+
+    /// Whether to list the value's other readings here. A number has its own beside it.
+    private var hasReadings: Bool { !value.interpretations.isEmpty && mode != .number }
+    private var link: URL? { value.interpretations.first?.url }
 
     /// Whether the value takes only the height it needs, leaving the rest to the row's values.
     private var fitsContent: Bool {
@@ -55,6 +60,8 @@ struct ValueViewer: View {
 
     @ViewBuilder private var content: some View {
         switch mode {
+        case .null? where isInCard:
+            Text("NULL").foregroundStyle(.secondary).modifier(CardPadding())
         case .null?:
             VStack(spacing: 6) {
                 Text("NULL")
@@ -68,21 +75,24 @@ struct ValueViewer: View {
                     .foregroundStyle(.tertiary)
             }
             .frame(maxWidth: .infinity, minHeight: 80)
+        case .text? where isInCard && value.text?.isEmpty == true:
+            Text("Empty").foregroundStyle(.tertiary).modifier(CardPadding())
         case .number?:
             VStack(alignment: .leading, spacing: 8) {
                 Text(value.cell.value.plainText)
-                    .font(.title2.monospacedDigit())
+                    .font((isInCard ? Font.body : .title2).monospacedDigit())
                     .textSelection(.enabled)
                 InterpretationList(interpretations: value.interpretations)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .modifier(CardPadding(isOn: isInCard))
         case .text?:
-            ReadOnlyTextView(text: value.text ?? "", monospaced: false)
-                .framedValue(minHeight: fitsContent ? 36 : 80)
+            ReadOnlyTextView(text: value.text ?? "", monospaced: false, margins: textMargins)
+                .modifier(ValueFrame(isInCard: isInCard, minHeight: fitsContent ? 36 : 80))
         case .json?:
-            if let json = value.json { TreeView(root: json.root, isTruncated: json.isTruncated) }
+            if let json = value.json { TreeView(root: json.root, isTruncated: json.isTruncated, isInCard: isInCard) }
         case .propertyList?:
-            if let tree = value.propertyList { TreeView(root: tree.root, isTruncated: tree.isTruncated) }
+            if let tree = value.propertyList { TreeView(root: tree.root, isTruncated: tree.isTruncated, isInCard: isInCard) }
         case .image?:
             if let image = value.image {
                 VStack(spacing: 6) {
@@ -97,13 +107,19 @@ struct ValueViewer: View {
                         Text(description).font(.caption).foregroundStyle(.secondary)
                     }
                 }
+                .modifier(CardPadding(isOn: isInCard))
             }
         case .hex?:
-            ReadOnlyTextView(text: value.hex ?? "", monospaced: true)
-                .framedValue()
+            HexView(data: value.bytes ?? Data(), margins: textMargins)
+                .modifier(ValueFrame(isInCard: isInCard))
         case nil:
             EmptyView()
         }
+    }
+
+    /// Lines text up with the rest of a card. The text view pads each line by 5 points of its own.
+    private var textMargins: CGSize {
+        isInCard ? CGSize(width: ValueCard.inset - 5, height: CardPadding.vertical) : CGSize(width: 4, height: 6)
     }
 
     @ViewBuilder private var footer: some View {
@@ -133,6 +149,23 @@ struct ValueViewer: View {
     }
 }
 
+/// Chooses how to show a value that can be shown in several ways.
+struct ValueModePicker: View {
+    var modes: [ValueMode]
+    @Binding var chosenMode: ValueMode?
+
+    var body: some View {
+        Picker("Show as", selection: $chosenMode[in: modes]) {
+            ForEach(modes) { mode in
+                Text(mode.title).tag(mode)
+            }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .controlSize(.small)
+    }
+}
+
 private struct InterpretationList: View {
     var interpretations: [Interpretation]
 
@@ -143,7 +176,9 @@ private struct InterpretationList: View {
                     Text(item.label)
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                        .gridColumnAlignment(.trailing)
+                        #if os(macOS)
+                    .gridColumnAlignment(.trailing)
+                        #endif
                     VStack(alignment: .leading, spacing: 1) {
                         if let url = item.url {
                             Link(item.value, destination: url)
@@ -164,10 +199,30 @@ private struct InterpretationList: View {
     }
 }
 
+/// A hex dump. The Mac's lines are 16 bytes long and scroll sideways; elsewhere they're as long as
+/// fits without wrapping.
+private struct HexView: View {
+    var data: Data
+    var margins: CGSize
+
+    var body: some View {
+        #if os(macOS)
+        ReadOnlyTextView(text: HexDump.make(data), monospaced: true, margins: margins)
+        #else
+        GeometryReader { geometry in
+            let characters = Int((geometry.size.width - margins.width * 2 - 10) / ReadOnlyTextView.monospacedDigitWidth)
+            let bytesPerLine = [16, 8, 4].first { HexDump.lineLength(bytesPerLine: $0) <= characters } ?? 2
+            ReadOnlyTextView(text: HexDump.make(data, bytesPerLine: bytesPerLine), monospaced: true, margins: margins)
+        }
+        #endif
+    }
+}
+
 /// An outline of a JSON or property-list document.
 private struct TreeView: View {
     var root: TreeNode
     var isTruncated: Bool
+    var isInCard: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -175,14 +230,25 @@ private struct TreeView: View {
                 OutlineGroup(root.children ?? [root], children: \.children) { node in
                     TreeRow(node: node)
                 }
+                #if !os(macOS)
+                .listRowInsets(.horizontal, isInCard ? ValueCard.inset : 12)
+                .listRowInsets(.vertical, 4)
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+                #endif
             }
             .listStyle(.plain)
+            #if !os(macOS)
+            .environment(\.defaultMinListRowHeight, 40)
+            .contentMargins(.vertical, 6, for: .scrollContent)
+            #endif
             .scrollContentBackground(.hidden)
-            .framedValue()
+            .modifier(ValueFrame(isInCard: isInCard))
             if isTruncated {
                 Text("Showing the first \(TreeBuilder.nodeLimit.formatted()) items. Switch to Text to see everything.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .modifier(CardPadding(isOn: isInCard))
             }
         }
     }
@@ -236,13 +302,20 @@ private struct CheckerboardBackground: View {
     }
 }
 
-extension View {
-    /// The inset well a long value scrolls in.
-    func framedValue(minHeight: CGFloat = 80) -> some View {
-        self
-            .background(.background.secondary, in: .rect(cornerRadius: 6))
-            .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.separator))
-            .frame(minHeight: minHeight)
+/// The inset well a long value scrolls in, unless it's in a card.
+private struct ValueFrame: ViewModifier {
+    var isInCard: Bool
+    var minHeight: CGFloat = 80
+
+    func body(content: Content) -> some View {
+        if isInCard {
+            content.frame(minHeight: ValueCard.rowHeight)
+        } else {
+            content
+                .background(.background.secondary, in: .rect(cornerRadius: 6))
+                .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.separator))
+                .frame(minHeight: minHeight)
+        }
     }
 }
 
@@ -251,6 +324,7 @@ extension View {
 struct ReadOnlyTextView: NSViewRepresentable {
     var text: String
     var monospaced: Bool
+    var margins: CGSize
 
     func makeNSView(context: Context) -> NSScrollView {
         let scrollView = NSTextView.scrollableTextView()
@@ -263,7 +337,7 @@ struct ReadOnlyTextView: NSViewRepresentable {
         textView.drawsBackground = false
         textView.usesFindBar = true
         textView.isIncrementalSearchingEnabled = true
-        textView.textContainerInset = NSSize(width: 4, height: 6)
+        textView.textContainerInset = margins
         textView.textColor = .labelColor
         textView.setAccessibilityLabel("Value")
         if monospaced {
@@ -300,6 +374,7 @@ struct ReadOnlyTextView: NSViewRepresentable {
 struct ReadOnlyTextView: UIViewRepresentable {
     var text: String
     var monospaced: Bool
+    var margins: CGSize
 
     func makeUIView(context: Context) -> UITextView {
         let textView = UITextView(usingTextLayoutManager: true)
@@ -307,25 +382,21 @@ struct ReadOnlyTextView: UIViewRepresentable {
         textView.isSelectable = true
         textView.isFindInteractionEnabled = true
         textView.backgroundColor = .clear
-        textView.textContainerInset = UIEdgeInsets(top: 6, left: 4, bottom: 6, right: 4)
+        textView.textContainerInset = UIEdgeInsets(top: margins.height, left: margins.width, bottom: margins.height, right: margins.width)
         textView.textColor = .label
         textView.adjustsFontForContentSizeCategory = true
         textView.accessibilityLabel = String(localized: "Value")
-        if monospaced {
-            // Hex dumps keep their lines and scroll sideways instead of wrapping.
-            textView.textContainer.widthTracksTextView = false
-            textView.textContainer.size = CGSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
-            textView.textContainer.lineBreakMode = .byClipping
-            textView.alwaysBounceHorizontal = false
-        }
         return textView
     }
 
+    private static var monospacedFont: UIFont {
+        UIFontMetrics(forTextStyle: .caption1).scaledFont(for: .monospacedSystemFont(ofSize: 12, weight: .regular))
+    }
+
+    static var monospacedDigitWidth: CGFloat { ("0" as NSString).size(withAttributes: [.font: monospacedFont]).width }
+
     func updateUIView(_ textView: UITextView, context: Context) {
-        let font =
-            monospaced
-            ? UIFontMetrics(forTextStyle: .footnote).scaledFont(for: .monospacedSystemFont(ofSize: 13, weight: .regular))
-            : UIFont.preferredFont(forTextStyle: .body)
+        let font = monospaced ? Self.monospacedFont : UIFont.preferredFont(forTextStyle: .body)
         if context.coordinator.text != text {
             context.coordinator.text = text
             textView.text = text

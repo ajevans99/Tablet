@@ -10,7 +10,8 @@ protocol GridModelView: AnyObject {
     func gridModelDidInvalidate(_ model: GridModel)
     /// The rows were re-sorted or re-filtered: every row may have changed.
     func gridModelDidChangeQuery(_ model: GridModel)
-    /// Something other than the grid moved the focused cell (the inspector's row list).
+    /// Something other than the grid moved the focused cell: the inspector's list of values, or its
+    /// buttons for the rows before and after.
     func gridModelDidChangeFocus(_ model: GridModel)
     /// The session asked for a row to be selected (``GridModel/requestSelection(row:column:)``).
     func gridModelDidRequestSelection(_ model: GridModel)
@@ -24,6 +25,7 @@ struct GridActions {
     /// Open the row a foreign-key cell refers to: (row, column index, and which of the column's
     /// keys by ``ForeignKeyInfo/id``, or `nil` for its first).
     var followForeignKey: ((Int, Int, Int?) -> Void)?
+    /// Show the focused cell in the inspector, whichever pane that showed last.
     var showInspector: (() -> Void)?
     var copy: ((CopyFormat) -> Void)?
     /// Move to the filter field, for ⌘F on iPad, where Find in the Edit menu owns the shortcut.
@@ -408,6 +410,24 @@ final class GridModel {
         self.focus = focus
         view?.gridModelDidChangeFocus(self)
     }
+
+    #if !os(macOS)
+    /// Selects another row and keeps the focused column, from the inspector's sheet. Beside the
+    /// inspector, the grid itself does that.
+    func focusRow(_ row: Int) {
+        guard let focus, hasRow(row) else { return }
+        select(rows: [row], focusRow: row, column: focus.column)
+        view?.gridModelDidChangeFocus(self)
+    }
+
+    /// Whether there's a `row`, as far as is known: until the background scan has counted the
+    /// rows, their number can be an overestimate.
+    func hasRow(_ row: Int) -> Bool {
+        guard (0..<displayRowCount).contains(row) else { return false }
+        guard let page = pages[row / pageSize] else { return true }
+        return row % pageSize < page.rows.count
+    }
+    #endif
 
     private func refreshFocusLocator(loaded rows: Range<Int>) {
         guard var focus, focus.locator == nil, rows.contains(focus.row) else { return }

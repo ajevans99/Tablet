@@ -13,6 +13,8 @@ struct WindowState: Codable, Equatable {
     var focusColumn: String?
     var detailMode = DetailMode.data
     var showsInspector = false
+    /// `nil` in state saved before the pane was part of it.
+    var inspectorPane: InspectorPane?
     /// `nil` in state saved before the sidebar was part of it.
     var showsSidebar: Bool?
 }
@@ -21,7 +23,7 @@ extension DatabaseSession {
     var windowState: WindowState {
         var state = WindowState(
             table: selectedTableName, query: activeQueryID, detailMode: detailMode, showsInspector: savedInspector ?? showsInspector,
-            showsSidebar: showsSidebar)
+            inspectorPane: inspectorPane, showsSidebar: showsSidebar)
         if let grid = tableGrid {
             if grid.spec != QuerySpec(table: grid.description.ref) { state.spec = grid.spec }
             if let focus = grid.focus {
@@ -40,6 +42,7 @@ extension DatabaseSession {
         guard LaunchOptions.initialTable == nil else { return }
         detailMode = state.detailMode
         savedInspector = state.showsInspector
+        if let pane = state.inspectorPane { inspectorPane = pane }
         defer {
             if let id = state.query, queries.contains(where: { $0.id == id }) { showQuery(id) }
         }

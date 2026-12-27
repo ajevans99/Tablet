@@ -22,7 +22,7 @@ The public API is the read-only browsing surface below. Everything else is inter
 | Counting | `estimatedRowCount(_:)`, `estimate(_:)`, `exactRowCount(_:)`, `rowidRange(_:)`, `RowCount` |
 | SQL text | `SQLScript`, `SQLToken`, `SQLFormatter`, `SQLCompletionCatalog`, `SQLCompletion`, `diagnose(_:catalog:)` → `SQLDiagnostic`; see [0006](0006-sql-queries.md) |
 | Copy and export | `fetchValues(_:at:)`, `export(_:as:to:progress:)`, `RowFormat`, `RowWriter` (`init(format:columns:includesHeader:)`, `text(_:)`); see [0005](0005-copy-and-export.md) |
-| Values | `Cell`, `StorageClass`, GRDB's `DatabaseValue`, `String.sqlIdentifier` |
+| Values | `Cell`, `StorageClass`, GRDB's `DatabaseValue`, `String.sqlIdentifier`, `RowLabel` (`text(for:columns:excluding:)`) |
 | Errors | `SQLiteCoreError`, plus `CancellationError` (see [0003](0003-cancellation-and-errors.md)) |
 
 Rules for that surface:

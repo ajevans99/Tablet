@@ -69,7 +69,8 @@ colors, and an option to show performance details (page load and open times).
   an outline, images, property lists, a hex dump for other BLOBs, and readings such as
   hexadecimal, Unix and Julian dates, ISO dates, and links. Below that are all of the row's
   values; click one to focus it. Press ← and → to move the focused cell, and Esc to clear the
-  selection.
+  selection. Return and double-click always show the cell, in the Selection pane; ⌃⌘I opens the
+  pane you used last.
 - **Keyboard**: The arrow keys move the selection and the focused cell. Type the start of a value
   to jump to the next row whose focused column (or sort column, if no cell is focused) begins
   with it. Type-select searches only the rows already loaded near where you've scrolled, up to
@@ -88,11 +89,12 @@ colors, and an option to show performance details (page load and open times).
   to narrow the columns to one table. Choosing a column selects a row and focuses that column.
 - **Foreign keys**: An arrow after a column's name marks a foreign key. To show the row a value
   refers to, hover over the value and click the arrow, Command-click the value, Control-click it
-  and choose Open Referenced Row, or click Open in the inspector. The inspector also previews that
-  row, including its name or title when it has one, and tells you when no row matches. Keys
-  compare exactly as SQLite stores them, so a text key such as `'00123'` finds its row. To move
-  between places you've been, choose Go > Back (⌘[) or Go > Forward (⌘]), or click the arrows in
-  the toolbar. The status bar shows which key brought you to the rows on screen.
+  and choose Open Referenced Row, or click Open in the inspector (on iPhone, tap the row shown
+  under the value). The inspector also previews that row, including its name or title when it has
+  one, and tells you when no row matches. Keys compare exactly as SQLite stores them, so a text key
+  such as `'00123'` finds its row. To move between places you've been, choose Go > Back (⌘[) or
+  Go > Forward (⌘]), or click the arrows in the toolbar. The status bar shows which key brought you
+  to the rows on screen.
 - **Referenced By**: The inspector lists the foreign keys in other tables that refer to the
   focused row, how many rows refer to it through each key, and an arrow that shows those rows.
   Counts stop at 1,000. Tablet doesn't count rows in a large table that has no index for the key,
@@ -185,7 +187,8 @@ Tablet opens databases from Files, iCloud Drive, and other apps, and reads each 
 rather than a copy. To try it without a file of your own, tap Open Sample Database. Everything in
 [Browsing](#browsing) works the same way except iOS Simulator databases and the MCP server, which
 are Mac only. Commands are in the More menu, and on iPad also in the menu bar with their keyboard
-shortcuts. Settings are in the More menu too.
+shortcuts. Settings are in the More menu too. On iPhone the inspector covers the rows, so it has
+buttons for the previous and next row.
 
 When you open a single file, iOS grants access to that file only. A database in WAL mode also
 needs the `-wal` and `-shm` files next to it, so without them Tablet shows a snapshot that may be

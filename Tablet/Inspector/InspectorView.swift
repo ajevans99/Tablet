@@ -1,17 +1,23 @@
 import SQLiteCore
 import SwiftUI
 
-enum InspectorPane: String {
+enum InspectorPane: String, Codable {
     case selection, column, database
+
+    /// The pane last shown in any window, which new windows start with.
+    static var last: InspectorPane {
+        get { UserDefaults.standard.string(forKey: "InspectorPane").flatMap(InspectorPane.init) ?? .selection }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: "InspectorPane") }
+    }
 }
 
 /// The window's trailing inspector: the focused cell and its row, statistics of its column, or
 /// database details.
 struct InspectorView: View {
-    var session: DatabaseSession
+    @Bindable var session: DatabaseSession
     /// On iPhone the inspector is a sheet over the rows, with a bar of its own.
     var isSheet = false
-    @AppStorage("InspectorPane") private var pane = InspectorPane.selection
+    private var pane: InspectorPane { session.inspectorPane }
 
     var body: some View {
         #if os(macOS)
@@ -29,6 +35,15 @@ struct InspectorView: View {
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
                             Button("Close", systemImage: "xmark") { session.showsInspector = false }
+                        }
+                        // The sheet covers the rows, so it has buttons for the previous and next one.
+                        if pane == .selection, let (grid, focus) = focus {
+                            ToolbarItemGroup(placement: .primaryAction) {
+                                Button("Previous Row", systemImage: "chevron.up") { rowButtonTapped(focus.row - 1, in: grid) }
+                                    .disabled(!grid.hasRow(focus.row - 1))
+                                Button("Next Row", systemImage: "chevron.down") { rowButtonTapped(focus.row + 1, in: grid) }
+                                    .disabled(!grid.hasRow(focus.row + 1))
+                            }
                         }
                     }
             }
@@ -57,24 +72,32 @@ struct InspectorView: View {
         guard pane == .selection, let focus else { return "" }
         return focus.grid.keyDescription(of: focus.focus) ?? ""
     }
+
+    private func rowButtonTapped(_ row: Int, in grid: GridModel) {
+        Platform.play(.selection)
+        grid.focusRow(row)
+        // VoiceOver stays on the button, away from the title that says which row it is now.
+        Platform.announce(title)
+    }
     #endif
 
     private var panes: some View {
         VStack(spacing: 0) {
-            Picker("Inspector", selection: $pane.playing(.selection)) {
+            Picker("Inspector", selection: $session.inspectorPane.playing(.selection)) {
                 Text("Selection").tag(InspectorPane.selection)
                 Text("Column").tag(InspectorPane.column)
                 Text("Database").tag(InspectorPane.database)
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .padding(.horizontal, isSheet ? 20 : 12)
+            .padding(.horizontal, isSheet ? ValueCard.margin : 12)
             .padding(.vertical, 8)
             switch pane {
             case .selection:
                 SelectionInspector(session: session, isSheet: isSheet)
             case .column:
                 ColumnInspector(session: session)
+                    .contentMargins(.top, isSheet ? 12 : nil, for: .scrollContent)
             case .database:
                 Form {
                     DatabaseSection(opened: session.opened)

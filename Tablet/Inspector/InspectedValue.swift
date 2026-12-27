@@ -23,6 +23,14 @@ enum ValueMode: String, Identifiable, Hashable {
     }
 }
 
+extension ValueMode? {
+    /// The mode picked if it's one of `modes`, or else the first, which suits the value best.
+    subscript(in modes: [ValueMode]) -> ValueMode? {
+        get { flatMap { modes.contains($0) ? $0 : nil } ?? modes.first }
+        set { self = newValue }
+    }
+}
+
 /// Another reading of a value: a hex integer, a Unix timestamp, an ISO date, a link.
 struct Interpretation: Identifiable, Hashable, Sendable {
     var label: String
@@ -50,7 +58,8 @@ nonisolated struct InspectedValue: Sendable {
     var propertyList: (root: TreeNode, isTruncated: Bool)?
     var image: CGImage?
     var imageDescription: String?
-    var hex: String?
+    /// The bytes of a BLOB the hex view shows.
+    var bytes: Data?
     var blobKind: String?
     var affinityNote: String?
 
@@ -106,7 +115,7 @@ nonisolated struct InspectedValue: Sendable {
                 result.text = text
                 result.modes.append(.text)
             }
-            result.hex = HexDump.make(data.prefix(hexLimit))
+            result.bytes = data.prefix(hexLimit)
             result.modes.append(.hex)
         }
         return result
