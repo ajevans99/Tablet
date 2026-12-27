@@ -93,11 +93,18 @@ private struct SelectionInspector: View {
     var body: some View {
         if let grid = session.grid, let focus = grid.focus, grid.columns.indices.contains(focus.column) {
             RowInspector(session: session, grid: grid, focus: focus, isSheet: isSheet)
+        } else if session.grid?.rowCount == .exact(0) {
+            ContentUnavailableView("No Rows", systemImage: "tablecells", description: Text("There aren’t any rows to inspect."))
+                .frame(maxHeight: .infinity)
         } else {
             ContentUnavailableView {
                 Label("No Selection", systemImage: "tablecells")
             } description: {
+                #if os(macOS)
                 Text("Select a row to see its values. Command-click a foreign key to open the row it references.")
+                #else
+                Text("Select a row to see its values. To open the row a foreign key references, select the key and tap its arrow.")
+                #endif
             }
             .frame(maxHeight: .infinity)
         }

@@ -132,7 +132,7 @@ struct QueryResults: View {
 
     @ViewBuilder private func rows(_ result: QueryEditor.Result) -> some View {
         let grid = DataGrid(model: result.grid, actions: session.gridActions(for: result.grid))
-            .overlay { NoMatchesOverlay(session: session, grid: result.grid) }
+            .overlay { EmptyRowsOverlay(session: session, grid: result.grid) }
         #if !os(macOS)
         if isInSheet {
             let hasStatus = StatusBar.hasActivity(session: session, grid: result.grid)

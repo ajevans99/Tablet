@@ -36,7 +36,7 @@ struct TableDetailView: View {
                                 MissingReferenceView(arrival: arrival) { session.goBack() }
                             }
                         } else {
-                            NoMatchesOverlay(session: session, grid: grid)
+                            EmptyRowsOverlay(session: session, grid: grid)
                         }
                     }
                     .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -152,17 +152,27 @@ private struct NoticeView: View {
     }
 }
 
-/// Over rows a filter left none of: says so, with a button that clears the filter.
-struct NoMatchesOverlay: View {
+/// In place of rows when there are none: says whether the filters left none, with a button that
+/// clears them, or there weren't any to begin with.
+struct EmptyRowsOverlay: View {
     var session: DatabaseSession
     var grid: GridModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var isEmpty: Bool { !grid.spec.filters.isEmpty && grid.rowCount == .exact(0) }
+    private enum Reason {
+        case noMatches, empty
+    }
+
+    private var reason: Reason? {
+        guard grid.rowCount == .exact(0) else { return nil }
+        // Clearing the filters of an empty table wouldn't show anything.
+        return grid.spec.filters.isEmpty || grid.tableRowCount == .exact(0) ? .empty : .noMatches
+    }
 
     var body: some View {
         ZStack {
-            if isEmpty {
+            switch reason {
+            case .noMatches:
                 ContentUnavailableView {
                     Label("No Matching Rows", systemImage: "line.3.horizontal.decrease.circle")
                         .symbolEffectOnAppear(.bounce)
@@ -171,14 +181,33 @@ struct NoMatchesOverlay: View {
                 } actions: {
                     Button(grid.spec.filters.count == 1 ? "Clear Filter" : "Clear Filters") { session.filterBar.clear() }
                 }
-                .frame(maxWidth: 420)
-                .fixedSize(horizontal: false, vertical: true)
-                .panelGlass(in: .rect(cornerRadius: 18))
-                .padding(24)
-                .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.96)))
+                .modifier(EmptyRowsStyle())
+                .transition(transition)
+            case .empty:
+                ContentUnavailableView {
+                    Label("No Rows", systemImage: "tablecells")
+                } description: {
+                    switch grid.description.summary.kind {
+                    case .query: Text("The query ran, but it didn’t return any rows.")
+                    case .view: Text("This view doesn’t return any rows.")
+                    case .table, .virtual, .shadow: Text("This table is empty.")
+                    }
+                } actions: {
+                    if grid.description.summary.kind != .query {
+                        Button("Show Structure") { session.detailMode = .structure }
+                    }
+                }
+                .modifier(EmptyRowsStyle())
+                .transition(transition)
+            case nil:
+                EmptyView()
             }
         }
-        .animation(.snappy(duration: 0.25), value: isEmpty)
+        .animation(.snappy(duration: 0.25), value: reason)
+    }
+
+    private var transition: AnyTransition {
+        reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.96))
     }
 
     private var filterDescription: String {
@@ -201,10 +230,31 @@ private struct MissingReferenceView: View {
         } actions: {
             Button("Go Back", action: goBack)
         }
-        .frame(maxWidth: 420)
-        .fixedSize(horizontal: false, vertical: true)
-        .panelGlass(in: .rect(cornerRadius: 18))
-        .padding(24)
+        .modifier(EmptyRowsStyle())
+    }
+}
+
+/// A message where rows would be. On the Mac, alternating row colors go on past the last row, so
+/// there it's on glass to be readable over them.
+private struct EmptyRowsStyle: ViewModifier {
+    @AppStorage(GridAppearance.alternatesRowsKey) private var alternatesRows = false
+
+    func body(content: Content) -> some View {
+        let message =
+            content
+            .frame(maxWidth: 420)
+            .fixedSize(horizontal: false, vertical: true)
+        #if os(macOS)
+        if alternatesRows {
+            message.panelGlass(in: .rect(cornerRadius: 18)).padding(24)
+        } else {
+            message.padding(24)
+        }
+        #elseif os(visionOS)
+        message.buttonStyle(.bordered)
+        #else
+        message.buttonStyle(.glass)
+        #endif
     }
 }
 

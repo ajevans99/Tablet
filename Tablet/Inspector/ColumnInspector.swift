@@ -29,6 +29,11 @@ struct ColumnInspector: View {
         Group {
             if let grid, let column {
                 ColumnStatisticsView(session: session, grid: grid, column: column)
+            } else if grid?.rowCount == .exact(0) {
+                ContentUnavailableView(
+                    "No Rows", systemImage: "chart.bar.xaxis", description: Text("There aren’t any rows to show statistics for.")
+                )
+                .frame(maxHeight: .infinity)
             } else {
                 ContentUnavailableView {
                     Label("No Column", systemImage: "chart.bar.xaxis")
