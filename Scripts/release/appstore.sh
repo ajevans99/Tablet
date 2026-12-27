@@ -36,10 +36,7 @@ done
 [ -z "$build_number" ] || [[ $build_number =~ ^[1-9][0-9]*$ ]] ||
     die "--build-number must be a positive integer, not \"$build_number\"."
 
-# A beta's build number ends in a lowercase letter: 27C5035i, where a release is 27A9275.
-xcode_build=$(xcodebuild -version | awk '/Build version/ { print $3 }')
-[[ ! $xcode_build =~ [a-z]$ ]] ||
-    die "Xcode $xcode_build is a beta, which App Store Connect rejects. Set DEVELOPER_DIR to a release, such as /Applications/Xcode.app/Contents/Developer."
+require_release_xcode
 
 # Signs Tablet's own targets, not the packages' resource bundles; see Config/Signing.xcconfig.
 settings=(TABLET_CODE_SIGN_STYLE=Automatic "TABLET_CODE_SIGN_IDENTITY=Apple Development"

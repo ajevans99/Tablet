@@ -105,8 +105,8 @@ files: its icon is `AppIconVision` in the asset catalog, drawn from the same art
 - The Mac app keeps its bundle, sandbox, signing and release process. `archive.sh` builds
   `generic/platform=macOS`, and `xcodebuild` without a destination still picks macOS.
 - CI builds Release for generic iOS and visionOS devices without signing
-  ([docs/ci.md](../ci.md)). The release workflow ships only the Mac app. The App
-  Store builds of all three are made by hand ([docs/app-store.md](../app-store.md)).
+  ([docs/ci.md](../ci.md)). `mac.sh` makes the Mac download ([docs/release.md](../release.md)). The
+  App Store builds of all three are made separately ([docs/app-store.md](../app-store.md)).
 - `.swift-format` sets `indentConditionalCompilationBlocks` to `false`, so an `#if` inside a
   modifier chain doesn't reindent the whole view.
 - iPhone and iPad were checked in the iOS 27.3 simulator. The visionOS app was checked in the

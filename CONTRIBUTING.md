@@ -19,8 +19,8 @@ are released under the [MIT License](LICENSE).
 - To build for iPhone, iPad, or Apple Vision Pro, add the iOS or visionOS platform in Xcode >
   Settings > Components.
 - **No Apple Developer account.** Builds are signed ad hoc and keep the App Sandbox and hardened
-  runtime, so you run what ships. The Release workflow signs and notarizes releases; see
-  [docs/release.md](docs/release.md).
+  runtime, so you run what ships. `Scripts/release/mac.sh` signs and notarizes releases;
+  see [docs/release.md](docs/release.md).
 
 There's nothing else to install. The scripts use only Xcode, `/bin/sh`, and the `sqlite3` that
 comes with macOS.
@@ -152,7 +152,6 @@ Paste the summary into your pull request. See [Performance](README.md#performanc
 | `SQLiteCore/` | The engine package (opening, schema, keyset paging, values, sidecars, and errors) and the `TabletMCP` server |
 | `Config/` | `.xcconfig` build settings, Info.plists, and export options |
 | `Scripts/` | Project-format check, formatter, and test-corpus generator; `release/` for signed releases |
-| `Packaging/` | Homebrew cask template |
 | `Perf/` | Performance fixtures, benchmark harness, and regression check |
 | `Probes/` | Throwaway spike experiments kept as evidence; not built or linted |
 | `docs/` | Spike results, CI and release notes, and decision records |

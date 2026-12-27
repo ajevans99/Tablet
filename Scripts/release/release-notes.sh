@@ -36,6 +36,22 @@ section() {
         }' "$changelog"
 }
 
+# Joins the lines that the changelog wraps, because GitHub shows every line break in release notes.
+unwrap() {
+    awk '
+        /^[ \t]*```/ { code = !code }
+        !code && previous != "" && previous !~ /^#/ && $0 != "" &&
+            !/^[ \t]*([-*+>][ \t]|[0-9]+\.[ \t]|[#|]|```)/ {
+            sub(/^[ \t]+/, "")
+            printf " %s", $0
+            previous = $0
+            next
+        }
+        NR > 1 { print "" }
+        { printf "%s", $0; previous = $0 }
+        END { print "" }'
+}
+
 if [ ! -f "$changelog" ]; then
     note "No $(basename "$changelog"), so no release notes from it."
     exit 0
@@ -48,4 +64,4 @@ if [ -z "$notes" ]; then
     note "$(basename "$changelog") has no section for $version."
     exit 0
 fi
-printf '%s\n' "$notes"
+unwrap <<<"$notes"

@@ -2,8 +2,8 @@
 
 This file lists all notable changes to Tablet. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
-[Semantic Versioning](https://semver.org/). The release workflow uses the section for a tag's
-version as that GitHub release's notes; see [docs/release.md](docs/release.md).
+[Semantic Versioning](https://semver.org/). A version's section becomes its GitHub release's notes;
+see [docs/release.md](docs/release.md).
 
 ## [1.0.0] - Unreleased
 
