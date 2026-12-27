@@ -15,7 +15,7 @@ grid keeps each value's SQLite storage class visible (numbers, text, NULL, and B
 the App Sandbox. It's built with SwiftUI's 2027 document API, `NSTableView` on the Mac,
 `UICollectionView` on the other platforms, and [GRDB](https://github.com/groue/GRDB.swift).
 
-> **Status:** Version 0.1 browses and queries databases. It doesn't edit them yet. See
+> **Status:** Version 1.0 browses and queries databases. It doesn't edit them yet. See
 > [CHANGELOG.md](CHANGELOG.md) for the changes in each version,
 > [docs/spike-results.md](docs/spike-results.md) for spike measurements and findings, and
 > [docs/decisions](docs/decisions/README.md) for engine decisions. To contribute, start with
@@ -25,17 +25,16 @@ the App Sandbox. It's built with SwiftUI's 2027 document API, `NSTableView` on t
 
 Tablet requires macOS 27 on a Mac with Apple silicon.
 
-- **Download** `Tablet-<version>.dmg` from [Releases](https://github.com/ajevans99/Tablet/releases),
-  open it, and drag Tablet to Applications.
 - **Homebrew:** Run `brew install --cask ajevans99/tap/tablet`. To update, run
   `brew upgrade --cask tablet`.
+- **Download** `Tablet-<version>.zip` from [Releases](https://github.com/ajevans99/Tablet/releases),
+  open it, and drag Tablet to Applications.
 
 The iPhone, iPad, and Apple Vision Pro versions aren't in the App Store yet. To try them, build
 from source; see [Build, run, and test](#build-run-and-test).
 
 Releases are signed with Developer ID and notarized by Apple, so they open without a Gatekeeper
-warning. Each release includes a SHA-256 checksum and a build attestation that you can verify with
-`gh attestation verify Tablet-<version>.dmg --repo ajevans99/Tablet`.
+warning.
 
 When no database is open, the welcome window lists recent databases. Open one, click
 Open Database…, or drag a file to the window. Settings (⌘,) includes row density, alternating row
@@ -297,7 +296,6 @@ Or open `Tablet.xcodeproj` in Xcode and run the **Tablet** scheme.
 | `SQLiteCore/` | Swift package with the database engine: read-only opening, schema introspection, keyset paging, and cancellation. Depends only on GRDB, so App Intents and extensions can reuse it. Its `TabletMCP` target is the MCP server (tools and a loopback HTTP server), built on the official MCP Swift SDK. |
 | `Config/` | Build settings as `.xcconfig` files (the version is in `Project.xcconfig`), the Info.plists (document types and the Quick Look extension), and export options. |
 | `Scripts/` | Project-format check, formatter, and test-corpus generator; `Scripts/release/` builds, signs, notarizes and packages releases. |
-| `Packaging/` | The Homebrew cask template the release workflow fills in. |
 | `Perf/` | Fixture generator, benchmark harness, and the performance check. |
 | `Probes/` | Throwaway experiments kept as evidence for the spike report. |
 | `docs/` | Spike results, CI and release notes, decision records, and images for this page. |
@@ -308,11 +306,9 @@ reviewable as plain text.
 
 ## Signing for distribution
 
-Releases are built by the Release workflow: pushing a `vX.Y.Z` tag that matches
-`MARKETING_VERSION` builds the sandboxed target, signs it with Developer ID, notarizes it, and
-creates a draft GitHub release; publishing the draft updates the Homebrew cask. One-time setup,
-cutting a release, dry runs, and building a signed copy locally with `Scripts/release/` are in
-[docs/release.md](docs/release.md).
+`Scripts/release/mac.sh --draft` makes a release on your Mac: it builds the sandboxed target, signs
+it with Developer ID, has Apple notarize it, and puts it in a draft GitHub release. After you publish
+the draft, the Homebrew cask updates itself. See [docs/release.md](docs/release.md).
 
 The same target also produces the Mac App Store build: copy `Config/Local.xcconfig.example` to
 `Config/Local.xcconfig` (gitignored), set `DEVELOPMENT_TEAM`, then archive and export with

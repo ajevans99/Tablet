@@ -23,11 +23,8 @@ The performance budgets aren't checked in CI; see [Performance](../README.md#per
 
 ## Releases
 
-Two more workflows publish Tablet. [`release.yml`](../.github/workflows/release.yml) runs when a
-`vX.Y.Z` tag is pushed: it builds a Developer ID-signed, notarized disk image and creates a draft
-GitHub release. [`homebrew.yml`](../.github/workflows/homebrew.yml) updates the cask in
-`ajevans99/homebrew-tap` when that release is published. Unlike CI, they need secrets, which live
-in the `release` and `homebrew` environments. See [docs/release.md](release.md).
+CI doesn't build releases. [`Scripts/release/mac.sh`](../Scripts/release/mac.sh) does, on a Mac that
+has the signing certificate. See [docs/release.md](release.md).
 
 ## Runner
 
@@ -72,9 +69,6 @@ your own Mac without editing it:
    - `TABLET_DEVELOPER_DIR` to its Xcode, for example
      `/Applications/Xcode-27.3.0-Beta.2.app/Contents/Developer`.
 3. Delete both variables to go back to the hosted image.
-
-The Release workflow has its own pair, `TABLET_RELEASE_RUNNER` and `TABLET_RELEASE_DEVELOPER_DIR`,
-so that a runner that builds pull requests never gets the signing secrets.
 
 **Security:** this repository is public, so a self-hosted runner executes code from pull requests,
 including forks. Before enabling one, set **Settings > Actions > General > Approval for running

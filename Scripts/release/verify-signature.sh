@@ -1,10 +1,10 @@
 #!/bin/bash
-# Checks that Tablet.app, or a Tablet disk image and the app inside it, is ready to distribute:
-# a valid Developer ID signature from the expected team with a secure timestamp and, for the app
-# and each extension inside it, the hardened runtime, the App Sandbox and no get-task-allow
-# entitlement. Extensions must have the app's version and build number.
+# Checks that Tablet.app is ready to distribute: the app and each extension inside it have a valid
+# Developer ID signature from the expected team with a secure timestamp, the hardened runtime, the
+# App Sandbox and no get-task-allow entitlement. Extensions must have the app's version and build
+# number.
 #
-#   Scripts/release/verify-signature.sh [options] <Tablet.app | Tablet-X.Y.Z.dmg>
+#   Scripts/release/verify-signature.sh [options] <Tablet.app>
 #
 #   --team TEAM_ID      the team that must have signed it (default: APPLE_TEAM_ID, else the only
 #                       team with a Developer ID Application identity in your keychains)
@@ -18,7 +18,7 @@ set -euo pipefail
 # shellcheck source=Scripts/release/common.sh
 . "$(dirname "$0")/common.sh"
 
-usage="usage: Scripts/release/verify-signature.sh [--team TEAM_ID] [--version X.Y.Z] [--build-number N] [--notarized] <Tablet.app | Tablet.dmg>"
+usage="usage: Scripts/release/verify-signature.sh [--team TEAM_ID] [--version X.Y.Z] [--build-number N] [--notarized] <Tablet.app>"
 team=${APPLE_TEAM_ID:-}
 version=
 build_number=
@@ -56,12 +56,11 @@ entitlement() {
     awk -v key="<key>$1</key>" '$1 == key { getline; print $1; exit }' <<<"$entitlements"
 }
 
-# Requires Gatekeeper to accept $1 as notarized; $2... are the spctl options for its type.
+# Requires Gatekeeper to accept app $1 as notarized.
 check_gatekeeper() {
     local path=$1 assessment line
-    shift
     xcrun stapler validate -q "$path" || die "$path has no valid stapled notarization ticket."
-    assessment=$(spctl --assess "$@" --verbose=2 "$path" 2>&1) || die "Gatekeeper rejects $path: $assessment"
+    assessment=$(spctl --assess --type execute --verbose=2 "$path" 2>&1) || die "Gatekeeper rejects $path: $assessment"
     grep -q "source=Notarized Developer ID" <<<"$assessment" ||
         die "Gatekeeper accepts $path, but not as notarized: $assessment"
     while IFS= read -r line; do note "  $line"; done <<<"$assessment"
@@ -109,33 +108,9 @@ check_app() {
             "$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$plist")"
     done
 
-    if $notarized; then check_gatekeeper "$app" --type execute; fi
+    if $notarized; then check_gatekeeper "$app"; fi
 }
 
-check_dmg() {
-    local dmg=$1 attached mount
-    note "Checking $dmg"
-    codesign --verify --strict --verbose=2 "$dmg" 2>&1 | sed 's/^/  /' >&2
-    check_signer "$dmg"
-    if $notarized; then check_gatekeeper "$dmg" --type open --context context:primary-signature; fi
-
-    attached=$(hdiutil attach -nobrowse -readonly -noautoopen -plist "$dmg") || die "Couldn't mount $dmg."
-    mount=$(awk '/<key>mount-point<\/key>/ {
-        getline; sub(/^[[:space:]]*<string>/, ""); sub(/<\/string>[[:space:]]*$/, ""); print; exit
-    }' <<<"$attached")
-    [ -d "$mount" ] || die "Couldn't find where $dmg was mounted."
-    # shellcheck disable=SC2064 # expand $mount now
-    trap "hdiutil detach -quiet '$mount' || hdiutil detach -quiet -force '$mount'" EXIT
-    [ -d "$mount/Tablet.app" ] || die "$dmg doesn't contain Tablet.app."
-    [ "$(readlink "$mount/Applications" || true)" = /Applications ] ||
-        die "$dmg doesn't contain a link to /Applications."
-    check_app "$mount/Tablet.app"
-}
-
-case $target in
-*.app) check_app "$target" ;;
-*.dmg) check_dmg "$target" ;;
-*) die "$usage" ;;
-esac
+check_app "$target"
 if $notarized; then state="signed and notarized"; else state="signed (notarization not checked)"; fi
 note "OK: $target is $state."
