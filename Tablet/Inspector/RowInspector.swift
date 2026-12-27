@@ -66,13 +66,68 @@ struct RowInspector: View {
     }
 
     @ViewBuilder private var valueSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ColumnTitle(column: column, refersToNothing: value.value?.cell.value.isNull == true) {
-                session.followForeignKey(grid: grid, row: focus.row, column: focus.column)
+        if isSheet {
+            VStack(alignment: .leading, spacing: 10) {
+                heading.padding(.horizontal, ValueCard.inset)
+                VStack(alignment: .leading, spacing: 0) {
+                    content
+                    if let target = column.foreignKeyTarget, mayReferToRow {
+                        Button(action: followForeignKey) {
+                            CardRow(systemImage: "arrow.right.circle") {
+                                ReferenceLabel(
+                                    session: session, grid: grid, cells: row.value, column: focus.column, emphasizesName: true, fallback: target
+                                )
+                                .lineLimit(2)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Opens the referenced row")
+                    }
+                }
+                .modifier(ValueCard())
             }
+            .padding(.horizontal, ValueCard.margin)
+            .padding(.top, 12)
+        } else {
+            VStack(alignment: .leading, spacing: 8) {
+                heading
+                content
+            }
+            .padding(12)
+        }
+    }
+
+    /// The column and how its value is stored and, in a sheet, the choice of how to show it: beside
+    /// them if there's room.
+    @ViewBuilder private var heading: some View {
+        if isSheet {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    columnSummary
+                    modePicker.fixedSize()
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    columnSummary
+                    modePicker
+                }
+            }
+        } else {
+            columnSummary
+        }
+    }
+
+    @ViewBuilder private var modePicker: some View {
+        if let modes = value.value?.modes, modes.count > 1 {
+            ValueModePicker(modes: modes, chosenMode: $chosenMode)
+        }
+    }
+
+    private var columnSummary: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ColumnTitle(column: column, showsOpen: !isSheet, refersToNothing: !mayReferToRow, followForeignKey: followForeignKey)
             HStack(spacing: 6) {
-                if let inspected = value.value {
-                    let storageClass = inspected.cell.storageClass
+                if let cell {
+                    let storageClass = cell.storageClass
                     // A TEXT column holding text would otherwise read "TEXT TEXT".
                     if !declares(storageClass) {
                         Text(column.declaredType.isEmpty ? "No declared type, stored as" : "\(column.declaredType), stored as")
@@ -80,7 +135,7 @@ struct RowInspector: View {
                             .foregroundStyle(.secondary)
                     }
                     StorageBadge(storageClass: storageClass)
-                    if let size = sizeDescription(inspected.cell) {
+                    if let size = sizeDescription(cell) {
                         Text(size).font(.caption).foregroundStyle(.secondary)
                     }
                 } else {
@@ -90,39 +145,58 @@ struct RowInspector: View {
                 }
             }
             .accessibilityElement(children: .combine)
-            if column.foreignKeyTarget != nil {
+            if column.foreignKeyTarget != nil, !isSheet, mayReferToRow {
                 ReferenceLabel(session: session, grid: grid, cells: row.value, column: focus.column)
                     .font(.callout)
+                    .lineLimit(1)
             }
-            if let note = value.value?.affinityNote {
+            if let note = value.value?.affinityNote, loadedValue?.column == focus.column {
                 Label(note, systemImage: "exclamationmark.triangle.fill")
                     .font(.caption)
                     .foregroundStyle(.orange)
                     .symbolRenderingMode(.multicolor)
             }
-            switch value {
-            case .loading:
-                DelayedProgressView().controlSize(.small).frame(maxWidth: .infinity, minHeight: 60)
-            case .gone:
-                Text("This row no longer exists.").foregroundStyle(.secondary)
-            case .failed(let message):
-                Text(message).foregroundStyle(.secondary).textSelection(.enabled)
-            case .loaded(let inspected):
-                // One view per cell, so moving to another cell crossfades from the last value.
-                ZStack(alignment: .topLeading) {
-                    ValueViewer(value: inspected, chosenMode: $chosenMode) {
-                        wholeValueRequest = valueRequest
-                    }
-                    .id(loadedValue)
-                    .transition(.opacity)
-                }
-                .opacity(isValueStale ? 0.5 : 1)
-                // Dims only once the next value has taken long enough to notice.
-                .animation(isValueStale ? .easeIn(duration: 0.2).delay(0.15) : .easeOut(duration: 0.1), value: isValueStale)
-            }
         }
-        .padding(.horizontal, isSheet ? 20 : 12)
-        .padding(.vertical, 12)
+    }
+
+    @ViewBuilder private var content: some View {
+        switch value {
+        case .loading:
+            DelayedProgressView().controlSize(.small).frame(maxWidth: .infinity, minHeight: isSheet ? ValueCard.rowHeight : 60)
+        case .gone:
+            Text("This row no longer exists.").foregroundStyle(.secondary).modifier(CardPadding(isOn: isSheet))
+        case .failed(let message):
+            Text(message).foregroundStyle(.secondary).textSelection(.enabled).modifier(CardPadding(isOn: isSheet))
+        case .loaded(let inspected):
+            // One view per cell, so moving to another cell crossfades from the last value.
+            ZStack(alignment: .topLeading) {
+                ValueViewer(value: inspected, chosenMode: $chosenMode, isInCard: isSheet) {
+                    wholeValueRequest = valueRequest
+                }
+                .id(loadedValue)
+                .transition(.opacity)
+            }
+            .opacity(isValueStale ? 0.5 : 1)
+            // Dims only once the next value has taken long enough to notice.
+            .animation(isValueStale ? .easeIn(duration: 0.2).delay(0.15) : .easeOut(duration: 0.1), value: isValueStale)
+        }
+    }
+
+    /// The focused cell. Until its whole value loads, it's the row's, so that the column is never
+    /// described with the last one's value.
+    private var cell: Cell? {
+        if !isValueStale, let cell = value.value?.cell { return cell }
+        return row.value.flatMap { focus.column < $0.count ? $0[focus.column] : nil }
+    }
+
+    /// Whether a foreign key's value can refer to a row: not if it's NULL, or its own row is gone.
+    private var mayReferToRow: Bool {
+        if case .gone = value { return false }
+        return cell?.value.isNull != true
+    }
+
+    private func followForeignKey() {
+        session.followForeignKey(grid: grid, row: focus.row, column: focus.column)
     }
 
     /// Whether ``value`` is still the last cell's while the focused one loads.
@@ -260,34 +334,57 @@ extension GridModel {
     }
 }
 
+/// A symbol beside a name. They're all as wide as the widest, so the names line up.
+private struct FieldIcon: View {
+    #if os(macOS)
+    static let width: CGFloat = 16
+    #else
+    static let width: CGFloat = 24
+    #endif
+
+    var name: String
+    @ScaledMetric(relativeTo: .body) private var width = Self.width
+
+    var body: some View {
+        Image(systemName: name)
+            .foregroundStyle(.secondary)
+            .frame(width: width)
+            .accessibilityHidden(true)
+    }
+}
+
+private struct PrimaryKeySymbol: View {
+    var body: some View {
+        Image(systemName: "key.fill")
+            .foregroundStyle(.orange)
+            .imageScale(.small)
+            .help("Primary key")
+            .accessibilityLabel("Primary key")
+    }
+}
+
 private struct ColumnTitle: View {
     var column: GridColumn
+    /// Whether a foreign key has an Open button. In a sheet, a row of the value's card opens it.
+    var showsOpen: Bool
     /// A NULL foreign key refers to no row, so there's nothing to open.
-    var refersToNothing = false
+    var refersToNothing: Bool
     var followForeignKey: () -> Void
 
     var body: some View {
         HStack(spacing: 6) {
-            Image(systemName: ColumnHeader.symbolName(for: column.presentation))
-                .foregroundStyle(.secondary)
-                .frame(width: 16)
-                .accessibilityHidden(true)
+            FieldIcon(name: ColumnHeader.symbolName(for: column.presentation))
             Text(column.title)
                 .font(.title3.weight(.semibold))
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .textSelection(.enabled)
-            if column.isPrimaryKey {
-                Image(systemName: "key.fill")
-                    .foregroundStyle(.orange)
-                    .imageScale(.small)
-                    .help("Primary key")
-                    .accessibilityLabel("Primary key")
-            }
+            if column.isPrimaryKey { PrimaryKeySymbol() }
             Spacer(minLength: 4)
-            if let target = column.foreignKeyTarget {
+            if showsOpen, let target = column.foreignKeyTarget {
                 Button("Open", systemImage: "arrow.right.circle", action: followForeignKey)
                     .labelStyle(.titleAndIcon)
+                    .labelIconToTitleSpacing(4)
                     .controlSize(.small)
                     .disabled(refersToNothing)
                     .help("Open the referenced row in \(target) (⌘-click in the grid)")
@@ -344,7 +441,12 @@ private struct ReferenceLabel: View {
     var grid: GridModel
     var cells: [Cell]?
     var column: Int
+    /// Whether the referenced row's name stands out from the rest.
+    var emphasizesName = false
+    /// What to say when there's no telling what the value refers to.
+    var fallback = ""
     @State private var reference: DatabaseSession.Reference?
+    @State private var isLoading = true
 
     private struct Load: Hashable {
         var grid: ObjectIdentifier
@@ -366,9 +468,11 @@ private struct ReferenceLabel: View {
             switch reference {
             case .row(let table, let label)?:
                 Label {
-                    Text(label.map { "\($0) in \(table)" } ?? "A row in \(table)")
-                        .lineLimit(1)
-                        .truncationMode(.tail)
+                    if let label {
+                        Text("\(emphasizesName ? Text(label).foregroundStyle(.primary) : Text(label)) in \(table)")
+                    } else {
+                        Text("A row in \(table)")
+                    }
                 } icon: {
                     Image(systemName: "arrow.turn.down.right")
                 }
@@ -378,17 +482,30 @@ private struct ReferenceLabel: View {
                 Label("No row in \(table) has this value", systemImage: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange)
                     .symbolRenderingMode(.multicolor)
-                    .lineLimit(1)
             case nil:
-                Color.clear.frame(width: 0, height: 0)
+                // While loading, holds the line's place, so nothing below it moves.
+                if isLoading || !fallback.isEmpty { Text(isLoading ? " " : fallback).foregroundStyle(.secondary) }
             }
         }
+        .labelStyle(ReferenceLabelStyle())
         .task(id: load) {
             reference = nil
+            isLoading = true
             guard let cells else { return }
             let loaded = await session.reference(grid: grid, cells: cells, column: column)
             guard !Task.isCancelled else { return }
             reference = loaded
+            isLoading = false
+        }
+    }
+}
+
+/// A label with its symbol close by. In a list, the system's leaves room for a column of icons.
+private struct ReferenceLabelStyle: LabelStyle {
+    func makeBody(configuration: LabelStyleConfiguration) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 5) {
+            configuration.icon.imageScale(.small)
+            configuration.title
         }
     }
 }
@@ -418,6 +535,7 @@ private struct RowFields: View {
     var isSheet: Bool
     var cells: [Cell]?
     @State private var referrers: [DatabaseSession.Referrers] = []
+    @ScaledMetric(relativeTo: .body) private var iconWidth = FieldIcon.width
 
     private struct ReferrersLoad: Hashable {
         var grid: ObjectIdentifier
@@ -476,24 +594,23 @@ private struct RowFields: View {
         let cell = cells.flatMap { index < $0.count ? $0[index] : nil }
         return VStack(alignment: .leading, spacing: 2) {
             fieldLine(index, column: column, cell: cell)
-            if column.foreignKeyTarget != nil {
+            if column.foreignKeyTarget != nil, cell?.value.isNull != true {
                 ReferenceLabel(session: session, grid: grid, cells: cells, column: index)
                     .font(.caption)
-                    .padding(.leading, 22)
+                    .lineLimit(1)
+                    .padding(.leading, iconWidth + 6)
             }
         }
     }
 
     private func fieldLine(_ index: Int, column: GridColumn, cell: Cell?) -> some View {
         HStack(spacing: 6) {
-            Image(systemName: cell.map { StorageBadge.symbolName(for: $0.storageClass) } ?? "circle.dotted")
-                .foregroundStyle(.secondary)
-                .frame(width: 16)
+            FieldIcon(name: cell.map { StorageBadge.symbolName(for: $0.storageClass) } ?? "circle.dotted")
                 .help(cell?.storageClass.rawValue ?? "")
-                .accessibilityHidden(true)
             Text(column.title)
                 .lineLimit(1)
                 .help(column.title == column.name ? "" : column.name)
+            if column.isPrimaryKey { PrimaryKeySymbol() }
             Spacer(minLength: 8)
             if let cell {
                 preview(cell, column: column)
@@ -546,10 +663,7 @@ private struct ReferrersRow: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Image(systemName: "arrow.turn.up.left")
-                .foregroundStyle(.secondary)
-                .frame(width: 16)
-                .accessibilityHidden(true)
+            FieldIcon(name: "arrow.turn.up.left")
             Text(session.name(of: referrers.key))
                 .lineLimit(1)
                 .truncationMode(.middle)

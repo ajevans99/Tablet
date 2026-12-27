@@ -252,22 +252,30 @@ nonisolated enum PropertyListTree {
     }
 }
 
-/// A classic 16-bytes-per-line hex dump with an ASCII column.
+/// A classic hex dump with an ASCII column.
 nonisolated enum HexDump {
-    static func make(_ data: Data) -> String {
+    /// Narrow lines have short offsets, which are enough for ``InspectedValue/hexLimit``.
+    private static func offsetDigits(bytesPerLine: Int) -> Int { bytesPerLine < 16 ? 4 : 8 }
+
+    /// The number of characters in a line.
+    static func lineLength(bytesPerLine: Int) -> Int {
+        offsetDigits(bytesPerLine: bytesPerLine) + 2 + bytesPerLine * 3 + (bytesPerLine > 8 ? 1 : 0) + 3 + bytesPerLine
+    }
+
+    static func make(_ data: Data, bytesPerLine: Int = 16) -> String {
         let digits = Array("0123456789abcdef".utf8)
         let separator = Array(" │ ".utf8)
         var out: [UInt8] = []
-        out.reserveCapacity((data.count / 16 + 1) * 80)
+        out.reserveCapacity((data.count / bytesPerLine + 1) * (lineLength(bytesPerLine: bytesPerLine) + 3))
         let bytes = [UInt8](data)
         var offset = 0
         while offset < bytes.count {
-            for shift in stride(from: 28, through: 0, by: -4) {
+            for shift in stride(from: offsetDigits(bytesPerLine: bytesPerLine) * 4 - 4, through: 0, by: -4) {
                 out.append(digits[(offset >> shift) & 0xF])
             }
             out.append(contentsOf: [0x20, 0x20])
-            let line = bytes[offset..<min(offset + 16, bytes.count)]
-            for position in 0..<16 {
+            let line = bytes[offset..<min(offset + bytesPerLine, bytes.count)]
+            for position in 0..<bytesPerLine {
                 if position == 8 { out.append(0x20) }
                 if position < line.count {
                     let byte = line[line.startIndex + position]
@@ -281,7 +289,7 @@ nonisolated enum HexDump {
             out.append(contentsOf: separator)
             for byte in line { out.append((0x20..<0x7F).contains(byte) ? byte : UInt8(ascii: ".")) }
             out.append(0x0A)
-            offset += 16
+            offset += bytesPerLine
         }
         return String(decoding: out, as: UTF8.self)
     }

@@ -74,13 +74,14 @@ struct InspectorView: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .padding(.horizontal, isSheet ? 20 : 12)
+            .padding(.horizontal, isSheet ? ValueCard.margin : 12)
             .padding(.vertical, 8)
             switch pane {
             case .selection:
                 SelectionInspector(session: session, isSheet: isSheet)
             case .column:
                 ColumnInspector(session: session)
+                    .contentMargins(.top, isSheet ? 12 : nil, for: .scrollContent)
             case .database:
                 Form {
                     DatabaseSection(opened: session.opened)

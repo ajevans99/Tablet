@@ -89,11 +89,12 @@ colors, and an option to show performance details (page load and open times).
   to narrow the columns to one table. Choosing a column selects a row and focuses that column.
 - **Foreign keys**: An arrow after a column's name marks a foreign key. To show the row a value
   refers to, hover over the value and click the arrow, Command-click the value, Control-click it
-  and choose Open Referenced Row, or click Open in the inspector. The inspector also previews that
-  row, including its name or title when it has one, and tells you when no row matches. Keys
-  compare exactly as SQLite stores them, so a text key such as `'00123'` finds its row. To move
-  between places you've been, choose Go > Back (⌘[) or Go > Forward (⌘]), or click the arrows in
-  the toolbar. The status bar shows which key brought you to the rows on screen.
+  and choose Open Referenced Row, or click Open in the inspector (on iPhone, tap the row shown
+  under the value). The inspector also previews that row, including its name or title when it has
+  one, and tells you when no row matches. Keys compare exactly as SQLite stores them, so a text key
+  such as `'00123'` finds its row. To move between places you've been, choose Go > Back (⌘[) or
+  Go > Forward (⌘]), or click the arrows in the toolbar. The status bar shows which key brought you
+  to the rows on screen.
 - **Referenced By**: The inspector lists the foreign keys in other tables that refer to the
   focused row, how many rows refer to it through each key, and an arrow that shows those rows.
   Counts stop at 1,000. Tablet doesn't count rows in a large table that has no index for the key,
