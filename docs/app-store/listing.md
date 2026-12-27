@@ -100,17 +100,43 @@ uses only hashing and an access token, plus the HTTPS the system provides.
 Use a contact name and phone number you can answer. No sign-in is needed.
 
 ```text
-Tablet is a read-only viewer for SQLite database files. No account is needed.
+Tablet is a viewer for SQLite database files. No account is needed.
 
-To try it without a file of your own:
+PURPOSE AND AUDIENCE
+Tablet is for software developers, and for anyone who works with data in SQLite files. Many apps store their data in SQLite, but the files can’t be read without a tool. Tablet shows what’s in one: people browse and filter its tables, follow the links between them, run SQL queries, and export rows. It opens files read-only, so looking at a database can’t change it.
+
+HOW TO TRY IT
+A sample database is built in, so no files or sign-in are needed.
 • Mac, iPhone, iPad: choose Open Sample Database when Tablet opens.
 • Apple Vision Pro: in the document browser, open Bookshop in On My Apple Vision Pro > Tablet.
 
+Then:
+1. Choose the books table to see its rows. Type in the filter field to narrow them.
+2. Select a value in the author_id column and choose the arrow beside it to go to that author.
+3. Open the inspector (the info button) to see the selected row’s values.
+4. Switch between Data, Structure and Diagram in the toolbar. On iPhone, they’re in the More menu.
+5. Choose New Query, enter SELECT * FROM best_sellers; and choose Run.
+6. To save rows as CSV, TSV or JSON, choose Export Rows: in the File menu on Mac, or the More menu elsewhere.
+
+You can also open any SQLite file of your own from Files or Finder.
+
+EXTERNAL SERVICES
+• TelemetryDeck (nom.telemetrydeck.com) receives usage data, such as which features are used. It’s the only service Tablet sends data to. To turn it off, use Share Usage Data in Settings. Nothing from a database is sent.
+• Apple Intelligence can write a query from a description, using Apple’s on-device model. It’s optional, and needs a device with Apple Intelligence turned on.
+• There are no sign-in, payment or advertising services, and no other AI services.
+
 Mac only: the com.apple.security.network.server entitlement is for an optional Model Context Protocol server, which lets AI assistants on the same Mac read the databases that are open. It is off by default (Settings > MCP Server), listens only on 127.0.0.1, and requires an access token.
 
-Tablet connects only to nom.telemetrydeck.com, to send usage data. To turn it off, use Share Usage Data in Settings. Nothing from a database is sent.
-
 Mac only: File > Open from Simulator lists databases in the iOS Simulator’s folder. The user grants access to that folder in an open panel. It is empty on a Mac without Xcode.
+
+REGIONS
+Tablet has the same features and content in every region. Only Apple Intelligence varies, because Apple decides where and in which languages it’s available.
+
+REGULATED INDUSTRIES AND THIRD-PARTY MATERIAL
+Tablet isn’t for a regulated industry, and contains no protected third-party material. The sample database lists the titles and authors of real books, but none of their text, with invented customers and orders. Tablet’s open-source components and their licenses are listed in the app: in About Tablet on Mac, or Settings > Acknowledgements elsewhere.
+
+PURCHASES
+Tablet is free. It has no In-App Purchases, subscriptions or paid content.
 ```
 
 ## Screenshots
