@@ -69,7 +69,8 @@ colors, and an option to show performance details (page load and open times).
   an outline, images, property lists, a hex dump for other BLOBs, and readings such as
   hexadecimal, Unix and Julian dates, ISO dates, and links. Below that are all of the row's
   values; click one to focus it. Press ← and → to move the focused cell, and Esc to clear the
-  selection.
+  selection. Return and double-click always show the cell, in the Selection pane; ⌃⌘I opens the
+  pane you used last.
 - **Keyboard**: The arrow keys move the selection and the focused cell. Type the start of a value
   to jump to the next row whose focused column (or sort column, if no cell is focused) begins
   with it. Type-select searches only the rows already loaded near where you've scrolled, up to

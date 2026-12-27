@@ -47,6 +47,9 @@ final class DatabaseSession {
     }
     /// Whether the inspector was showing the last time, until ``restoreInspector(fits:)`` shows it.
     @ObservationIgnored var savedInspector: Bool?
+    var inspectorPane = InspectorPane.last {
+        didSet { if inspectorPane != oldValue { InspectorPane.last = inspectorPane } }
+    }
     var showsSidebar = true
     /// Whether the sidebar, on iPhone, went back to having nothing selected.
     var isSidebarSelectionCleared = false

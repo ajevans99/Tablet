@@ -1,17 +1,23 @@
 import SQLiteCore
 import SwiftUI
 
-enum InspectorPane: String {
+enum InspectorPane: String, Codable {
     case selection, column, database
+
+    /// The pane last shown in any window, which new windows start with.
+    static var last: InspectorPane {
+        get { UserDefaults.standard.string(forKey: "InspectorPane").flatMap(InspectorPane.init) ?? .selection }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: "InspectorPane") }
+    }
 }
 
 /// The window's trailing inspector: the focused cell and its row, statistics of its column, or
 /// database details.
 struct InspectorView: View {
-    var session: DatabaseSession
+    @Bindable var session: DatabaseSession
     /// On iPhone the inspector is a sheet over the rows, with a bar of its own.
     var isSheet = false
-    @AppStorage("InspectorPane") private var pane = InspectorPane.selection
+    private var pane: InspectorPane { session.inspectorPane }
 
     var body: some View {
         #if os(macOS)
@@ -61,7 +67,7 @@ struct InspectorView: View {
 
     private var panes: some View {
         VStack(spacing: 0) {
-            Picker("Inspector", selection: $pane.playing(.selection)) {
+            Picker("Inspector", selection: $session.inspectorPane.playing(.selection)) {
                 Text("Selection").tag(InspectorPane.selection)
                 Text("Column").tag(InspectorPane.column)
                 Text("Database").tag(InspectorPane.database)

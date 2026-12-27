@@ -369,8 +369,9 @@ final class GridView: UIView, UICollectionViewDataSource, UICollectionViewDelega
 
     @objc private func doubleTapped(_ recognizer: UITapGestureRecognizer) {
         guard recognizer.state == .ended else { return }
-        if case .cell = layout.region(at: recognizer.location(in: collectionView)) {
-            actions.showInspector?()
+        switch layout.region(at: recognizer.location(in: collectionView)) {
+        case .cell, .rowNumber: actions.showInspector?()
+        default: break
         }
     }
 

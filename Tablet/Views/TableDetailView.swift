@@ -68,7 +68,10 @@ extension DatabaseSession {
                 guard let self, let grid else { return }
                 followForeignKey(grid: grid, row: row, column: column, key: key)
             },
-            showInspector: { [weak self] in self?.showsInspector = true },
+            showInspector: { [weak self] in
+                self?.inspectorPane = .selection
+                self?.showsInspector = true
+            },
             copy: { [weak self] format in self?.copy(format) },
             findRows: { [weak self] in self?.focusFilter() }
         )

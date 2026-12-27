@@ -24,6 +24,7 @@ struct GridActions {
     /// Open the row a foreign-key cell refers to: (row, column index, and which of the column's
     /// keys by ``ForeignKeyInfo/id``, or `nil` for its first).
     var followForeignKey: ((Int, Int, Int?) -> Void)?
+    /// Show the focused cell in the inspector, whichever pane that showed last.
     var showInspector: (() -> Void)?
     var copy: ((CopyFormat) -> Void)?
     /// Move to the filter field, for ⌘F on iPad, where Find in the Edit menu owns the shortcut.
