@@ -5,7 +5,7 @@ This file lists all notable changes to Tablet. The format follows
 [Semantic Versioning](https://semver.org/). A version's section becomes its GitHub release's notes;
 see [docs/release.md](docs/release.md).
 
-## [1.0.0] - Unreleased
+## [1.0.0] - 2026-12-26
 
 The first public release: a native SQLite browser for macOS 27 on Apple silicon.
 
