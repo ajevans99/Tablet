@@ -166,7 +166,8 @@ private struct ContainerLabel: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
-                .accessibilityLabel(container.databases.count == 1 ? "1 database" : "\(container.databases.count) databases")
+                .accessibilityLabel(
+                    container.databases.count == 1 ? String(localized: "1 database") : String(localized: "\(container.databases.count) databases"))
         }
         .help(container.identifier)
     }

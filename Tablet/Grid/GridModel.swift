@@ -480,7 +480,7 @@ final class GridModel {
                 self.inFlight[index] = nil
                 self.requestedAt[index] = nil
                 if !(error is CancellationError) {
-                    self.loadError = error.localizedDescription
+                    self.loadError = DisplayError.text(error)
                     if index == 0 { self.dropStaleRows() }
                 }
             }
@@ -558,7 +558,7 @@ final class GridModel {
         do {
             query = try BrowseQuery(description, spec: newSpec)
         } catch {
-            loadError = error.localizedDescription
+            loadError = DisplayError.text(error)
             return
         }
         keepVisibleRowsAsStale()
@@ -692,7 +692,7 @@ final class GridModel {
                 }
             } catch {
                 guard let self, token == self.orderToken, !(error is CancellationError) else { return }
-                self.indexing = .failed(error.localizedDescription)
+                self.indexing = .failed(DisplayError.text(error))
                 if self.reloadsAfterScan { self.reload() }
             }
         }

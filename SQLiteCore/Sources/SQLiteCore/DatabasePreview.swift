@@ -250,9 +250,54 @@ extension SQLiteCoreError {
 // MARK: - HTML
 
 extension DatabasePreview {
+    /// Presentation phrases, separate from database content and HTML markup. The caller can translate
+    /// these in its own resource bundle without changing SQLiteCore's default English output.
+    public enum Phrase: Sendable {
+        case missingWAL, noTables, name, rows, columns, noRows, database, view, virtualTable
+        case omittedTables(String)
+        case approximateRows(String)
+        case firstRows(String, String)
+        case shownColumns(String, String)
+        case showing(String)
+        case showingBoth(String, String)
+        case coreDataStore(Int)
+        case tableCount(Int)
+        case viewCount(Int)
+        case userVersion(UInt32)
+
+        public var english: String {
+            switch self {
+            case .missingWAL: "Recent changes may be missing because Quick Look couldn’t read the write-ahead log."
+            case .noTables: "No tables."
+            case .name: "Name"
+            case .rows: "Rows"
+            case .columns: "Columns"
+            case .noRows: "No rows."
+            case .database: "SQLite database"
+            case .view: "view"
+            case .virtualTable: "virtual table"
+            case .omittedTables(let count): "\(count) more not shown."
+            case .approximateRows(let count): "about \(count)"
+            case .firstRows(let shown, let total): "the first \(shown) of \(total) rows"
+            case .shownColumns(let shown, let total): "\(shown) of \(total) columns"
+            case .showing(let detail): "Showing \(detail)."
+            case .showingBoth(let first, let second): "Showing \(first) and \(second)."
+            case .coreDataStore(let count): "Core Data store, \(count) \(count == 1 ? "entity" : "entities")"
+            case .tableCount(let count): "\(count.formatted()) \(count == 1 ? "table" : "tables")"
+            case .viewCount(let count): "\(count.formatted()) \(count == 1 ? "view" : "views")"
+            case .userVersion(let version): "user version \(version)"
+            }
+        }
+    }
+
     /// The preview as a self-contained HTML page (no scripts, no external resources) that follows
     /// the system's light or dark appearance. Dates are shown in `timeZone`.
     public func html(timeZone: TimeZone = .current) -> String {
+        html(timeZone: timeZone, localize: { $0.english })
+    }
+
+    /// All returned phrases are escaped as text, like database content; the translator never supplies HTML.
+    public func html(timeZone: TimeZone = .current, localize: (Phrase) -> String) -> String {
         let dateStyle = Date.ISO8601FormatStyle(timeZone: timeZone).year().month().day().dateSeparator(.dash)
             .dateTimeSeparator(.space).time(includingFractionalSeconds: false).timeSeparator(.colon)
         var out = """
@@ -263,31 +308,32 @@ extension DatabasePreview {
             <style>\(Self.css)</style>
             </head><body>
             <h1>\(Self.escape(fileName))</h1>
-            <p class="meta">\(Self.escape(summaryLine))</p>
+            <p class="meta">\(Self.escape(summaryLine(localize: localize)))</p>
 
             """
         if ignoresWAL {
-            out += "<p class=\"note\">Recent changes may be missing because Quick Look couldn’t read the write-ahead log.</p>\n"
+            out += "<p class=\"note\">\(Self.escape(localize(.missingWAL)))</p>\n"
         }
 
         if tables.isEmpty {
-            out += "<p class=\"meta\">No tables.</p>\n"
+            out += "<p class=\"meta\">\(Self.escape(localize(.noTables)))</p>\n"
         } else {
-            out += "<table class=\"list\"><thead><tr><th>Name</th><th class=\"num\">Rows</th><th class=\"num\">Columns</th></tr></thead><tbody>\n"
+            out +=
+                "<table class=\"list\"><thead><tr><th>\(Self.escape(localize(.name)))</th><th class=\"num\">\(Self.escape(localize(.rows)))</th><th class=\"num\">\(Self.escape(localize(.columns)))</th></tr></thead><tbody>\n"
             for table in tables {
-                out += "<tr><td>\(Self.nameHTML(table))</td><td class=\"num\">\(Self.escape(Self.rowCountText(table)))</td>"
+                out += "<tr><td>\(Self.nameHTML(table, localize: localize))</td><td class=\"num\">\(Self.escape(Self.rowCountText(table)))</td>"
                 out += "<td class=\"num\">\(table.columnCount)</td></tr>\n"
             }
             out += "</tbody></table>\n"
             if omittedTables > 0 {
-                out += "<p class=\"more\">\(omittedTables.formatted()) more not shown.</p>\n"
+                out += "<p class=\"more\">\(Self.escape(localize(.omittedTables(omittedTables.formatted()))))</p>\n"
             }
         }
 
         for sample in samples {
-            out += "<h2>\(Self.nameHTML(sample.table))</h2>\n"
+            out += "<h2>\(Self.nameHTML(sample.table, localize: localize))</h2>\n"
             guard !sample.rows.isEmpty else {
-                out += "<p class=\"meta\">No rows.</p>\n"
+                out += "<p class=\"meta\">\(Self.escape(localize(.noRows)))</p>\n"
                 continue
             }
             out += "<div class=\"scroll\"><table class=\"rows\"><thead><tr>"
@@ -301,14 +347,15 @@ extension DatabasePreview {
             out += "</tbody></table></div>\n"
             var shown: [String] = []
             if let total = sample.table.rowCount.value, total > sample.rows.count {
-                let of = sample.table.rowCount.isExact ? total.formatted() : "about \(total.formatted())"
-                shown.append("the first \(sample.rows.count.formatted()) of \(of) rows")
+                let of = sample.table.rowCount.isExact ? total.formatted() : localize(.approximateRows(total.formatted()))
+                shown.append(localize(.firstRows(sample.rows.count.formatted(), of)))
             }
             if sample.omittedColumns > 0 {
-                shown.append("\(sample.columns.count) of \((sample.columns.count + sample.omittedColumns).formatted()) columns")
+                shown.append(localize(.shownColumns(sample.columns.count.formatted(), (sample.columns.count + sample.omittedColumns).formatted())))
             }
-            if !shown.isEmpty {
-                out += "<p class=\"more\">Showing \(Self.escape(shown.joined(separator: " and "))).</p>\n"
+            if let first = shown.first {
+                let detail = shown.count == 2 ? localize(.showingBoth(first, shown[1])) : localize(.showing(first))
+                out += "<p class=\"more\">\(Self.escape(detail))</p>\n"
             }
         }
         out += "</body></html>\n"
@@ -316,16 +363,16 @@ extension DatabasePreview {
     }
 
     /// "Core Data store, 6 entities · 1.2 MB · 9 tables, 1 view · WAL · UTF-16le · user version 3".
-    var summaryLine: String {
+    private func summaryLine(localize: (Phrase) -> String) -> String {
         var parts: [String] = []
         if let coreDataEntities {
-            parts.append("Core Data store, \(coreDataEntities) \(coreDataEntities == 1 ? "entity" : "entities")")
+            parts.append(localize(.coreDataStore(coreDataEntities)))
         } else {
-            parts.append("SQLite database")
+            parts.append(localize(.database))
         }
         if let fileSize { parts.append(ByteCountFormatter.string(fromByteCount: fileSize, countStyle: .file)) }
-        var counts = "\(tableCount.formatted()) \(tableCount == 1 ? "table" : "tables")"
-        if viewCount > 0 { counts += ", \(viewCount.formatted()) \(viewCount == 1 ? "view" : "views")" }
+        var counts = localize(.tableCount(tableCount))
+        if viewCount > 0 { counts += ", " + localize(.viewCount(viewCount)) }
         parts.append(counts)
         if header.isWAL { parts.append("WAL") }
         switch header.textEncoding {
@@ -333,7 +380,7 @@ extension DatabasePreview {
         case .utf16be?: parts.append("UTF-16be")
         case .utf8?, nil: break
         }
-        if header.userVersion != 0 { parts.append("user version \(header.userVersion)") }
+        if header.userVersion != 0 { parts.append(localize(.userVersion(header.userVersion))) }
         return parts.joined(separator: " · ")
     }
 
@@ -342,12 +389,12 @@ extension DatabasePreview {
         return table.rowCount.isExact ? count.formatted() : "≈ \(count.formatted())"
     }
 
-    private static func nameHTML(_ table: Table) -> String {
+    private static func nameHTML(_ table: Table, localize: (Phrase) -> String) -> String {
         var html = escape(table.title ?? table.name)
         if table.title != nil { html += " <span class=\"sub\">\(escape(table.name))</span>" }
         switch table.kind {
-        case .view: html += " <span class=\"sub\">view</span>"
-        case .virtual: html += " <span class=\"sub\">virtual table</span>"
+        case .view: html += " <span class=\"sub\">\(escape(localize(.view)))</span>"
+        case .virtual: html += " <span class=\"sub\">\(escape(localize(.virtualTable)))</span>"
         case .table, .shadow, .query: break
         }
         return html

@@ -39,7 +39,7 @@ struct DiagramView: View {
                 error = nil
             } catch is CancellationError {
             } catch {
-                self.error = error.localizedDescription
+                self.error = DisplayError.text(error)
             }
         }
         .onChange(of: keysOnly) {
@@ -250,7 +250,7 @@ private struct DiagramCanvas: View {
         }
         // A detent at 100%, felt on a Force Touch trackpad or iPhone as a pinch passes it.
         .sensoryFeedback(.alignment, trigger: scale >= 1)
-        .accessibilityLabel(model.tables.count == 1 ? "Diagram of 1 table" : "Diagram of \(model.tables.count) tables")
+        .accessibilityLabel(model.tables.count == 1 ? String(localized: "Diagram of 1 table") : String(localized: "Diagram of \(model.tables.count) tables"))
     }
 
     #if os(macOS)
@@ -516,7 +516,9 @@ private struct CardView: View {
         .animation(.easeInOut(duration: 0.2), value: isSelected)
         .contentShape(.rect(cornerRadius: 8 * scale))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(card.table.columns.count == 1 ? "\(title), 1 column" : "\(title), \(card.table.columns.count) columns")
+        .accessibilityLabel(
+            card.table.columns.count == 1 ? String(localized: "\(title), 1 column") : String(localized: "\(title), \(card.table.columns.count) columns")
+        )
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 
@@ -544,7 +546,7 @@ private struct CardView: View {
                     .lineLimit(1)
             }
         case .more(let count):
-            Text("\(count) more \(count == 1 ? "column" : "columns")")
+            Text(count == 1 ? String(localized: "1 more column") : String(localized: "\(count) more columns"))
                 .foregroundStyle(.secondary)
                 .padding(.leading, 15 * scale)
         }

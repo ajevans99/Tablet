@@ -182,7 +182,7 @@ struct EmptyRowsOverlay: View {
                 } description: {
                     Text("No rows match \(filterDescription).")
                 } actions: {
-                    Button(grid.spec.filters.count == 1 ? "Clear Filter" : "Clear Filters") { session.filterBar.clear() }
+                    Button(grid.spec.filters.count == 1 ? String(localized: "Clear Filter") : String(localized: "Clear Filters")) { session.filterBar.clear() }
                 }
                 .modifier(EmptyRowsStyle())
                 .transition(transition)
@@ -482,7 +482,7 @@ struct StatusBar: View {
                     ProgressView().controlSize(.mini)
                 }
                 if grid.isApplyingQuery {
-                    Text(grid.spec.isFiltered ? "Filtering" : "Sorting")
+                    Text(grid.spec.isFiltered ? String(localized: "Filtering") : String(localized: "Sorting"))
                         .help("Reading matching rows in the background. You can keep browsing.")
                     Button("Stop", systemImage: "xmark.circle.fill") { session.cancelQuery() }
                         .labelStyle(.iconOnly)

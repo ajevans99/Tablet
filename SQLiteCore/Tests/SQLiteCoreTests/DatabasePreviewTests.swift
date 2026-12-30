@@ -43,6 +43,24 @@ struct DatabasePreviewTests {
         #expect(html.contains("<td>line one⏎lin…</td>"))
         #expect(html.contains("Showing the first 5 of about 30 rows."))
         #expect(!html.contains("<script"))
+
+        // A translated phrase is never interpreted as markup, even if a localization includes it.
+        let localized = preview.html { phrase in
+            switch phrase {
+            case .database: "Base de datos <script>"
+            case .name: "Nom & prénom"
+            case .view: "<vue>"
+            case .showing(let detail): "Affichage <\(detail)>"
+            default: phrase.english
+            }
+        }
+        #expect(localized.contains("Base de datos &lt;script&gt;"))
+        #expect(localized.contains("<th>Nom &amp; prénom</th>"))
+        #expect(localized.contains("&lt;vue&gt;"))
+        #expect(localized.contains("Affichage &lt;the first 5 of about 30 rows&gt;"))
+        #expect(localized.contains("<td>&lt;b&gt;1&lt;/b&gt;</td>"))
+        #expect(!localized.contains("<script>") && !localized.contains("<vue>"))
+        #expect(preview.html() == preview.html(localize: { $0.english }))
     }
 
     @Test func escapesMarkupJoinedToAPrependedMark() async throws {

@@ -30,7 +30,7 @@ struct DataGrid: NSViewRepresentable {
         tableView.allowsMultipleSelection = true
         tableView.allowsEmptySelection = true
         tableView.selectionHighlightStyle = .regular
-        tableView.setAccessibilityLabel("Rows")
+        tableView.setAccessibilityLabel(String(localized: "Rows"))
 
         let scrollView = GridScrollView()
         scrollView.documentView = tableView

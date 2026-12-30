@@ -133,7 +133,7 @@ struct FileBanner: View {
         do {
             try FolderAccess.shared.grant(folder)
         } catch {
-            session.presentAlert(String(localized: "Couldn’t Allow Access to the Folder"), message: error.localizedDescription)
+            session.presentAlert(String(localized: "Couldn’t Allow Access to the Folder"), message: DisplayError.text(error))
             return
         }
         Task { await session.reopenFromFile() }

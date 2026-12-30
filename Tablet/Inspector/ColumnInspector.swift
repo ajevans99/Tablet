@@ -147,7 +147,7 @@ private struct ColumnStatisticsView: View {
         } catch {
             guard !Task.isCancelled, !(error is CancellationError) else { return }
             statistics = nil
-            self.error = error.localizedDescription
+            self.error = DisplayError.text(error)
         }
         isLoading = false
     }

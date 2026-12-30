@@ -339,7 +339,7 @@ struct ReadOnlyTextView: NSViewRepresentable {
         textView.isIncrementalSearchingEnabled = true
         textView.textContainerInset = margins
         textView.textColor = .labelColor
-        textView.setAccessibilityLabel("Value")
+        textView.setAccessibilityLabel(String(localized: "Value"))
         if monospaced {
             // Hex dumps keep their lines and scroll sideways instead of wrapping.
             textView.isHorizontallyResizable = true

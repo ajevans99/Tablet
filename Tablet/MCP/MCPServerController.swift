@@ -94,8 +94,8 @@ final class MCPServerController {
     private static func message(for error: any Error, port: UInt16) -> String {
         if case .posix(let code) = error as? NWError {
             switch code {
-            case .EADDRINUSE: return "Another app is using port \(port). Choose a different port."
-            case .EACCES, .EPERM: return "Tablet doesn’t have permission to use port \(port)."
+            case .EADDRINUSE: return String(localized: "Another app is using port \(String(port)). Choose a different port.")
+            case .EACCES, .EPERM: return String(localized: "Tablet doesn’t have permission to use port \(String(port)).")
             default: break
             }
         }

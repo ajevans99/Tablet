@@ -19,6 +19,9 @@ LD_RUNPATH_SEARCH_PATHS = $(inherited) @executable_path/Frameworks @executable_p
 LD_RUNPATH_SEARCH_PATHS[sdk=macosx*] = $(inherited) @executable_path/../Frameworks @executable_path/../../../../Frameworks
 
 SWIFT_APPROACHABLE_CONCURRENCY = YES
+SWIFT_EMIT_LOC_STRINGS = YES
+// Match the app's runtime string catalog lookup; no generated Swift symbols are used.
+STRING_CATALOG_GENERATE_SYMBOLS = NO
 SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES
 
 // Signing comes last so Local.xcconfig can override anything above.

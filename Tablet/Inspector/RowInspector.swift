@@ -139,7 +139,7 @@ struct RowInspector: View {
                         Text(size).font(.caption).foregroundStyle(.secondary)
                     }
                 } else {
-                    Text(column.declaredType.isEmpty ? "No declared type" : column.declaredType)
+                    Text(column.declaredType.isEmpty ? String(localized: "No declared type") : column.declaredType)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -234,7 +234,7 @@ struct RowInspector: View {
             row = cells.map { .loaded($0) } ?? .gone
         } catch is CancellationError {
         } catch {
-            row = .failed(error.localizedDescription)
+            row = .failed(DisplayError.text(error))
         }
     }
 
@@ -266,7 +266,7 @@ struct RowInspector: View {
             showValue(.loaded(inspected), for: request)
         } catch is CancellationError {
         } catch {
-            showValue(.failed(error.localizedDescription), for: request)
+            showValue(.failed(DisplayError.text(error)), for: request)
         }
     }
 }
@@ -654,7 +654,7 @@ private struct RowFields: View {
                 .font(.caption2.weight(.medium))
                 .foregroundStyle(.tertiary)
         case .string(let string):
-            Text(string.isEmpty ? "Empty" : CellFormatter.singleLine(string, truncated: cell.isTruncated))
+            Text(string.isEmpty ? String(localized: "Empty") : CellFormatter.singleLine(string, truncated: cell.isTruncated))
                 .foregroundStyle(string.isEmpty ? .tertiary : .secondary)
                 .lineLimit(1)
         case .blob:
@@ -705,9 +705,15 @@ private struct ReferrersRow: View {
         case .counting:
             ProgressView().controlSize(.mini)
         case .rows(let rows, let more):
-            Text(rows == 0 ? "None" : more ? "\(rows.formatted())+ rows" : rows == 1 ? "1 row" : "\(rows.formatted()) rows")
-                .monospacedDigit()
-                .foregroundStyle(rows == 0 ? .tertiary : .secondary)
+            Text(
+                rows == 0
+                    ? String(localized: "None")
+                    : more
+                        ? String(localized: "\(rows.formatted())+ rows")
+                        : rows == 1 ? String(localized: "1 row") : String(localized: "\(rows.formatted()) rows")
+            )
+            .monospacedDigit()
+            .foregroundStyle(rows == 0 ? .tertiary : .secondary)
         case .notCounted(let reason):
             Text("Not counted")
                 .foregroundStyle(.tertiary)

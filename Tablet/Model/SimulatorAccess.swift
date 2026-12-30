@@ -78,7 +78,7 @@ import SQLiteCore
             } catch {
                 // A scan cut short by `forget()` fails to read the folder; that's not news.
                 guard !Task.isCancelled else { return }
-                state = .failed(error.localizedDescription)
+                state = .failed(DisplayError.text(error))
             }
         }
     }

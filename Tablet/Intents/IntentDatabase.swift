@@ -93,7 +93,7 @@ nonisolated struct IntentDatabase {
         do {
             return try await withTimeout { try await database.describeQuery(sql, name: name) }
         } catch let error as SQLiteCoreError {
-            throw IntentError("\(error.localizedDescription)")
+            throw IntentError("\(DisplayError.text(error))")
         }
     }
 
@@ -139,7 +139,7 @@ nonisolated struct RowsResult: Sendable {
 
     /// “1 row”, “2 rows”.
     static func rows(_ count: Int) -> String {
-        String(AttributedString(localized: "^[\(count) row](inflect: true)").characters)
+        count == 1 ? String(localized: "1 row") : String(localized: "\(count.formatted()) rows")
     }
 }
 

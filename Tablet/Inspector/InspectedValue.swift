@@ -13,12 +13,12 @@ enum ValueMode: String, Identifiable, Hashable {
     var title: String {
         switch self {
         case .null: "NULL"
-        case .number: "Number"
-        case .text: "Text"
+        case .number: String(localized: "Number")
+        case .text: String(localized: "Text")
         case .json: "JSON"
-        case .propertyList: "Property List"
-        case .image: "Image"
-        case .hex: "Hex"
+        case .propertyList: String(localized: "Property List")
+        case .image: String(localized: "Image")
+        case .hex: String(localized: "Hex")
         }
     }
 }

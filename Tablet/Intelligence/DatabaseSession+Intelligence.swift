@@ -41,7 +41,7 @@ extension DatabaseSession {
             do {
                 columns = try await database.describeQuery(statement, name: "Query").description.columns.map(\.name)
             } catch let error as SQLiteCoreError {
-                throw IntelligenceError("SQLite can’t read this statement: \(error.localizedDescription)")
+                throw IntelligenceError("SQLite can’t read this statement: \(DisplayError.text(error))")
             }
             for try await text in QueryDescriber.explanation(of: statement, columns: columns) {
                 try Task.checkCancellation()
