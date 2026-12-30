@@ -66,9 +66,11 @@ jobs:
       - name: Verify localized app resources
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
-          resources=.build/DerivedData/Build/Products/Release/Tablet.app/Contents/Resources
-          for locale in de es fr ja zh-Hans; do
-            test -f "$resources/$locale.lproj/Localizable.strings"
+          app=.build/DerivedData/Build/Products/Release/Tablet.app
+          for bundle in "$app" "$app/Contents/PlugIns/TabletQuickLook.appex"; do
+            for locale in de es fr ja zh-Hans; do
+              test -f "$bundle/Contents/Resources/$locale.lproj/Localizable.strings"
+            done
           done
       - name: Verify the ad-hoc signature, hardened runtime and App Sandbox
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}

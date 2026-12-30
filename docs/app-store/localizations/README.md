@@ -19,10 +19,11 @@ The app's native string catalog is a first pass covering the main common
 navigation, database browser, inspector, query UI, filtering, simulator browser,
 diagram, comparison, settings and several UIKit/AppKit and accessibility labels.
 Database contents, identifiers, SQL syntax, format names, and technical
-diagnostics are intentionally not translated. Remaining product work includes
-Quick Look HTML rendered by the shared SQLiteCore package, the complete
-Shortcuts/App Intents metadata and dialogs, less common errors and dynamic
-messages, and localized screenshots. Native testing against real database
+diagnostics are intentionally not translated. Quick Look supplies its own localized
+presentation phrases to SQLiteCore's HTML renderer; database content is
+still escaped and is not translated. Remaining product work includes the
+complete Shortcuts/App Intents metadata and dialogs, less common errors and
+dynamic messages, and localized screenshots. Native testing against real database
 identifiers and long translations (especially German and French) is still
 needed on iPhone, iPad, Mac and Vision Pro.
 

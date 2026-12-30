@@ -20,17 +20,20 @@ def placeholders(value):
 
 
 def main():
-    catalog = json.loads((ROOT / "Tablet/Localizable.xcstrings").read_text())
-    assert catalog["sourceLanguage"] == "en"
     project = (ROOT / "Tablet.xcodeproj/project.xcproj").read_text()
     regions = project.split('"supported": [', 1)[1].split("]", 1)[0]
     assert LOCALES <= set(re.findall(r'"([^"]+)"', regions))
-    for key, entry in catalog["strings"].items():
-        assert set(entry["localizations"]) == LOCALES, f"Missing locale: {key}"
-        for locale, data in entry["localizations"].items():
-            unit = data["stringUnit"]
-            assert unit["state"] == "translated" and unit["value"].strip(), (key, locale)
-            assert placeholders(key) == placeholders(unit["value"]), (key, locale)
+    total = 0
+    for target in ("Tablet", "TabletQuickLook"):
+        catalog = json.loads((ROOT / target / "Localizable.xcstrings").read_text())
+        assert catalog["sourceLanguage"] == "en"
+        total += len(catalog["strings"])
+        for key, entry in catalog["strings"].items():
+            assert set(entry["localizations"]) == LOCALES, f"Missing locale: {key}"
+            for locale, data in entry["localizations"].items():
+                unit = data["stringUnit"]
+                assert unit["state"] == "translated" and unit["value"].strip(), (key, locale)
+                assert placeholders(key) == placeholders(unit["value"]), (key, locale)
     metadata = ROOT / "docs/app-store/localizations"
     assert {p.stem for p in metadata.glob("*.md") if p.stem != "README"} == STORES
     for locale in STORES:
@@ -40,9 +43,11 @@ def main():
         name, subtitle, promotional, keywords = fields
         assert len(name) <= 30 and len(subtitle) <= 30 and len(promotional) <= 170, locale
         assert len(keywords.encode("utf-8")) <= 100, locale
+        description = copy.split("## ", 1)[1]
+        assert len(description) <= 4000, locale
         for token in ["SQLite", "SQL", "amount > 100", "NULL", "CSV", "TSV", "JSON", "Core Data", "SwiftData"]:
             assert token in copy, (locale, token)
-    print(f"{len(catalog['strings'])} keys × {len(LOCALES)} languages and {len(STORES)} store listings validated.")
+    print(f"{total} keys × {len(LOCALES)} languages and {len(STORES)} store listings validated.")
 
 
 if __name__ == "__main__":
