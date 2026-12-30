@@ -51,7 +51,9 @@ SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor
 SWIFT_APPROACHABLE_CONCURRENCY = YES
 SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES
 SWIFT_EMIT_LOC_STRINGS = YES
-STRING_CATALOG_GENERATE_SYMBOLS = YES
+// Catalog keys are source-language phrases (including case and punctuation variants).
+// Look them up at runtime rather than deriving potentially colliding Swift symbols.
+STRING_CATALOG_GENERATE_SYMBOLS = NO
 
 // Extra conditions for the app's code only, such as SIRI_AI_PREVIEW for the Siri AI developer
 // preview (Tablet/Intents/SiriTools.swift). Set this, not SWIFT_ACTIVE_COMPILATION_CONDITIONS,
