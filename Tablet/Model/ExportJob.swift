@@ -110,7 +110,7 @@ extension DatabaseSession {
             let url = try TemporaryFiles.makeURL(in: "Exports", name: query.table.name, fileExtension: format.fileExtension)
             startExport(query, as: format, to: url, expectedRows: expected)
         } catch {
-            presentAlert(String(localized: "Couldn’t Export “\(query.table.name)”"), message: error.localizedDescription)
+            presentAlert(String(localized: "Couldn’t Export “\(query.table.name)”"), message: DisplayError.text(error))
         }
         #endif
     }
@@ -141,7 +141,7 @@ extension DatabaseSession {
                 if export === job { export = nil }
             case let error?:
                 if export === job { export = nil }
-                presentAlert(String(localized: "Couldn’t Export “\(url.lastPathComponent)”"), message: error.localizedDescription)
+                presentAlert(String(localized: "Couldn’t Export “\(url.lastPathComponent)”"), message: DisplayError.text(error))
             }
         }
     }

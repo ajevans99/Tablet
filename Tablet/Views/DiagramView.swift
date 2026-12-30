@@ -39,7 +39,7 @@ struct DiagramView: View {
                 error = nil
             } catch is CancellationError {
             } catch {
-                self.error = error.localizedDescription
+                self.error = DisplayError.text(error)
             }
         }
         .onChange(of: keysOnly) {

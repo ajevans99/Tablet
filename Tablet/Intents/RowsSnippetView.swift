@@ -59,7 +59,7 @@ struct RowsSnippetView: View {
         ]
         let hidden = result.columns.count - columns.count
         if hidden > 0 {
-            parts.append(String(AttributedString(localized: "^[\(hidden) more column](inflect: true) in the file").characters))
+            parts.append(hidden == 1 ? String(localized: "1 more column in the file") : String(localized: "\(hidden.formatted()) more columns in the file"))
         }
         return parts.joined(separator: " · ")
     }

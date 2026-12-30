@@ -173,25 +173,27 @@ private struct UnavailableNotice: View {
     }
 
     private var title: String {
-        if case .missingModule(let name) = error { return "Needs the “\(name)” module" }
-        return "SQLite can’t read this table’s columns"
+        if case .missingModule(let name) = error { return String(localized: "Needs the “\(name)” module") }
+        return String(localized: "SQLite can’t read this table’s columns")
     }
 
     private var detail: String {
         if case .missingModule(let name) = error {
-            return
-                "This virtual table uses the \(name) module, which the version of SQLite in macOS doesn’t include, so Tablet can’t read its rows. Its definition appears below."
+            return String(
+                localized:
+                    "This virtual table uses the \(name) module, which the version of SQLite in macOS doesn’t include, so Tablet can’t read its rows. Its definition appears below."
+            )
         }
-        return error.localizedDescription
+        return DisplayError.text(error)
     }
 }
 
 private struct StructureSection<Content: View>: View {
-    var title: String
+    var title: LocalizedStringKey
     var count: Int?
     @ViewBuilder var content: Content
 
-    init(_ title: String, count: Int? = nil, @ViewBuilder content: () -> Content) {
+    init(_ title: LocalizedStringKey, count: Int? = nil, @ViewBuilder content: () -> Content) {
         self.title = title
         self.count = count
         self.content = content()

@@ -234,7 +234,7 @@ struct RowInspector: View {
             row = cells.map { .loaded($0) } ?? .gone
         } catch is CancellationError {
         } catch {
-            row = .failed(error.localizedDescription)
+            row = .failed(DisplayError.text(error))
         }
     }
 
@@ -266,7 +266,7 @@ struct RowInspector: View {
             showValue(.loaded(inspected), for: request)
         } catch is CancellationError {
         } catch {
-            showValue(.failed(error.localizedDescription), for: request)
+            showValue(.failed(DisplayError.text(error)), for: request)
         }
     }
 }

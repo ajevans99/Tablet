@@ -103,14 +103,15 @@ nonisolated struct OpenFailure: Sendable, Hashable {
         detail = String(describing: error)
         switch error as? SQLiteCoreError {
         case .notADatabase:
-            title = "Not a SQLite Database"
-            message = "“\(url.lastPathComponent)” doesn’t start with a SQLite file header."
+            title = String(localized: "Not a SQLite Database")
+            message = String(localized: "“\(url.lastPathComponent)” doesn’t start with a SQLite file header.")
         case .accessDenied:
-            title = "Couldn’t Read the Write-Ahead Log"
-            message = "Tablet doesn’t have permission to read the files next to “\(url.lastPathComponent)” that hold its recent changes (-wal and -shm)."
+            title = String(localized: "Couldn’t Read the Write-Ahead Log")
+            message = String(
+                localized: "Tablet doesn’t have permission to read the files next to “\(url.lastPathComponent)” that hold its recent changes (-wal and -shm).")
         default:
-            title = "Couldn’t Open “\(url.lastPathComponent)”"
-            message = error.localizedDescription
+            title = String(localized: "Couldn’t Open “\(url.lastPathComponent)”")
+            message = DisplayError.text(error)
         }
     }
 }

@@ -34,6 +34,16 @@ def main():
                 unit = data["stringUnit"]
                 assert unit["state"] == "translated" and unit["value"].strip(), (key, locale)
                 assert placeholders(key) == placeholders(unit["value"]), (key, locale)
+                # Preserve exact technical syntax and links in these presentation wrappers.
+                for token in ("SELECT", "WITH", "VALUES", "PRAGMA", "EXPLAIN", "-wal", "-shm", "table_info", "mcpServers", "claude mcp add", "https://ajevans.dev/tablet/privacy/"):
+                    if token in key:
+                        assert token in unit["value"], (key, locale, token)
+        if target == "Tablet":
+            # All explicitly localized SQL error wrappers must have entries in the catalog.
+            wrapper = (ROOT / "Tablet/Model/DisplayError.swift").read_text()
+            for source in re.findall(r'String\(localized: "([^"\n]+)"\)', wrapper):
+                key = re.sub(r"\\\([^)]*\)", "%@", source)
+                assert key in catalog["strings"], key
     metadata = ROOT / "docs/app-store/localizations"
     assert {p.stem for p in metadata.glob("*.md") if p.stem != "README"} == STORES
     for locale in STORES:

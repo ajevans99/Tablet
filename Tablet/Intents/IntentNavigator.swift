@@ -85,7 +85,7 @@ final class IntentNavigator {
             }
         } catch {
             pending[key] = nil
-            throw IntentError("\(error.localizedDescription)")
+            throw IntentError("\(DisplayError.text(error))")
         }
         NSApp.activate()
         #else

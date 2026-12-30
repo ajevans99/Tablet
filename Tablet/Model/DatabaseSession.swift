@@ -305,7 +305,7 @@ final class DatabaseSession {
             } catch is CancellationError {
             } catch {
                 install(nil)
-                selectionError = error.localizedDescription
+                selectionError = DisplayError.text(error)
                 if case .missingModule = error as? SQLiteCoreError { detailMode = .structure }
             }
         }
@@ -324,7 +324,7 @@ final class DatabaseSession {
                 structure = loaded
             } catch is CancellationError {
             } catch {
-                structureError = error.localizedDescription
+                structureError = DisplayError.text(error)
             }
         }
     }
@@ -611,7 +611,7 @@ final class DatabaseSession {
                 }
             } catch is CancellationError {
             } catch {
-                showNotice(error.localizedDescription)
+                showNotice(DisplayError.text(error))
             }
         }
     }
@@ -718,7 +718,7 @@ final class DatabaseSession {
         } catch is CancellationError {
             return .counting
         } catch {
-            return .notCounted(error.localizedDescription)
+            return .notCounted(DisplayError.text(error))
         }
     }
 
@@ -760,7 +760,7 @@ final class DatabaseSession {
                 }
             } catch is CancellationError {
             } catch {
-                showNotice(error.localizedDescription)
+                showNotice(DisplayError.text(error))
             }
         }
     }

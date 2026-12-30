@@ -248,7 +248,7 @@ struct OpenSampleButton: View {
             await DatabaseCover.open(try await Self.makeSample(), in: DatabaseCover.activeScene)
         } catch {
             DatabaseCover.showFailure(
-                String(localized: "Couldn’t Open the Sample Database"), message: error.localizedDescription, in: DatabaseCover.activeScene)
+                String(localized: "Couldn’t Open the Sample Database"), message: DisplayError.text(error), in: DatabaseCover.activeScene)
         }
     }
 

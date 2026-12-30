@@ -1,6 +1,76 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%@ has %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ hat %2$@."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ tiene %2$@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ contient %2$@."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@には%2$@あります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 包含 %2$@。"
+          }
+        }
+      }
+    },
+    "%@ more columns in the file": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ weitere Spalten in der Datei"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ columnas más en el archivo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ colonnes supplémentaires dans le fichier"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ファイルにほか%@列あります"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文件中另有 %@ 列"
+          }
+        }
+      }
+    },
     "%@ of %@ rows": {
       "extractionState": "manual",
       "localizations": {
@@ -141,6 +211,41 @@
         }
       }
     },
+    "%@ statements don’t return rows. Tablet runs SELECT, WITH, VALUES, PRAGMA, and EXPLAIN statements.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@-Anweisungen geben keine Zeilen zurück. Tablet führt SELECT-, WITH-, VALUES-, PRAGMA- und EXPLAIN-Anweisungen aus."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las sentencias %@ no devuelven filas. Tablet ejecuta sentencias SELECT, WITH, VALUES, PRAGMA y EXPLAIN."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les instructions %@ ne renvoient aucune ligne. Tablet exécute les instructions SELECT, WITH, VALUES, PRAGMA et EXPLAIN."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ステートメントは行を返しません。TabletはSELECT、WITH、VALUES、PRAGMA、EXPLAINステートメントを実行します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 语句不返回行。Tablet 运行 SELECT、WITH、VALUES、PRAGMA 和 EXPLAIN 语句。"
+          }
+        }
+      }
+    },
     "%@+ rows": {
       "extractionState": "manual",
       "localizations": {
@@ -242,6 +347,41 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@，1 列"
+          }
+        }
+      }
+    },
+    "%@: %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@: %2$@."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@: %2$@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ : %2$@."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@：%2$@。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@：%2$@。"
           }
         }
       }
@@ -487,6 +627,41 @@
           "stringUnit": {
             "state": "translated",
             "value": "另有 1 列"
+          }
+        }
+      }
+    },
+    "1 more column in the file": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 weitere Spalte in der Datei"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 columna más en el archivo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 colonne supplémentaire dans le fichier"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ファイルにほか1列あります"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文件中另有 1 列"
           }
         }
       }
@@ -1051,6 +1226,111 @@
         }
       }
     },
+    "Another app is using port %@. Choose a different port.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine andere App verwendet Port %@. Wähle einen anderen Port."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otra app está usando el puerto %@. Elige otro puerto."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une autre app utilise le port %@. Choisissez un autre port."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ほかのアプリがポート%@を使用しています。別のポートを選択してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "另一个 App 正在使用端口 %@。请选择其他端口。"
+          }
+        }
+      }
+    },
+    "Another app is using the database (%@).": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine andere App verwendet die Datenbank (%@)."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otra app está usando la base de datos (%@)."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une autre app utilise la base de données (%@)."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ほかのアプリがデータベースを使用しています（%@）。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "另一个 App 正在使用数据库（%@）。"
+          }
+        }
+      }
+    },
+    "Answers a question about a database. Tablet writes a read-only SQL query on your device, then runs it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beantwortet eine Frage zu einer Datenbank. Tablet schreibt eine schreibgeschützte SQL-Abfrage auf deinem Gerät und führt sie aus."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Responde a una pregunta sobre una base de datos. Tablet escribe una consulta SQL de solo lectura en tu dispositivo y luego la ejecuta."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Répond à une question sur une base de données. Tablet écrit une requête SQL en lecture seule sur votre appareil, puis l’exécute."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "データベースについての質問に答えます。Tabletがデバイス上で読み取り専用のSQLクエリを作成し、実行します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回答有关数据库的问题。Tablet 在设备上编写只读 SQL 查询，然后运行它。"
+          }
+        }
+      }
+    },
     "Apple Intelligence": {
       "extractionState": "manual",
       "localizations": {
@@ -1121,6 +1401,216 @@
         }
       }
     },
+    "Apple Intelligence can’t help with that request.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligence kann bei dieser Anfrage nicht helfen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligence no puede ayudar con esa solicitud."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligence ne peut pas vous aider avec cette demande."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligenceはそのリクエストに対応できません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple 智能无法处理该请求。"
+          }
+        }
+      }
+    },
+    "Apple Intelligence couldn’t do that. Try saying it another way.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligence konnte das nicht ausführen. Formuliere deine Anfrage anders."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligence no pudo hacerlo. Intenta expresarlo de otra manera."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligence n’a pas pu le faire. Essayez de reformuler votre demande."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligenceは実行できませんでした。別の言い方で試してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple 智能无法完成此操作。请尝试换一种说法。"
+          }
+        }
+      }
+    },
+    "Apple Intelligence doesn’t support this language yet.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligence unterstützt diese Sprache noch nicht."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligence aún no admite este idioma."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligence ne prend pas encore en charge cette langue."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligenceはまだこの言語に対応していません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple 智能暂不支持此语言。"
+          }
+        }
+      }
+    },
+    "Apple Intelligence is busy. Try again in a moment.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligence ist beschäftigt. Versuche es gleich erneut."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligence está ocupado. Inténtalo de nuevo en un momento."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligence est occupé. Réessayez dans un instant."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligenceは処理中です。しばらくしてから再試行してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple 智能正忙。请稍后重试。"
+          }
+        }
+      }
+    },
+    "Apple Intelligence is still getting ready. Try again later.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligence wird noch vorbereitet. Versuche es später erneut."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligence aún se está preparando. Inténtalo más tarde."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligence est encore en cours de préparation. Réessayez plus tard."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligenceはまだ準備中です。あとで再試行してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple 智能仍在准备中。请稍后重试。"
+          }
+        }
+      }
+    },
+    "Apple Intelligence isn’t available.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligence ist nicht verfügbar."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligence no está disponible."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligence n’est pas disponible."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligenceを利用できません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple 智能不可用。"
+          }
+        }
+      }
+    },
     "Application ID": {
       "extractionState": "manual",
       "localizations": {
@@ -1152,6 +1642,111 @@
           "stringUnit": {
             "state": "translated",
             "value": "应用 ID"
+          }
+        }
+      }
+    },
+    "Ask About Database": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frage zur Datenbank stellen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preguntar sobre la base de datos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interroger une base de données"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "データベースについて質問"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "询问数据库"
+          }
+        }
+      }
+    },
+    "Assistants such as Claude Code, Codex, and VS Code can list open databases, read their schemas, run read-only queries, see the rows you select, and show tables or queries in Tablet. Only apps on this Mac with the access token can connect, and they can’t change any database.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assistenten wie Claude Code, Codex und VS Code können geöffnete Datenbanken auflisten, ihre Schemata lesen, schreibgeschützte Abfragen ausführen, ausgewählte Zeilen sehen und Tabellen oder Abfragen in Tablet anzeigen. Nur Apps auf diesem Mac mit dem Zugriffstoken können eine Verbindung herstellen, und sie können keine Datenbank ändern."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Asistentes como Claude Code, Codex y VS Code pueden listar las bases abiertas, leer sus esquemas, ejecutar consultas de solo lectura, ver las filas seleccionadas y mostrar tablas o consultas en Tablet. Solo las apps de este Mac que tengan el token de acceso pueden conectarse y no pueden cambiar ninguna base de datos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les assistants tels que Claude Code, Codex et VS Code peuvent lister les bases ouvertes, lire leurs schémas, exécuter des requêtes en lecture seule, consulter les lignes sélectionnées et afficher des tables ou des requêtes dans Tablet. Seules les apps de ce Mac disposant du jeton d’accès peuvent se connecter, et elles ne peuvent modifier aucune base."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude Code、Codex、VS Codeなどのアシスタントは、開いているデータベースの一覧やスキーマの読み取り、読み取り専用クエリの実行、選択した行の確認、Tabletでのテーブルやクエリの表示ができます。このMac上でアクセストークンを持つアプリだけが接続でき、データベースを変更することはできません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude Code、Codex 和 VS Code 等助手可以列出已打开的数据库、读取架构、运行只读查询、查看所选行，并在 Tablet 中显示表或查询。只有此 Mac 上持有访问令牌的 App 才能连接，且无法更改任何数据库。"
+          }
+        }
+      }
+    },
+    "Assistants that use the current token need the new configuration to connect.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assistenten, die das aktuelle Token verwenden, benötigen die neue Konfiguration für die Verbindung."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los asistentes que usan el token actual necesitan la nueva configuración para conectarse."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les assistants qui utilisent le jeton actuel auront besoin de la nouvelle configuration pour se connecter."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "現在のトークンを使うアシスタントが接続するには、新しい設定が必要です。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用当前令牌的助手需要新的配置才能连接。"
           }
         }
       }
@@ -2171,6 +2766,111 @@
         }
       }
     },
+    "Copied %@ rows": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ Zeilen kopiert"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se copiaron %@ filas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ lignes copiées"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@行をコピーしました"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已复制 %@ 行"
+          }
+        }
+      }
+    },
+    "Copied %@ rows as JSON": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ Zeilen als JSON kopiert"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se copiaron %@ filas como JSON"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ lignes copiées en JSON"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@行をJSONとしてコピーしました"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已将 %@ 行复制为 JSON"
+          }
+        }
+      }
+    },
+    "Copied %@ rows with column names": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ Zeilen mit Spaltennamen kopiert"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se copiaron %@ filas con nombres de columna"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ lignes copiées avec les noms de colonnes"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@行を列名付きでコピーしました"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已复制 %@ 行并包含列名"
+          }
+        }
+      }
+    },
     "Copied 1 row": {
       "extractionState": "manual",
       "localizations": {
@@ -2272,6 +2972,41 @@
           "stringUnit": {
             "state": "translated",
             "value": "已复制 1 行并包含列名"
+          }
+        }
+      }
+    },
+    "Copied the value of %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wert von %@ kopiert"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se copió el valor de %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Valeur de %@ copiée"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@の値をコピーしました"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已复制 %@ 的值"
           }
         }
       }
@@ -2661,6 +3396,76 @@
         }
       }
     },
+    "Copy a claude mcp add command, including the access token, to paste in Terminal": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopiere den Befehl claude mcp add einschließlich Zugriffstoken zum Einfügen in Terminal"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copia un comando claude mcp add, incluido el token de acceso, para pegarlo en Terminal"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiez une commande claude mcp add avec le jeton d’accès pour la coller dans Terminal"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ターミナルにペーストするため、アクセストークンを含むclaude mcp addコマンドをコピー"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制包含访问令牌的 claude mcp add 命令，以粘贴到终端"
+          }
+        }
+      }
+    },
+    "Copy an mcpServers entry, including the access token, for an assistant’s configuration file": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopiere einen mcpServers-Eintrag mit Zugriffstoken für die Konfigurationsdatei eines Assistenten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copia una entrada mcpServers, incluido el token de acceso, para el archivo de configuración de un asistente"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiez une entrée mcpServers avec le jeton d’accès pour le fichier de configuration d’un assistant"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アシスタントの設定ファイル用に、アクセストークンを含むmcpServersエントリをコピー"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制包含访问令牌的 mcpServers 条目，用于助手的配置文件"
+          }
+        }
+      }
+    },
     "Copy as JSON": {
       "extractionState": "manual",
       "localizations": {
@@ -2906,6 +3711,41 @@
         }
       }
     },
+    "Couldn’t Export “%@”": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“ konnte nicht exportiert werden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo exportar «%@»"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible d’exporter « %@ »"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」を書き出せませんでした"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法导出“%@”"
+          }
+        }
+      }
+    },
     "Couldn’t Load Rows": {
       "extractionState": "manual",
       "localizations": {
@@ -2972,6 +3812,41 @@
           "stringUnit": {
             "state": "translated",
             "value": "无法打开示例数据库"
+          }
+        }
+      }
+    },
+    "Couldn’t Open “%@”": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“ konnte nicht geöffnet werden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo abrir «%@»"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible d’ouvrir « %@ »"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」を開けませんでした"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法打开“%@”"
           }
         }
       }
@@ -3081,6 +3956,41 @@
         }
       }
     },
+    "Couldn’t Read the Write-Ahead Log": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Write-Ahead-Log konnte nicht gelesen werden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo leer el registro de escritura anticipada"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de lire le journal WAL"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WALを読み取れませんでした"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法读取预写日志"
+          }
+        }
+      }
+    },
     "Couldn’t Run the Query": {
       "extractionState": "manual",
       "localizations": {
@@ -3112,6 +4022,41 @@
           "stringUnit": {
             "state": "translated",
             "value": "无法运行查询"
+          }
+        }
+      }
+    },
+    "Count Rows": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeilen zählen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contar filas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compter les lignes"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "行数を数える"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "统计行数"
           }
         }
       }
@@ -3182,6 +4127,76 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在后台统计行数。你可以继续浏览。"
+          }
+        }
+      }
+    },
+    "Counts the rows in a table or view.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zählt die Zeilen in einer Tabelle oder Ansicht."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuenta las filas de una tabla o vista."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compte les lignes d’une table ou d’une vue."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "テーブルまたはビューの行数を数えます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "统计表或视图中的行数。"
+          }
+        }
+      }
+    },
+    "Create a new access token. Assistants that use the old token can no longer connect.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erstelle ein neues Zugriffstoken. Assistenten mit dem alten Token können keine Verbindung mehr herstellen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crea un nuevo token de acceso. Los asistentes que usen el token anterior ya no podrán conectarse."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Créez un nouveau jeton d’accès. Les assistants utilisant l’ancien jeton ne pourront plus se connecter."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新しいアクセストークンを作成します。古いトークンを使用するアシスタントは接続できなくなります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "创建新的访问令牌。使用旧令牌的助手将无法连接。"
           }
         }
       }
@@ -4131,6 +5146,76 @@
         }
       }
     },
+    "Export Table": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tabelle exportieren"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exportar tabla"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exporter la table"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "テーブルを書き出す"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导出表"
+          }
+        }
+      }
+    },
+    "Exported “%@”": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“ exportiert"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se exportó «%@»"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "« %@ » exporté"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」を書き出しました"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已导出“%@”"
+          }
+        }
+      }
+    },
     "Exporting %@ of %@ rows": {
       "extractionState": "manual",
       "localizations": {
@@ -4197,6 +5282,41 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在导出 %@ 行"
+          }
+        }
+      }
+    },
+    "File": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datei"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archivo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fichier"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ファイル"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文件"
           }
         }
       }
@@ -4446,6 +5566,76 @@
         }
       }
     },
+    "First %lld of %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erste %1$lld von %2$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Primeras %1$lld de %2$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld premières sur %2$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$@の最初の%1$lld件"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$@ 中的前 %1$lld 项"
+          }
+        }
+      }
+    },
+    "Folder": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordner"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Carpeta"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dossier"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フォルダ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文件夹"
+          }
+        }
+      }
+    },
     "Folder Access": {
       "extractionState": "manual",
       "localizations": {
@@ -4691,6 +5881,41 @@
         }
       }
     },
+    "Get Database Schema": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datenbankschema abrufen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Obtener esquema de base de datos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Obtenir le schéma de la base"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "データベーススキーマを取得"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "获取数据库架构"
+          }
+        }
+      }
+    },
     "Get Support": {
       "extractionState": "manual",
       "localizations": {
@@ -4796,6 +6021,41 @@
         }
       }
     },
+    "Hex": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hexadezimal"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hexadecimal"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hexadécimal"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "16進数"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "十六进制"
+          }
+        }
+      }
+    },
     "Hide Inspector": {
       "extractionState": "manual",
       "localizations": {
@@ -4897,6 +6157,41 @@
           "stringUnit": {
             "state": "translated",
             "value": "SQLite 存储此值的方式"
+          }
+        }
+      }
+    },
+    "Image": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bild"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Imagen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Image"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画像"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "图像"
           }
         }
       }
@@ -5037,6 +6332,41 @@
           "stringUnit": {
             "state": "translated",
             "value": "检查器"
+          }
+        }
+      }
+    },
+    "It was moved or deleted while it was open, so Tablet can’t read any more of it. What’s on screen stays until you leave it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Datei wurde im geöffneten Zustand bewegt oder gelöscht. Tablet kann daher nichts mehr daraus lesen. Die aktuelle Anzeige bleibt erhalten, bis du sie verlässt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se movió o eliminó mientras estaba abierto, por lo que Tablet ya no puede leerlo. Lo que ves en pantalla se conserva hasta que salgas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le fichier a été déplacé ou supprimé alors qu’il était ouvert. Tablet ne peut plus le lire. Le contenu affiché reste à l’écran tant que vous ne le quittez pas."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開いている間に移動または削除されたため、Tabletはこれ以上読み取れません。表示中の内容は画面を離れるまで残ります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文件在打开期间被移动或删除，因此 Tablet 无法继续读取。当前屏幕内容会保留，直到你离开。"
           }
         }
       }
@@ -5212,6 +6542,41 @@
           "stringUnit": {
             "state": "translated",
             "value": "仅键"
+          }
+        }
+      }
+    },
+    "Last Opened": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zuletzt geöffnet"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Última apertura"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dernière ouverture"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最後に開いた日時"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上次打开时间"
           }
         }
       }
@@ -5667,6 +7032,41 @@
           "stringUnit": {
             "state": "translated",
             "value": "名称"
+          }
+        }
+      }
+    },
+    "Needs the “%@” module": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Benötigt das Modul „%@“"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Necesita el módulo «%@»"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nécessite le module « %@ »"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モジュール「%@」が必要です"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "需要“%@”模块"
           }
         }
       }
@@ -6371,6 +7771,41 @@
         }
       }
     },
+    "Not a SQLite Database": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine SQLite-Datenbank"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No es una base de datos SQLite"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce n’est pas une base SQLite"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SQLiteデータベースではありません"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不是 SQLite 数据库"
+          }
+        }
+      }
+    },
     "Not counted": {
       "extractionState": "manual",
       "localizations": {
@@ -6476,6 +7911,41 @@
         }
       }
     },
+    "Number": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zahl"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Número"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nombre"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "数値"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "数字"
+          }
+        }
+      }
+    },
     "OK": {
       "extractionState": "manual",
       "localizations": {
@@ -6507,6 +7977,41 @@
           "stringUnit": {
             "state": "translated",
             "value": "好"
+          }
+        }
+      }
+    },
+    "One SQLite statement that reads, such as SELECT, WITH or PRAGMA table_info.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine lesende SQLite-Anweisung, etwa SELECT, WITH oder PRAGMA table_info."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una sentencia SQLite de lectura, como SELECT, WITH o PRAGMA table_info."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une instruction SQLite de lecture, comme SELECT, WITH ou PRAGMA table_info."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SELECT、WITH、PRAGMA table_infoなど、読み取りを行うSQLiteステートメントを1つ指定します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一条读取数据的 SQLite 语句，例如 SELECT、WITH 或 PRAGMA table_info。"
           }
         }
       }
@@ -7001,6 +8506,41 @@
         }
       }
     },
+    "Opens a database in Tablet. On some devices, you need to open it in Tablet yourself first.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffnet eine Datenbank in Tablet. Auf manchen Geräten musst du sie zunächst selbst in Tablet öffnen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre una base de datos en Tablet. En algunos dispositivos, primero debes abrirla tú en Tablet."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvre une base de données dans Tablet. Sur certains appareils, vous devez d’abord l’ouvrir vous-même dans Tablet."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tabletでデータベースを開きます。一部のデバイスでは、先に自分でTabletで開く必要があります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Tablet 中打开数据库。在部分设备上，你需要先自行在 Tablet 中打开它。"
+          }
+        }
+      }
+    },
     "Opens the referenced row": {
       "extractionState": "manual",
       "localizations": {
@@ -7281,6 +8821,41 @@
         }
       }
     },
+    "Property List": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Property List"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lista de propiedades"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liste de propriétés"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロパティリスト"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "属性列表"
+          }
+        }
+      }
+    },
     "Queries": {
       "extractionState": "manual",
       "localizations": {
@@ -7382,6 +8957,41 @@
           "stringUnit": {
             "state": "translated",
             "value": "已编写查询。请检查后再运行。"
+          }
+        }
+      }
+    },
+    "Question": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frage"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pregunta"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Question"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "質問"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "问题"
           }
         }
       }
@@ -8086,6 +9696,111 @@
         }
       }
     },
+    "Returns the CREATE statements of a database’s tables and views, with the model’s names for a Core Data store. Use it to write SQL for Run SQL.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gibt die CREATE-Anweisungen für Tabellen und Ansichten einer Datenbank zurück, bei einem Core Data-Speicher mit den Modellnamen. Verwende sie zum Schreiben von SQL für „SQL ausführen“."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Devuelve las sentencias CREATE de las tablas y vistas de una base de datos, con los nombres del modelo en un almacén Core Data. Úsalas para escribir SQL para Ejecutar SQL."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Renvoie les instructions CREATE des tables et vues d’une base, avec les noms du modèle pour un magasin Core Data. Utilisez-les pour écrire du SQL pour Exécuter du SQL."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "データベースのテーブルとビューのCREATEステートメントを返します。Core Dataストアではモデル名も含まれます。「SQLを実行」用のSQLを記述する際に使用します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "返回数据库的表和视图的 CREATE 语句；对于 Core Data 存储还包含模型名称。可用于为“运行 SQL”编写 SQL。"
+          }
+        }
+      }
+    },
+    "Returns the rows of a table or view as a CSV, JSON or tab-separated file.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gibt die Zeilen einer Tabelle oder Ansicht als CSV-, JSON- oder tabulatorgetrennte Datei zurück."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Devuelve las filas de una tabla o vista como archivo CSV, JSON o separado por tabulaciones."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Renvoie les lignes d’une table ou d’une vue sous forme de fichier CSV, JSON ou séparé par des tabulations."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "テーブルまたはビューの行をCSV、JSON、タブ区切りファイルとして返します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将表或视图的行以 CSV、JSON 或制表符分隔的文件形式返回。"
+          }
+        }
+      }
+    },
+    "Row Count": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeilenanzahl"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recuento de filas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nombre de lignes"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "行数"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "行数"
+          }
+        }
+      }
+    },
     "Row Density": {
       "extractionState": "manual",
       "localizations": {
@@ -8296,6 +10011,76 @@
         }
       }
     },
+    "Run SQL": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SQL ausführen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ejecutar SQL"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exécuter du SQL"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SQLを実行"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "运行 SQL"
+          }
+        }
+      }
+    },
+    "Run Saved Query": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gespeicherte Abfrage ausführen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ejecutar consulta guardada"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exécuter une requête enregistrée"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存済みクエリを実行"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "运行已存储的查询"
+          }
+        }
+      }
+    },
     "Run a Query": {
       "extractionState": "manual",
       "localizations": {
@@ -8327,6 +10112,41 @@
           "stringUnit": {
             "state": "translated",
             "value": "运行查询"
+          }
+        }
+      }
+    },
+    "Run one statement at a time. Select it, or click in it, and try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Führe jeweils eine Anweisung aus. Wähle sie aus oder klicke hinein und versuche es erneut."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ejecuta una sentencia cada vez. Selecciónala o haz clic en ella y vuelve a intentarlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exécutez une seule instruction à la fois. Sélectionnez-la ou cliquez dedans, puis réessayez."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ステートメントは1つずつ実行してください。選択するかクリックしてから、再試行してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每次运行一条语句。选择或点按语句后重试。"
           }
         }
       }
@@ -8436,6 +10256,216 @@
         }
       }
     },
+    "Runs a query saved with a database in Tablet and returns its rows as a file.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Führt eine in Tablet mit einer Datenbank gespeicherte Abfrage aus und gibt die Zeilen als Datei zurück."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ejecuta una consulta guardada con una base de datos en Tablet y devuelve las filas en un archivo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exécute une requête enregistrée avec une base dans Tablet et renvoie ses lignes dans un fichier."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tabletでデータベースに保存したクエリを実行し、行をファイルとして返します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "运行 Tablet 中随数据库存储的查询，并将结果行以文件形式返回。"
+          }
+        }
+      }
+    },
+    "Runs a read-only SQL statement on a database and returns its rows as a file. Statements that would change the database don’t run.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Führt eine schreibgeschützte SQL-Anweisung in einer Datenbank aus und gibt die Zeilen als Datei zurück. Anweisungen, die die Datenbank ändern würden, werden nicht ausgeführt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ejecuta una sentencia SQL de solo lectura en una base de datos y devuelve las filas en un archivo. No ejecuta sentencias que cambien la base de datos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exécute une instruction SQL en lecture seule sur une base et renvoie ses lignes dans un fichier. Les instructions qui modifieraient la base ne sont pas exécutées."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "データベースで読み取り専用のSQLステートメントを実行し、行をファイルとして返します。データベースを変更するステートメントは実行されません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在数据库上运行只读 SQL 语句并将结果行以文件形式返回。不会运行更改数据库的语句。"
+          }
+        }
+      }
+    },
+    "SQLite can’t read this statement: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SQLite kann diese Anweisung nicht lesen: %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SQLite no puede leer esta sentencia: %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SQLite ne peut pas lire cette instruction : %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SQLiteはこのステートメントを読み取れません：%@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SQLite 无法读取此语句：%@"
+          }
+        }
+      }
+    },
+    "SQLite can’t read this table’s columns": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SQLite kann die Spalten dieser Tabelle nicht lesen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SQLite no puede leer las columnas de esta tabla"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SQLite ne peut pas lire les colonnes de cette table"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SQLiteはこのテーブルの列を読み取れません"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SQLite 无法读取此表的列"
+          }
+        }
+      }
+    },
+    "SQLite couldn’t open a file the database needs (%@).": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SQLite konnte eine benötigte Datei der Datenbank nicht öffnen (%@)."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SQLite no pudo abrir un archivo que necesita la base de datos (%@)."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SQLite n’a pas pu ouvrir un fichier nécessaire à la base (%@)."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SQLiteはデータベースに必要なファイルを開けませんでした（%@）。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SQLite 无法打开数据库所需的文件（%@）。"
+          }
+        }
+      }
+    },
+    "SQLite error: %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SQLite-Fehler: %@."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Error de SQLite: %@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erreur SQLite : %@."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SQLiteエラー：%@。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SQLite 错误：%@。"
+          }
+        }
+      }
+    },
     "Same Rows": {
       "extractionState": "manual",
       "localizations": {
@@ -8537,6 +10567,41 @@
           "stringUnit": {
             "state": "translated",
             "value": "相同的行"
+          }
+        }
+      }
+    },
+    "Saved Query": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gespeicherte Abfrage"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Consulta guardada"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Requête enregistrée"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存済みクエリ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已存储的查询"
           }
         }
       }
@@ -8961,6 +11026,41 @@
         }
       }
     },
+    "Shares which features you use, with your app and system versions, device model, language, and region. Never includes your databases, their names, or your queries. [Learn more](https://ajevans.dev/tablet/privacy/)": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teilt mit, welche Funktionen du verwendest, sowie App- und Systemversion, Gerätemodell, Sprache und Region. Deine Datenbanken, ihre Namen und deine Abfragen werden niemals übermittelt. [Weitere Informationen](https://ajevans.dev/tablet/privacy/)"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comparte qué funciones usas, junto con las versiones de la app y el sistema, el modelo de dispositivo, el idioma y la región. Nunca incluye tus bases de datos, sus nombres ni tus consultas. [Más información](https://ajevans.dev/tablet/privacy/)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Indique les fonctionnalités utilisées, ainsi que les versions de l’app et du système, le modèle de l’appareil, la langue et la région. N’inclut jamais vos bases de données, leurs noms ni vos requêtes. [En savoir plus](https://ajevans.dev/tablet/privacy/)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "利用した機能、アプリとシステムのバージョン、デバイスモデル、言語、地域を共有します。データベース、その名前、クエリは含まれません。[詳細](https://ajevans.dev/tablet/privacy/)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共享你使用的功能以及 App 和系统版本、设备型号、语言和地区。绝不包含你的数据库、数据库名称或查询。[了解更多](https://ajevans.dev/tablet/privacy/)"
+          }
+        }
+      }
+    },
     "Show": {
       "extractionState": "manual",
       "localizations": {
@@ -9237,6 +11337,41 @@
           "stringUnit": {
             "state": "translated",
             "value": "显示结构"
+          }
+        }
+      }
+    },
+    "Show Table": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tabelle anzeigen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar tabla"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afficher la table"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "テーブルを表示"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示表"
           }
         }
       }
@@ -9587,6 +11722,41 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在显示快照"
+          }
+        }
+      }
+    },
+    "Shows a table or view in Tablet. On some devices, you need to open its database in Tablet yourself first.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeigt eine Tabelle oder Ansicht in Tablet. Auf manchen Geräten musst du die zugehörige Datenbank zuerst selbst in Tablet öffnen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muestra una tabla o vista en Tablet. En algunos dispositivos, primero debes abrir su base de datos tú en Tablet."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Affiche une table ou une vue dans Tablet. Sur certains appareils, vous devez d’abord ouvrir vous-même sa base de données dans Tablet."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tabletでテーブルまたはビューを表示します。一部のデバイスでは、先にデータベースを自分でTabletで開く必要があります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Tablet 中显示表或视图。在部分设备上，你需要先自行在 Tablet 中打开其数据库。"
           }
         }
       }
@@ -10326,6 +12496,76 @@
         }
       }
     },
+    "Tab-Separated Text": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tabulatorgetrennter Text"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Texto separado por tabulaciones"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Texte séparé par des tabulations"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "タブ区切りテキスト"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "制表符分隔文本"
+          }
+        }
+      }
+    },
+    "Table": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tabelle"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tabla"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Table"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "テーブル"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "表"
+          }
+        }
+      }
+    },
     "Tables": {
       "extractionState": "manual",
       "localizations": {
@@ -10396,6 +12636,286 @@
         }
       }
     },
+    "Tablet can read the folder, but SQLite still couldn’t open the write-ahead log.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tablet kann den Ordner lesen, aber SQLite konnte das Write-Ahead-Log weiterhin nicht öffnen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tablet puede leer la carpeta, pero SQLite sigue sin poder abrir el registro de escritura anticipada."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tablet peut lire le dossier, mais SQLite n’a toujours pas pu ouvrir le journal WAL."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tabletはフォルダを読み取れますが、SQLiteはWALを開けませんでした。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tablet 可以读取文件夹，但 SQLite 仍无法打开预写日志。"
+          }
+        }
+      }
+    },
+    "Tablet can’t find “%@”. Open it in Tablet again, then try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tablet findet „%@“ nicht. Öffne es erneut in Tablet und versuche es noch einmal."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tablet no encuentra «%@». Vuelve a abrirlo en Tablet y reintenta."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tablet ne trouve pas « %@ ». Ouvrez-le à nouveau dans Tablet, puis réessayez."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tabletは「%@」を見つけられません。Tabletで開き直して再試行してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tablet 找不到“%@”。在 Tablet 中重新打开后再试。"
+          }
+        }
+      }
+    },
+    "Tablet can’t read any more of it. To keep using it, put it back.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tablet kann nichts mehr daraus lesen. Lege die Datei zurück, um sie weiter zu verwenden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tablet ya no puede leerlo. Para seguir usándolo, devuélvelo a su ubicación original."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tablet ne peut plus le lire. Pour continuer à l’utiliser, replacez-le."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tabletはこれ以上読み取れません。引き続き使うには元の場所に戻してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tablet 无法继续读取。要继续使用，请将文件放回原处。"
+          }
+        }
+      }
+    },
+    "Tablet can’t run PRAGMA %@: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tablet kann PRAGMA %1$@ nicht ausführen: %2$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tablet no puede ejecutar PRAGMA %1$@: %2$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tablet ne peut pas exécuter PRAGMA %1$@ : %2$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TabletはPRAGMA %1$@を実行できません：%2$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tablet 无法运行 PRAGMA %1$@：%2$@"
+          }
+        }
+      }
+    },
+    "Tablet couldn’t read “%@-wal”, which has changes that aren’t in “%@” yet.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tablet konnte „%1$@-wal“ nicht lesen. Diese Datei enthält Änderungen, die noch nicht in „%2$@“ stehen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tablet no pudo leer «%1$@-wal», que contiene cambios que aún no están en «%2$@»."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tablet n’a pas pu lire « %1$@-wal », qui contient des modifications absentes de « %2$@ »."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tabletは「%1$@-wal」を読み取れませんでした。このファイルにはまだ「%2$@」にない変更が含まれています。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tablet 无法读取“%1$@-wal”，其中包含尚未写入“%2$@”的更改。"
+          }
+        }
+      }
+    },
+    "Tablet doesn’t have permission to open a file the database needs (%@).": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tablet darf eine benötigte Datei der Datenbank nicht öffnen (%@)."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tablet no tiene permiso para abrir un archivo necesario para la base de datos (%@)."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tablet n’a pas l’autorisation d’ouvrir un fichier nécessaire à la base (%@)."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tabletにはデータベースに必要なファイルを開く権限がありません（%@）。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tablet 无权打开数据库所需的文件（%@）。"
+          }
+        }
+      }
+    },
+    "Tablet doesn’t have permission to read the files next to “%@” that hold its recent changes (-wal and -shm).": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tablet darf die Begleitdateien von „%@“, die aktuelle Änderungen enthalten (-wal und -shm), nicht lesen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tablet no tiene permisos para leer los archivos junto a «%@» que contienen sus cambios recientes (-wal y -shm)."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tablet n’a pas l’autorisation de lire les fichiers situés à côté de « %@ » qui contiennent ses modifications récentes (-wal et -shm)."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tabletには「%@」の最近の変更を保持する隣接ファイル（-walと-shm）を読み取る権限がありません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tablet 无权读取“%@”旁边保存近期更改的文件（-wal 和 -shm）。"
+          }
+        }
+      }
+    },
+    "Tablet doesn’t have permission to use port %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tablet darf Port %@ nicht verwenden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tablet no tiene permiso para usar el puerto %@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tablet n’a pas l’autorisation d’utiliser le port %@."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tabletにはポート%@を使用する権限がありません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tablet 无权使用端口 %@。"
+          }
+        }
+      }
+    },
     "Tablet is released under the MIT License.": {
       "extractionState": "manual",
       "localizations": {
@@ -10427,6 +12947,41 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tablet 根据 MIT 许可证发布。"
+          }
+        }
+      }
+    },
+    "Tablet no longer has that database. Open it in Tablet, then try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tablet hat diese Datenbank nicht mehr. Öffne sie in Tablet und versuche es erneut."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tablet ya no tiene esa base de datos. Ábrela en Tablet y reintenta."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tablet n’a plus cette base de données. Ouvrez-la dans Tablet, puis réessayez."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tabletにはそのデータベースがありません。Tabletで開いてから再試行してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tablet 已不再包含该数据库。请在 Tablet 中打开后重试。"
           }
         }
       }
@@ -10466,6 +13021,76 @@
         }
       }
     },
+    "Tablet opens databases read-only, so it can’t run %@ statements.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tablet öffnet Datenbanken schreibgeschützt und kann daher keine %@-Anweisungen ausführen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tablet abre las bases de datos en modo de solo lectura, por lo que no puede ejecutar sentencias %@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tablet ouvre les bases en lecture seule et ne peut donc pas exécuter les instructions %@."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tabletは読み取り専用でデータベースを開くため、%@ステートメントを実行できません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tablet 以只读方式打开数据库，因此无法运行 %@ 语句。"
+          }
+        }
+      }
+    },
+    "Tablet opens databases read-only, so it can’t run this statement.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tablet öffnet Datenbanken schreibgeschützt und kann diese Anweisung daher nicht ausführen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tablet abre las bases de datos en modo de solo lectura, por lo que no puede ejecutar esta sentencia."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tablet ouvre les bases en lecture seule et ne peut donc pas exécuter cette instruction."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tabletは読み取り専用でデータベースを開くため、このステートメントを実行できません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tablet 以只读方式打开数据库，因此无法运行此语句。"
+          }
+        }
+      }
+    },
     "Tablet reads the write-ahead log of databases in these folders. Swipe to remove a folder.": {
       "extractionState": "manual",
       "localizations": {
@@ -10497,6 +13122,181 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tablet 读取这些文件夹中数据库的 WAL 日志。轻扫以移除文件夹。"
+          }
+        }
+      }
+    },
+    "Text": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Texto"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Texte"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "テキスト"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文本"
+          }
+        }
+      }
+    },
+    "That’s too much for Apple Intelligence to read at once.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das ist zu viel für Apple Intelligence auf einmal."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Es demasiado contenido para que Apple Intelligence lo lea de una vez."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "C’est trop de contenu pour qu’Apple Intelligence puisse le lire en une fois."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligenceが一度に読み取れる量を超えています。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "内容过多，Apple 智能无法一次读取。"
+          }
+        }
+      }
+    },
+    "The database is damaged (%@).": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Datenbank ist beschädigt (%@)."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La base de datos está dañada (%@)."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La base de données est endommagée (%@)."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "データベースが破損しています（%@）。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "数据库已损坏（%@）。"
+          }
+        }
+      }
+    },
+    "The file isn’t a SQLite database.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Datei ist keine SQLite-Datenbank."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El archivo no es una base de datos SQLite."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le fichier n’est pas une base de données SQLite."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このファイルはSQLiteデータベースではありません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此文件不是 SQLite 数据库。"
+          }
+        }
+      }
+    },
+    "The newest changes can be in “%@-wal”, a file beside this one. To include them, allow Tablet to read the folder.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die neuesten Änderungen können in der Begleitdatei „%@-wal“ stehen. Erlaube Tablet das Lesen des Ordners, um sie einzubeziehen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los cambios más recientes pueden estar en «%@-wal», un archivo junto a este. Para incluirlos, permite que Tablet lea la carpeta."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les modifications les plus récentes peuvent se trouver dans « %@-wal », un fichier situé à côté de celui-ci. Pour les inclure, autorisez Tablet à lire le dossier."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最新の変更は隣接ファイル「%@-wal」に含まれている場合があります。反映するにはTabletにフォルダの読み取りを許可してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最新更改可能保存在旁边的“%@-wal”文件中。要包含这些更改，请允许 Tablet 读取文件夹。"
           }
         }
       }
@@ -10536,6 +13336,41 @@
         }
       }
     },
+    "The query took longer than %lld seconds and was stopped.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Abfrage dauerte länger als %lld Sekunden und wurde gestoppt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La consulta tardó más de %lld segundos y se detuvo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La requête a duré plus de %lld secondes et a été arrêtée."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クエリが%lld秒を超えたため停止しました。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查询耗时超过 %lld 秒，已停止。"
+          }
+        }
+      }
+    },
     "The row this value refers to": {
       "extractionState": "manual",
       "localizations": {
@@ -10567,6 +13402,41 @@
           "stringUnit": {
             "state": "translated",
             "value": "此值引用的行"
+          }
+        }
+      }
+    },
+    "The table “%@” no longer exists.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Tabelle „%@“ existiert nicht mehr."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La tabla «%@» ya no existe."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La table « %@ » n’existe plus."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "テーブル「%@」は存在しません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "表“%@”已不存在。"
           }
         }
       }
@@ -10637,6 +13507,111 @@
           "stringUnit": {
             "state": "translated",
             "value": "没有可用于统计的行。"
+          }
+        }
+      }
+    },
+    "There’s no column named “%@”.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Es gibt keine Spalte namens „%@“."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay ninguna columna llamada «%@»."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune colonne ne porte le nom « %@ »."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」という列はありません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有名为“%@”的列。"
+          }
+        }
+      }
+    },
+    "There’s no statement to run.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Es gibt keine auszuführende Anweisung."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay ninguna sentencia que ejecutar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune instruction à exécuter."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "実行するステートメントがありません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有可运行的语句。"
+          }
+        }
+      }
+    },
+    "There’s no “%@-wal” beside this database. If you moved or copied it without that file, its newest changes are missing. Changes other apps make won’t appear until you reopen it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neben dieser Datenbank gibt es keine Datei „%@-wal“. Wenn du sie ohne diese Datei bewegt oder kopiert hast, fehlen die neuesten Änderungen. Änderungen anderer Apps erscheinen erst nach erneutem Öffnen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay ningún archivo «%@-wal» junto a esta base. Si la moviste o copiaste sin ese archivo, faltan los cambios más recientes. Los cambios de otras apps no aparecerán hasta que la vuelvas a abrir."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun fichier « %@-wal » ne se trouve à côté de cette base. Si vous l’avez déplacée ou copiée sans ce fichier, ses modifications les plus récentes manquent. Les modifications d’autres apps n’apparaîtront qu’à la réouverture."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このデータベースの隣に「%@-wal」がありません。このファイルなしで移動またはコピーした場合、最近の変更が含まれていません。開き直すまでほかのアプリによる変更は反映されません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此数据库旁边没有“%@-wal”。如果移动或复制数据库时未包含该文件，最新更改将缺失。其他 App 的更改需要重新打开数据库后才会显示。"
           }
         }
       }
@@ -10746,6 +13721,41 @@
         }
       }
     },
+    "This device doesn’t support Apple Intelligence.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Gerät unterstützt Apple Intelligence nicht."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este dispositivo no admite Apple Intelligence."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cet appareil ne prend pas en charge Apple Intelligence."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このデバイスはApple Intelligenceに対応していません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此设备不支持 Apple 智能。"
+          }
+        }
+      }
+    },
     "This row no longer exists.": {
       "extractionState": "manual",
       "localizations": {
@@ -10816,6 +13826,41 @@
         }
       }
     },
+    "This statement doesn’t return rows. Tablet runs SELECT, WITH, VALUES, PRAGMA, and EXPLAIN statements.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Anweisung gibt keine Zeilen zurück. Tablet führt SELECT-, WITH-, VALUES-, PRAGMA- und EXPLAIN-Anweisungen aus."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta sentencia no devuelve filas. Tablet ejecuta sentencias SELECT, WITH, VALUES, PRAGMA y EXPLAIN."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette instruction ne renvoie aucune ligne. Tablet exécute les instructions SELECT, WITH, VALUES, PRAGMA et EXPLAIN."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このステートメントは行を返しません。TabletはSELECT、WITH、VALUES、PRAGMA、EXPLAINステートメントを実行します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此语句不返回行。Tablet 运行 SELECT、WITH、VALUES、PRAGMA 和 EXPLAIN 语句。"
+          }
+        }
+      }
+    },
     "This table is empty.": {
       "extractionState": "manual",
       "localizations": {
@@ -10851,6 +13896,41 @@
         }
       }
     },
+    "This table needs the SQLite module “%@”, which the version of SQLite in macOS doesn’t include.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Tabelle benötigt das SQLite-Modul „%@“, das in der SQLite-Version von macOS nicht enthalten ist."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta tabla necesita el módulo SQLite «%@», que la versión de SQLite de macOS no incluye."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette table nécessite le module SQLite « %@ », qui n’est pas inclus dans la version de SQLite de macOS."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このテーブルにはmacOSのSQLiteに含まれていないモジュール「%@」が必要です。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此表需要 SQLite 模块“%@”，但 macOS 中的 SQLite 版本不包含该模块。"
+          }
+        }
+      }
+    },
     "This view doesn’t return any rows.": {
       "extractionState": "manual",
       "localizations": {
@@ -10882,6 +13962,41 @@
           "stringUnit": {
             "state": "translated",
             "value": "此视图未返回任何行。"
+          }
+        }
+      }
+    },
+    "This virtual table uses the %@ module, which the version of SQLite in macOS doesn’t include, so Tablet can’t read its rows. Its definition appears below.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese virtuelle Tabelle verwendet das Modul %@, das in der SQLite-Version von macOS nicht enthalten ist. Tablet kann ihre Zeilen daher nicht lesen. Ihre Definition steht unten."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta tabla virtual usa el módulo %@, que no está incluido en la versión de SQLite de macOS, por lo que Tablet no puede leer sus filas. Su definición aparece abajo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette table virtuelle utilise le module %@, qui n’est pas inclus dans SQLite sur macOS. Tablet ne peut donc pas lire ses lignes. Sa définition figure ci-dessous."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この仮想テーブルはmacOSのSQLiteに含まれていない%@モジュールを使用しているため、Tabletは行を読み取れません。定義は下に表示されます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此虚拟表使用 %@ 模块，但 macOS 的 SQLite 版本不包含该模块，因此 Tablet 无法读取其行。定义显示在下方。"
           }
         }
       }
@@ -11057,6 +14172,41 @@
           "stringUnit": {
             "state": "translated",
             "value": "重试"
+          }
+        }
+      }
+    },
+    "Turn on Apple Intelligence in Settings to ask questions about databases.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktiviere Apple Intelligence in den Einstellungen, um Fragen zu Datenbanken zu stellen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activa Apple Intelligence en Ajustes para hacer preguntas sobre bases de datos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activez Apple Intelligence dans Réglages pour poser des questions sur les bases de données."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "データベースについて質問するには、設定でApple Intelligenceをオンにしてください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在设置中开启 Apple 智能即可询问数据库相关问题。"
           }
         }
       }
@@ -11337,6 +14487,41 @@
           "stringUnit": {
             "state": "translated",
             "value": "虚拟"
+          }
+        }
+      }
+    },
+    "What do you want to know?": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Was möchtest du wissen?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Qué quieres saber?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Que souhaitez-vous savoir ?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "何を知りたいですか？"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你想了解什么？"
           }
         }
       }
@@ -11932,6 +15117,181 @@
           "stringUnit": {
             "state": "translated",
             "value": "“%@”位于废纸篓"
+          }
+        }
+      }
+    },
+    "“%@” couldn’t be read. %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%1$@“ konnte nicht gelesen werden. %2$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo leer «%1$@». %2$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de lire « %1$@ ». %2$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%1$@」を読み取れませんでした。%2$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法读取“%1$@”。%2$@"
+          }
+        }
+      }
+    },
+    "“%@” couldn’t be saved. %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%1$@“ konnte nicht gesichert werden. %2$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo guardar «%1$@». %2$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible d’enregistrer « %1$@ ». %2$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%1$@」を保存できませんでした。%2$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法保存“%1$@”。%2$@"
+          }
+        }
+      }
+    },
+    "“%@” doesn’t start with a SQLite file header.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“ beginnt nicht mit einem SQLite-Dateikopf."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@» no empieza con una cabecera de archivo SQLite."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "« %@ » ne commence pas par un en-tête de fichier SQLite."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」はSQLiteファイルヘッダで始まっていません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”不以 SQLite 文件头开头。"
+          }
+        }
+      }
+    },
+    "“%@” isn’t open. Open it in Tablet, then try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“ ist nicht geöffnet. Öffne es in Tablet und versuche es erneut."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@» no está abierto. Ábrelo en Tablet y reintenta."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "« %@ » n’est pas ouvert. Ouvrez-le dans Tablet, puis réessayez."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」は開いていません。Tabletで開いてから再試行してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”未打开。请在 Tablet 中打开后重试。"
+          }
+        }
+      }
+    },
+    "“%@” no longer has a table named “%@”.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%1$@“ enthält keine Tabelle namens „%2$@“ mehr."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%1$@» ya no tiene una tabla llamada «%2$@»."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "« %1$@ » ne contient plus de table nommée « %2$@ »."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%1$@」には「%2$@」というテーブルがありません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@”已不再包含名为“%2$@”的表。"
           }
         }
       }

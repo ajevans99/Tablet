@@ -170,7 +170,7 @@ extension DatabaseSession {
                 } catch {
                     let diagnostics = await self?.diagnostics(for: sql)
                     guard !Task.isCancelled else { return }
-                    query?.fail(error.localizedDescription, diagnostics: query?.sql == sql ? diagnostics : nil)
+                    query?.fail(DisplayError.text(error), diagnostics: query?.sql == sql ? diagnostics : nil)
                     if announcesEnd { Platform.play(.error) }
                 }
             })

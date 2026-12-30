@@ -153,7 +153,7 @@ final class ComparisonModel {
         } catch is CancellationError {
             return
         } catch {
-            state = .failed(error.localizedDescription)
+            state = .failed(DisplayError.text(error))
             return
         }
 
@@ -172,7 +172,7 @@ final class ComparisonModel {
             } catch is CancellationError {
                 break
             } catch {
-                results[name] = .failed(error.localizedDescription)
+                results[name] = .failed(DisplayError.text(error))
             }
         }
         comparing = nil
