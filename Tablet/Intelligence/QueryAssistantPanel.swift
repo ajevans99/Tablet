@@ -8,7 +8,9 @@ struct IntelligenceMenu: View {
     var body: some View {
         if Intelligence.isAvailable {
             Menu("Apple Intelligence", systemImage: "apple.intelligence") {
-                Button(query.statementToChange == nil ? "Describe a Query" : "Describe a Change", systemImage: "text.bubble") {
+                Button(
+                    query.statementToChange == nil ? String(localized: "Describe a Query") : String(localized: "Describe a Change"), systemImage: "text.bubble"
+                ) {
                     query.assistant.showRequest()
                 }
                 Button("Explain Query", systemImage: "text.magnifyingglass") { session.explainQuery(query) }

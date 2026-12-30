@@ -3,6 +3,8 @@
 What to enter in App Store Connect. The Mac, iPhone and iPad, and Apple Vision Pro versions share
 one app record. [docs/app-store.md](../app-store.md) has the steps.
 
+Draft translations for five other locales are in [localizations](localizations/README.md).
+
 | Field | Value |
 |---|---|
 | Name | Tablet: SQLite Browser |

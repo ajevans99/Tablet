@@ -36,6 +36,8 @@ jobs:
           sw_vers
           xcodebuild -version
           swift --version
+      - name: Validate localizations
+        run: python3 Scripts/check-localizations.py
       - name: Check project.xcproj is canonical
         run: Scripts/check-project-format.sh
       - name: Lint Swift formatting
@@ -61,6 +63,13 @@ jobs:
           xcodebuild -project Tablet.xcodeproj -scheme Tablet -configuration Release
           -destination 'generic/platform=macOS' -derivedDataPath .build/DerivedData
           -onlyUsePackageVersionsFromResolvedFile -quiet build
+      - name: Verify localized app resources
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          resources=.build/DerivedData/Build/Products/Release/Tablet.app/Contents/Resources
+          for locale in de es fr ja zh-Hans; do
+            test -f "$resources/$locale.lproj/Localizable.strings"
+          done
       - name: Verify the ad-hoc signature, hardened runtime and App Sandbox
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |

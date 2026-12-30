@@ -203,13 +203,16 @@ struct RunButton: View {
         Button {
             if query.isRunning { session.stop() } else { runButtonTapped() }
         } label: {
-            Label(query.isRunning ? "Stop" : "Run", systemImage: query.isRunning ? "stop.fill" : "play.fill")
+            Label(query.isRunning ? String(localized: "Stop") : String(localized: "Run"), systemImage: query.isRunning ? "stop.fill" : "play.fill")
                 .contentTransition(.symbolEffect(.replace))
                 #if os(macOS)
             .frame(minWidth: 48)
                 #endif
         }
-        .help(query.isRunning ? "Stop the query (⌘.)" : "Run the selected text or the statement at the insertion point (⌘Return)")
+        .help(
+            query.isRunning
+                ? String(localized: "Stop the query (⌘.)") : String(localized: "Run the selected text or the statement at the insertion point (⌘Return)")
+        )
         .animation(.snappy(duration: 0.2), value: query.isRunning)
     }
 

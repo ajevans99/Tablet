@@ -70,7 +70,7 @@ struct TabletCommands: Commands {
             .disabled(session == nil || session?.activeQuery != nil)
         }
         CommandGroup(after: .sidebar) {
-            Button(session?.showsInspector == true ? "Hide Inspector" : "Show Inspector") {
+            Button(session?.showsInspector == true ? String(localized: "Hide Inspector") : String(localized: "Show Inspector")) {
                 session?.showsInspector.toggle()
             }
             .keyboardShortcut("i", modifiers: [.command, .control])
